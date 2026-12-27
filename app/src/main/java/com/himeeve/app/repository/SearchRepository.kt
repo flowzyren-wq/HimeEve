@@ -17,14 +17,21 @@ class SearchRepository : BaseRepository() {
 
     suspend fun search(query: String): SearchResult = withContext(Dispatchers.IO) {
         try {
-            val q = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.toString()).replace("+", "%20")
+            val trimmed = query.trim()
+            val q = URLEncoder.encode(trimmed, StandardCharsets.UTF_8.toString()).replace("+", "%20")
             coroutineScope {
+                val openMoviesDeferred = async { runCatching { searchOpenMovies(trimmed) }.getOrDefault(emptyList()) }
                 val moviesDeferred = async { runCatching { searchCinemeta(q, "movie") }.getOrDefault(emptyList()) }
                 val seriesDeferred = async { runCatching { searchCinemeta(q, "series") }.getOrDefault(emptyList()) }
-                val animeDeferred = async { runCatching { searchAniList(query.trim()) }.getOrDefault(emptyList()) }
+                val animeDeferred = async { runCatching { searchAniList(trimmed) }.getOrDefault(emptyList()) }
                 val tvDeferred = async { runCatching { searchTvMaze(q) }.getOrDefault(emptyList()) }
-                val combined = (moviesDeferred.await() + seriesDeferred.await() + animeDeferred.await() + tvDeferred.await())
-                    .distinctBy { "${it.type}:${it.title.lowercase()}" }
+                val combined = (
+                    openMoviesDeferred.await() +
+                        moviesDeferred.await() +
+                        seriesDeferred.await() +
+                        animeDeferred.await() +
+                        tvDeferred.await()
+                    ).distinctBy { "${it.type}:${it.title.lowercase()}" }
                 SearchResult(posters = combined)
             }
         } catch (cancelled: CancellationException) {
@@ -32,6 +39,33 @@ class SearchRepository : BaseRepository() {
         } catch (e: Exception) {
             throw Exception("Search failed: ${e.message}", e)
         }
+    }
+
+    private suspend fun searchOpenMovies(query: String): List<Poster> {
+        val needle = query.lowercase()
+        if (needle.length < 2) return emptyList()
+        return OpenVideoRepository().fetchOpenMovies()
+            .filter { movie ->
+                movie.title.lowercase().contains(needle) ||
+                    movie.description.lowercase().contains(needle) ||
+                    needle == "open" || needle == "gratis"
+            }
+            .map { movie ->
+                Poster(
+                    id = movie.id,
+                    title = movie.title,
+                    type = movie.type,
+                    description = movie.description,
+                    year = movie.year,
+                    imdb = movie.imdb,
+                    rating = movie.rating,
+                    duration = movie.duration,
+                    image = movie.image,
+                    cover = movie.cover,
+                    genres = movie.genres,
+                    sources = movie.sources
+                )
+            }
     }
 
     private suspend fun searchCinemeta(encodedQuery: String, type: String): List<Poster> {

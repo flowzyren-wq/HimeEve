@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.himeeve.app.auth.FirebaseAuthRepository
+import com.himeeve.app.data.FirestoreSyncRepository
 import com.himeeve.app.models.ContentType
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
@@ -54,6 +56,7 @@ class MovieViewModel : ViewModel() {
     // cannot overtake a user action while running on different IO workers.
     private val episodeProgressMutationMutex = Mutex()
     private var recommendationPoolLoaded = false
+    private var syncedCloudUid: String? = null
     private var contentRequestVersion = 0
     private var consecutiveFilteredPages = 0
     private val maxConsecutiveFilteredPages = 8
@@ -254,13 +257,16 @@ class MovieViewModel : ViewModel() {
     }
 
     fun loadWatchlist(context: Context) {
-        state = state.copy(watchlistMovies = WatchlistManager.getWatchlist(context))
+        val local = WatchlistManager.getWatchlist(context)
+        state = state.copy(watchlistMovies = local)
+        syncCloudIfSignedIn(context)
     }
 
     fun loadLastWatched(context: Context) {
         val lastWatched = LastWatchedManager.load(context)
         state = state.copy(lastWatchedMovie = lastWatched)
         if (lastWatched != null) loadRecommendationPool()
+        syncCloudIfSignedIn(context)
     }
 
     /** Called only when a valid stream is selected and playback is about to start. */
@@ -268,6 +274,80 @@ class MovieViewModel : ViewModel() {
         if (LastWatchedManager.save(context, movie)) {
             state = state.copy(lastWatchedMovie = movie)
             loadRecommendationPool()
+            val appContext = context.applicationContext
+            viewModelScope.launch(Dispatchers.IO) {
+                FirestoreSyncRepository.syncLastWatched(appContext, movie)
+            }
+        }
+    }
+
+    private fun syncCloudIfSignedIn(context: Context) {
+        val appContext = context.applicationContext
+        val user = FirebaseAuthRepository.currentUser(appContext)
+        if (user == null) {
+            syncedCloudUid = null
+            return
+        }
+        if (syncedCloudUid == user.uid) return
+        syncedCloudUid = user.uid
+
+        viewModelScope.launch {
+            val (mergedWatchlist, cloudLastWatched) = withContext(Dispatchers.IO) {
+                FirestoreSyncRepository.upsertUserProfile(appContext, user)
+
+                val localWatchlist = WatchlistManager.getWatchlist(appContext)
+                val cloudWatchlistResult = FirestoreSyncRepository.pullWatchlist(appContext)
+                val updatedWatchlist = if (cloudWatchlistResult.isSuccess) {
+                    val cloudItems = cloudWatchlistResult.getOrDefault(emptyList())
+                    val localByKey = localWatchlist.associateBy { "${it.type}_${it.id}" }
+                    val cloudKeys = cloudItems.mapTo(mutableSetOf()) { "${it.type}_${it.id}" }
+                    val merged = buildList {
+                        // Prefer richer local copy (preserves genres/sources/country) when present in both.
+                        cloudItems.forEach { add(localByKey["${it.type}_${it.id}"] ?: it) }
+                        localWatchlist.forEach { item ->
+                            if ("${item.type}_${item.id}" !in cloudKeys) {
+                                add(item)
+                                FirestoreSyncRepository.syncWatchlistItem(appContext, item, added = true)
+                            }
+                        }
+                    }.distinctBy { "${it.type}_${it.id}" }
+                    WatchlistManager.replaceAll(appContext, merged)
+                    WatchlistManager.getWatchlist(appContext)
+                } else {
+                    null
+                }
+
+                val localLast = LastWatchedManager.load(appContext)
+                val cloudLastResult = FirestoreSyncRepository.pullLastWatched(appContext)
+                val resolvedLast = if (cloudLastResult.isSuccess) {
+                    val cloudLast = cloudLastResult.getOrNull()
+                    when {
+                        localLast == null && cloudLast != null -> {
+                            LastWatchedManager.save(appContext, cloudLast)
+                            cloudLast
+                        }
+                        localLast != null && cloudLast == null -> {
+                            FirestoreSyncRepository.syncLastWatched(appContext, localLast)
+                            localLast
+                        }
+                        else -> localLast
+                    }
+                } else {
+                    null
+                }
+
+                updatedWatchlist to resolvedLast
+            }
+
+            if (syncedCloudUid == user.uid) {
+                if (mergedWatchlist != null) {
+                    state = state.copy(watchlistMovies = mergedWatchlist)
+                }
+                if (cloudLastWatched != null && state.lastWatchedMovie == null) {
+                    state = state.copy(lastWatchedMovie = cloudLastWatched)
+                    loadRecommendationPool()
+                }
+            }
         }
     }
 
@@ -360,8 +440,15 @@ class MovieViewModel : ViewModel() {
     }
 
     fun toggleWatchlist(context: Context, movie: Movie) {
-        WatchlistManager.toggleWatchlist(context, movie)
+        val wasSaved = WatchlistManager.isInWatchlist(context, movie.id, movie.type)
+        val added = WatchlistManager.toggleWatchlist(context, movie)
         loadWatchlist(context)
+        if (added || wasSaved) {
+            val appContext = context.applicationContext
+            viewModelScope.launch(Dispatchers.IO) {
+                FirestoreSyncRepository.syncWatchlistItem(appContext, movie, added)
+            }
+        }
     }
 
     fun isInWatchlist(movieId: Int, type: String? = null): Boolean = state.watchlistMovies.any { saved ->

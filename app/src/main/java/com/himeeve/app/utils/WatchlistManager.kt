@@ -75,6 +75,26 @@ object WatchlistManager {
         added
     }
 
+    fun replaceAll(context: Context, movies: List<Movie>): Boolean = synchronized(lock) {
+        val filtered = movies
+            .filter {
+                it.id > 0 && it.title.isNotBlank() && it.title != "Title unavailable" &&
+                    it.type in setOf("movie", "serie") && it.isAllowedCatalogueItem()
+            }
+            .distinctBy { "${it.type}_${it.id}" }
+            .map {
+                it.copy(
+                    genres = it.genres.orEmpty(),
+                    sources = it.sources.orEmpty(),
+                    country = it.country.orEmpty()
+                )
+            }
+        val encoded = runCatching {
+            JSONArray().apply { filtered.forEach { put(it.toJson()) } }.toString()
+        }.getOrNull() ?: return@synchronized false
+        runCatching { preferences(context).edit().putString(KEY_WATCHLIST, encoded).apply() }.isSuccess
+    }
+
     private fun Movie.toJson(): JSONObject = JSONObject().apply {
         put("id", id)
         put("type", type)

@@ -89,7 +89,7 @@ fun DownloadsScreen(navController: NavController) {
 
     LaunchedEffect(manager, refreshToken) {
         if (manager == null) {
-            loadError = managerResult.exceptionOrNull()?.message ?: "Downloads could not be initialized"
+            loadError = managerResult.exceptionOrNull()?.message ?: "Unduhan gagal diinisialisasi"
             isRefreshing = false
             return@LaunchedEffect
         }
@@ -115,13 +115,13 @@ fun DownloadsScreen(navController: NavController) {
                     }.onFailure { error ->
                         Toast.makeText(
                             context,
-                            error.message ?: "Unable to resume background downloads",
+                            error.message ?: "Tidak bisa melanjutkan unduhan di latar belakang",
                             Toast.LENGTH_LONG
                         ).show()
                     }
                 }
             }.onFailure {
-                loadError = it.message ?: "Unable to read downloads"
+                loadError = it.message ?: "Gagal membaca daftar unduhan"
             }
             isRefreshing = false
             delay(1_500)
@@ -137,12 +137,12 @@ fun DownloadsScreen(navController: NavController) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             IconButton(onClick = { navController.popBackStack() }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Unduhan", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    if (downloads.isEmpty()) "Saved for offline viewing" else "${downloads.size} saved item${if (downloads.size == 1) "" else "s"}",
+                    if (downloads.isEmpty()) "Tersimpan untuk ditonton offline" else "${downloads.size} judul tersimpan",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -167,22 +167,22 @@ fun DownloadsScreen(navController: NavController) {
                     DownloadCard(
                         item = item,
                         onPause = {
-                            performDownloadAction(context, "Could not pause this download") {
+                            performDownloadAction(context, "Tidak bisa menjeda unduhan ini") {
                                 HimeEveDownloadManager.pause(context, item.id)
                             }
                         },
                         onResume = {
-                            performDownloadAction(context, "Could not resume this download") {
+                            performDownloadAction(context, "Tidak bisa melanjutkan unduhan ini") {
                                 HimeEveDownloadManager.resume(context, item.id)
                             }
                         },
                         onRetry = {
-                            performDownloadAction(context, "Retry could not be started") {
+                            performDownloadAction(context, "Tidak bisa mencoba ulang unduhan") {
                                 HimeEveDownloadManager.retry(context, item)
                             }
                         },
                         onRemove = {
-                            performDownloadAction(context, "Could not remove this download") {
+                            performDownloadAction(context, "Tidak bisa menghapus unduhan ini") {
                                 HimeEveDownloadManager.remove(context, item.id)
                             }
                         },
@@ -219,14 +219,14 @@ private fun DownloadLoadError(message: String, onRetry: () -> Unit) {
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(38.dp)
             )
-            Text("Downloads unavailable", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("Unduhan tidak tersedia", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(
                 message,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
-            OutlinedButton(onClick = onRetry) { Text("Try again") }
+            OutlinedButton(onClick = onRetry) { Text("Coba lagi") }
         }
     }
 }
@@ -241,9 +241,9 @@ private fun EmptyDownloadsState() {
             ) {
                 Icon(Icons.Rounded.FolderOff, contentDescription = null, modifier = Modifier.size(38.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
             }
-            Text("Nothing downloaded yet", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("Belum ada unduhan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(
-                "Open a movie or series, choose a quality and tap Download. Your saved titles will appear here.",
+                "Buka film atau series, pilih kualitas lalu ketuk Unduh. Daftar tontonan offline akan muncul di sini.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -311,12 +311,12 @@ private fun DownloadCard(
                             val progressText = if (item.contentLength > 0L) {
                                 "${item.percentDownloaded.toInt()}% · ${Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, item.bytesDownloaded)} / ${Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, item.contentLength)}"
                             } else {
-                                "${Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, item.bytesDownloaded)} downloaded"
+                                "${Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, item.bytesDownloaded)} terunduh"
                             }
                             Text(progressText, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                         } else {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape), color = colors.primary)
-                            Text("Preparing download…", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                            Text("Menyiapkan unduhan…", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                         }
                     }
                     DownloadStatus.COMPLETED -> {
@@ -328,31 +328,31 @@ private fun DownloadCard(
                             )
                             when (item.publicExportState) {
                                 PublicExportState.NOT_AVAILABLE -> Text(
-                                    "Available offline in HimeEve. This stream is not a single MP4 file.",
+                                    "Tersedia offline di HimeEve. Stream ini bukan file MP4 tunggal.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 PublicExportState.NOT_STARTED, PublicExportState.QUEUED -> Text(
-                                    "Preparing a copy in Downloads…",
+                                    "Menyiapkan salinan ke folder Unduhan…",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant
                                 )
                                 PublicExportState.COPYING -> Text(
-                                    "Saving a copy to Downloads…",
+                                    "Menyimpan salinan ke folder Unduhan…",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.primary
                                 )
                                 PublicExportState.SAVED -> Text(
-                                    "Also saved in Downloads / HimeEve",
+                                    "Juga tersimpan di Downloads / HimeEve",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.primary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 PublicExportState.FAILED -> Text(
-                                    item.publicExportError ?: "Could not save a copy to Downloads.",
+                                    item.publicExportError ?: "Gagal menyimpan salinan ke folder Unduhan.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.error,
                                     maxLines = 2,
@@ -362,7 +362,7 @@ private fun DownloadCard(
                         }
                     }
                     DownloadStatus.FAILED -> {
-                        Text("The source could not be downloaded. You can retry or remove it.", style = MaterialTheme.typography.labelSmall, color = colors.error)
+                        Text("Sumber tidak bisa diunduh. Kamu dapat mencoba ulang atau menghapusnya.", style = MaterialTheme.typography.labelSmall, color = colors.error)
                     }
                     else -> Unit
                 }
@@ -373,14 +373,14 @@ private fun DownloadCard(
                             OutlinedButton(onClick = onPause, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp)) {
                                 Icon(Icons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Pause", fontSize = 12.sp)
+                                Text("Jeda", fontSize = 12.sp)
                             }
                         }
                         DownloadStatus.PAUSED -> {
                             Button(onClick = onResume, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp)) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Resume", fontSize = 12.sp)
+                                Text("Lanjut", fontSize = 12.sp)
                             }
                         }
                         DownloadStatus.COMPLETED -> {
@@ -390,7 +390,7 @@ private fun DownloadCard(
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Play", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                                Text("Putar", fontSize = 11.sp, maxLines = 1, softWrap = false)
                             }
                             when (item.publicExportState) {
                                 PublicExportState.SAVED -> OutlinedButton(
@@ -399,7 +399,7 @@ private fun DownloadCard(
                                 ) {
                                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Open file", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                                    Text("Buka file", fontSize = 11.sp, maxLines = 1, softWrap = false)
                                 }
                                 PublicExportState.FAILED -> OutlinedButton(
                                     onClick = onRetryPublicExport,
@@ -407,7 +407,7 @@ private fun DownloadCard(
                                 ) {
                                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Save again", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                                    Text("Simpan ulang", fontSize = 11.sp, maxLines = 1, softWrap = false)
                                 }
                                 else -> Unit
                             }
@@ -416,13 +416,13 @@ private fun DownloadCard(
                             OutlinedButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp)) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Retry", fontSize = 12.sp)
+                                Text("Coba lagi", fontSize = 12.sp)
                             }
                         }
                         else -> Unit
                     }
                     IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove download", tint = colors.onSurfaceVariant)
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus unduhan", tint = colors.onSurfaceVariant)
                     }
                 }
             }
@@ -448,13 +448,13 @@ private fun StatusIcon(status: DownloadStatus) {
 }
 
 private fun statusLabel(item: DownloadItem): String = when (item.status) {
-    DownloadStatus.QUEUED -> "Queued"
-    DownloadStatus.DOWNLOADING -> "Downloading"
-    DownloadStatus.PAUSED -> "Paused"
-    DownloadStatus.COMPLETED -> "Available offline"
-    DownloadStatus.FAILED -> "Download failed (${item.failureReason})"
-    DownloadStatus.REMOVING -> "Removing"
-    DownloadStatus.RESTARTING -> "Restarting"
+    DownloadStatus.QUEUED -> "Dalam antrean"
+    DownloadStatus.DOWNLOADING -> "Mengunduh"
+    DownloadStatus.PAUSED -> "Dijeda"
+    DownloadStatus.COMPLETED -> "Tersedia offline"
+    DownloadStatus.FAILED -> "Unduhan gagal (${item.failureReason})"
+    DownloadStatus.REMOVING -> "Menghapus"
+    DownloadStatus.RESTARTING -> "Memulai ulang"
 }
 
 
@@ -467,9 +467,9 @@ private fun openPublicDownload(context: android.content.Context, value: String?)
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No video player is installed to open this file.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Tidak ada aplikasi pemutar video untuk membuka file ini.", Toast.LENGTH_LONG).show()
     } catch (error: Exception) {
-        Toast.makeText(context, error.message ?: "Could not open the saved video.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, error.message ?: "Tidak bisa membuka video yang tersimpan.", Toast.LENGTH_LONG).show()
     }
 }
 

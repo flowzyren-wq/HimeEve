@@ -85,6 +85,10 @@ fun ProfileScreen(
     val initialUser = remember { FirebaseAuthRepository.currentUser(context) }
     val userFlow = remember { FirebaseAuthRepository.observeAuthState(context) }
     val user by userFlow.collectAsState(initial = initialUser)
+    androidx.compose.runtime.LaunchedEffect(user?.uid) {
+        val current = user ?: return@LaunchedEffect
+        com.himeeve.app.data.FirestoreSyncRepository.upsertUserProfile(context.applicationContext, current)
+    }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
             .getOrDefault("1.0.0")
@@ -200,14 +204,14 @@ fun ProfileScreen(
         ProfileGroupCard {
             ProfileMenuRow(
                 icon = Icons.Rounded.Bookmark,
-                title = "Watchlist & Library",
+                title = "Watchlist & Koleksi",
                 subtitle = "Daftar judul yang disimpan",
                 onClick = { navController.navigate("Watchlist screen") }
             )
             HorizontalDivider(color = HimeEveLine.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp))
             ProfileMenuRow(
                 icon = Icons.Rounded.Download,
-                title = "Downloads Offline",
+                title = "Unduhan Offline",
                 subtitle = "Video tersimpan di perangkat",
                 onClick = { navController.navigate("Downloads screen") }
             )

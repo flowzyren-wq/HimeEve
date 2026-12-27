@@ -1,0 +1,131 @@
+rules_version = '2';
+
+// Assumed Data Model (database: "himeeve-db"):
+// - Collection /users/{userId} (ID: Firebase Auth UID)
+//   fields: uid: string (required, immutable, == userId),
+//           displayName: string (required, trimmed non-empty, <= 100),
+//           method: string (required, in ['email','phone','google']),
+//           updatedAtMs: int (required, 0..request.time.toMillis()+86400000)
+// - Subcollection /users/{userId}/watchlist/{itemKey} (ID: "(movie|serie)_<movieId>")
+//   fields: uid: string (required, immutable, == userId),
+//           movieId: int (required, immutable on update, 1..2147483647),
+//           type: string (required, immutable on update, in ['movie','serie']),
+//           title: string (required, trimmed non-empty, <= 200),
+//           description: string (optional, <= 5000),
+//           year: int (optional, 0..2100),
+//           imdb: number (optional, 0..10),
+//           image: string (optional, '' or https URL without whitespace, <= 2048),
+//           cover: string (optional, '' or https URL without whitespace, <= 2048),
+//           updatedAtMs: int (required, 0..request.time.toMillis()+86400000)
+// - Document /users/{userId}/history/last_watched
+//   fields: same strict schema as watchlist items above; movieId/type may update to latest watched title.
+//
+// Access Matrix:
+// - /users/{userId}: get/delete: owner only; create/update: owner only + isValidUser + immutable uid
+// - /users/{userId}/watchlist/{itemKey}: get/list/delete: owner only; create/update: owner only + isValidMediaItem + itemKey binding (+ immutable uid/movieId/type on update)
+// - /users/{userId}/history/last_watched: get/delete: owner only; create/update: owner only + isValidMediaItem (+ immutable uid on update)
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isOptionalHttpsUrl(value) {
+      return value is string && (value == '' || (value.size() <= 2048 && value.matches('^https://[^\\s]+')));
+    }
+
+    function isValidTimestampMs(value) {
+      return value is int && value >= 0 && value <= request.time.toMillis() + 86400000;
+    }
+
+    function isValidItemKey(itemKey, data) {
+      return itemKey == data.type + '_' + string(data.movieId);
+    }
+
+    function isValidUser(data, userId) {
+      return hasRequiredFields(data, ['uid', 'displayName', 'method', 'updatedAtMs'])
+        && hasOnlyAllowedFields(data, ['uid', 'displayName', 'method', 'updatedAtMs'])
+        && data.uid is string
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.trim().size() > 0
+        && data.displayName.size() <= 100
+        && data.method is string
+        && data.method in ['email', 'phone', 'google']
+        && isValidTimestampMs(data.updatedAtMs);
+    }
+
+    function isValidMediaItem(data, userId) {
+      return hasRequiredFields(data, ['uid', 'movieId', 'type', 'title', 'updatedAtMs'])
+        && hasOnlyAllowedFields(data, [
+          'uid', 'movieId', 'type', 'title', 'description',
+          'year', 'imdb', 'image', 'cover', 'updatedAtMs'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.movieId is int
+        && data.movieId > 0
+        && data.movieId <= 2147483647
+        && data.type is string
+        && data.type in ['movie', 'serie']
+        && data.title is string
+        && data.title.trim().size() > 0
+        && data.title.size() <= 200
+        && (!('description' in data) || (data.description is string && data.description.size() <= 5000))
+        && (!('year' in data) || (data.year is int && data.year >= 0 && data.year <= 2100))
+        && (!('imdb' in data) || (data.imdb is number && data.imdb >= 0 && data.imdb <= 10))
+        && (!('image' in data) || isOptionalHttpsUrl(data.image))
+        && (!('cover' in data) || isOptionalHttpsUrl(data.cover))
+        && isValidTimestampMs(data.updatedAtMs);
+    }
+
+    match /users/{userId} {
+      allow get, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && isValidUser(request.resource.data, userId)
+        && areImmutableFieldsUnchanged(['uid']);
+
+      match /watchlist/{itemKey} {
+        allow get, list, delete: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidMediaItem(request.resource.data, userId)
+          && isValidItemKey(itemKey, request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidMediaItem(request.resource.data, userId)
+          && isValidItemKey(itemKey, request.resource.data)
+          && areImmutableFieldsUnchanged(['uid', 'movieId', 'type']);
+      }
+
+      match /history/last_watched {
+        allow get, delete: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidMediaItem(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidMediaItem(request.resource.data, userId)
+          && areImmutableFieldsUnchanged(['uid']);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
