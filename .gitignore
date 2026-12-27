@@ -16,3 +16,5 @@ Thumbs.db
 # Logs / captures
 *.log
 captures/
+app/google-services.json
+.firebaserc
