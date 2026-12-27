@@ -18,3 +18,7 @@ Thumbs.db
 captures/
 app/google-services.json
 .firebaserc
+e2e/node_modules/
+e2e/.e2e/
+e2e-artifacts/
+apk/

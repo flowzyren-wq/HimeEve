@@ -1,0 +1,114 @@
+name: E2E Android Emulator Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'GitHub Actions Build run ID containing HimeEve-release-apk (blank = latest successful)'
+        required: false
+        default: '52165715271'
+  push:
+    branches: [ main ]
+    paths:
+      - 'e2e/**'
+      - '.github/workflows/e2e-android.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  e2e-android:
+    name: Run e2e & Crash Probe on Android Emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+
+      - name: Install e2e dependencies
+        working-directory: e2e
+        run: npm ci
+
+      - name: Download HimeEve-release-apk artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.build_run_id || '52165715271' }}
+        run: |
+          mkdir -p apk e2e-artifacts
+          gh run download "$RUN_ID" --repo "${{ github.repository }}" -n HimeEve-release-apk -D apk
+          ls -lh apk/
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm
+
+      - name: Run crash probe & e2e on Android Emulator (API 34)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          disk-size: 4096M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            set +e
+            APK_PATH=$(ls "$PWD"/apk/*.apk | head -n 1)
+            echo "=== Installing $APK_PATH ==="
+            adb install -r -g "$APK_PATH" 2>&1 | tee e2e-artifacts/install.log
+
+            echo "=== Clearing logcat & launching HimeEve ==="
+            adb logcat -c
+            adb shell monkey -p com.himeeve.app -c android.intent.category.LAUNCHER 1
+            sleep 8
+
+            PID=$(adb shell pidof com.himeeve.app | tr -d '\r')
+            echo "=== PID after 8s: '$PID' ==="
+            adb exec-out screencap -p > e2e-artifacts/launch-8s.png || true
+            adb logcat -d -s AndroidRuntime:E ActivityManager:E System.err:W libc:F DEBUG:F cr_Crash:E > e2e-artifacts/crash-logcat.txt
+            adb logcat -d > e2e-artifacts/full-logcat.txt
+
+            echo "=== FATAL / ERROR LOGS ==="
+            cat e2e-artifacts/crash-logcat.txt
+
+            echo "=== Running @e2e-dev/mobile tests ==="
+            cd e2e
+            E2E_APK_PATH="$APK_PATH" npx e2e run --target android --reporter list,json > ../e2e-artifacts/e2e-output.txt 2>&1
+            E2E_EXIT=$?
+            cd ..
+            cat e2e-artifacts/e2e-output.txt
+
+            echo "=== Post-e2e screenshot & crash tail ==="
+            adb exec-out screencap -p > e2e-artifacts/post-e2e.png || true
+            adb logcat -d -s AndroidRuntime:E > e2e-artifacts/post-e2e-crash.txt
+            cat e2e-artifacts/post-e2e-crash.txt
+
+            echo "E2E_EXIT=$E2E_EXIT PID=$PID" > e2e-artifacts/summary.txt
+            if [ -z "$PID" ]; then
+              echo "CRASH DETECTED: app process died within 8s of launch!"
+              exit 1
+            fi
+            exit $E2E_EXIT
+
+      - name: Upload e2e logs, report, and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: himeeve-e2e-results
+          path: |
+            e2e-artifacts/
+            e2e/.e2e/
+          if-no-files-found: warn
+          retention-days: 14
