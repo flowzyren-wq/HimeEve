@@ -123,8 +123,9 @@ jobs:
               --key-pass "pass:$KEY_PASS" \
               --out app/build/outputs/apk/release/HimeEve-release-signed.apk \
               "$UNSIGNED_APK"
-            rm -f release.jks
-            echo "Release APK signed."
+            $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs app/build/outputs/apk/release/HimeEve-release-signed.apk
+            rm -f release.jks "$UNSIGNED_APK"
+            echo "Release APK signed and verified."
           else
             echo "No signing secrets provided; uploading unsigned release APK."
           fi
