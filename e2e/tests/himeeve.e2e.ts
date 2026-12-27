@@ -22,13 +22,14 @@ describe('HimeEve Release APK Smoke & Navigation', () => {
     await expect(screen.getByText('Unduhan').first()).toBeVisible();
   });
 
-  test('navigates to Search and finds direct-playable Open Movie', async ({ app, screen }) => {
+  test('navigates to Search and finds direct-playable Open Movie', async ({ app, device, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
     await screen.getByText('Cari').first().tap();
-    const searchInput = screen.getByPlaceholder('Cari film, anime, atau tokusatsu...');
-    await searchInput.waitFor({ timeout: 10000 });
-    await searchInput.fill('Tears of Steel');
+    const searchHint = screen.getByText('Cari film, anime, atau tokusatsu...').first();
+    await searchHint.waitFor({ timeout: 10000 });
+    await searchHint.tap();
+    await device.keyboard.type('Tears of Steel');
 
     await expect(screen.getByText(/Tears of Steel/).first()).toBeVisible();
   });

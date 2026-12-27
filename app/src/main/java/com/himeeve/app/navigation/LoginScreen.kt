@@ -310,38 +310,9 @@ fun LoginScreen(navController: NavHostController) {
                     modifier = Modifier.padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Segmented tab switcher: Email / No. HP
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(15.dp),
-                        color = HimeEveSurfaceSoft,
-                        border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.5f))
-                    ) {
-                        Row(modifier = Modifier.padding(4.dp)) {
-                            LoginSegmentTab(
-                                label = "Email",
-                                icon = Icons.Rounded.Email,
-                                selected = activeTab == LoginTab.EMAIL,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    activeTab = LoginTab.EMAIL
-                                    errorText = null
-                                }
-                            )
-                            LoginSegmentTab(
-                                label = "No. HP",
-                                icon = Icons.Rounded.PhoneAndroid,
-                                selected = activeTab == LoginTab.PHONE,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    activeTab = LoginTab.PHONE
-                                    errorText = null
-                                }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
+                    // Note: Phone OTP requires Firebase Blaze plan (not available on Starter Tier).
+                    // Only show Email/Password (and Google button below), both enabled on Starter Tier.
+                    Spacer(Modifier.height(4.dp))
 
                     AnimatedContent(
                         targetState = activeTab,

@@ -911,10 +911,13 @@ private fun MovieSourcesSection(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Available streams", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
-        Text("Choose a quality to start watching or save it offline.", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+        Text("Daftar Stream", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
+        Text("Pilih kualitas untuk mulai menonton atau simpan offline.", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
         if (sources.isEmpty()) {
-            DetailEmptyState("No playable source", "There are no playable streams for this title right now.")
+            DetailEmptyState(
+                "Belum ada stream tersedia",
+                "Judul ini baru menyediakan info/katalog. Untuk langsung menonton, pilih judul di kategori Gratis · MP4 atau Open Video."
+            )
         } else {
             sources.forEach { source ->
                 Surface(

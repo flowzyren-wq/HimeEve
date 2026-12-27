@@ -43,10 +43,23 @@ class MovieRepository : BaseRepository() {
                         filterType == FilterType.BY_YEAR -> "movie/year"
                         else -> "movie/top"
                     }
-                    withFallback(
-                        { fetchCinemetaMovies(catalogPath, skip) },
-                        { fetchAniListMovies(page + 1) }
-                    )
+                    val playableFirst = if (genreName == null && filterType == FilterType.DEFAULT) {
+                        val open = if (page == 0) runCatching { OpenVideoRepository().fetchOpenMovies() }.getOrDefault(emptyList()) else emptyList()
+                        val archive = runCatching { ArchiveOrgRepository().fetchPublicDomainFilms(page) }.getOrDefault(emptyList())
+                        val nasa = if (page == 0) runCatching { OpenVideoRepository().fetchNasaVideos().take(4) }.getOrDefault(emptyList()) else emptyList()
+                        open + nasa + archive
+                    } else {
+                        emptyList()
+                    }
+                    val catalog = runCatching {
+                        withFallback(
+                            { fetchCinemetaMovies(catalogPath, skip) },
+                            { fetchAniListMovies(page + 1) }
+                        )
+                    }.getOrDefault(emptyList())
+                    val combined = (playableFirst + catalog).distinctBy { it.title.lowercase() }
+                    if (combined.isEmpty()) error("Failed to load movies")
+                    combined
                 }
             }
         } catch (cancelled: CancellationException) {

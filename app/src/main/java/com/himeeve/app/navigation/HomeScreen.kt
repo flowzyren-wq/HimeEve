@@ -117,8 +117,11 @@ fun homescreen(
         state.movies.filter { it.isAllowedCatalogueItem() }.distinctBy { "${it.type}_${it.id}" }
     }
     val featuredPicks = remember(distinctMovies) {
+        val playable = distinctMovies.filter {
+            it.sources.isNotEmpty() || it.id >= 5_000_000
+        }
         val rated = distinctMovies.filter { it.imdb in 0.1..9.9 }.sortedByDescending { it.imdb }
-        (rated + distinctMovies.filterNot { movie -> rated.any { it.id == movie.id && it.type == movie.type } })
+        (playable + rated + distinctMovies)
             .distinctBy { "${it.type}_${it.id}" }
             .take(5)
     }
