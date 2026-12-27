@@ -12,7 +12,7 @@ if (file("google-services.json").exists()) {
 android {
     namespace = "com.himeeve.app"
     compileSdk {
-        version = release(36)
+        version = release(37)
     }
 
     defaultConfig {

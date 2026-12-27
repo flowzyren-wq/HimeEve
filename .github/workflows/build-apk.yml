@@ -26,10 +26,15 @@ jobs:
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure Android SDK 36 is installed
+      - name: Ensure Android SDK 37 is installed
         uses: android-actions/setup-android@v3
         with:
-          packages: "platforms;android-36 build-tools;36.0.0"
+          packages: "build-tools;36.0.0"
+
+      - name: Install Android 37 platform (resilient)
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-37" || sdkmanager "platforms;android-37.0" || sdkmanager "platforms;android-37.2" || true
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -74,10 +79,15 @@ jobs:
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure Android SDK 36 is installed
+      - name: Ensure Android SDK 37 is installed
         uses: android-actions/setup-android@v3
         with:
-          packages: "platforms;android-36 build-tools;36.0.0"
+          packages: "build-tools;36.0.0"
+
+      - name: Install Android 37 platform (resilient)
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-37" || sdkmanager "platforms;android-37.0" || sdkmanager "platforms;android-37.2" || true
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
