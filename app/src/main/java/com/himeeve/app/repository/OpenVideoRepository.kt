@@ -22,24 +22,33 @@ import kotlin.math.abs
  */
 class OpenVideoRepository : BaseRepository() {
 
-    suspend fun fetchBlenderOpenMovies(count: Int = 20): List<Movie> = withContext(Dispatchers.IO) {
+    suspend fun fetchBlenderOpenMovies(count: Int = 20): List<Movie> =
+        fetchPeerTubeChannel("https://video.blender.org", "blender_open_movies", count)
+
+    suspend fun fetchPeerTubeChannel(
+        origin: String,
+        channel: String,
+        count: Int = 20
+    ): List<Movie> = withContext(Dispatchers.IO) {
         runCatching {
-            val origin = "https://video.blender.org"
-            val raw = executeRequest("$origin/api/v1/video-channels/blender_open_movies/videos?count=$count&sort=-views")
+            val cleanOrigin = origin.trimEnd('/')
+            if (!cleanOrigin.startsWith("https://", ignoreCase = true)) return@runCatching emptyList()
+            val encodedChannel = URLEncoder.encode(channel.trim(), StandardCharsets.UTF_8.toString()).replace("+", "%20")
+            val raw = executeRequest("$cleanOrigin/api/v1/video-channels/$encodedChannel/videos?count=$count&sort=-views")
             val arr = JSONObject(raw).optJSONArray("data") ?: return@runCatching emptyList()
             val list = mutableListOf<Movie>()
             for (i in 0 until arr.length()) {
                 val v = arr.optJSONObject(i) ?: continue
                 val durationSec = v.optInt("duration", 0)
-                if (durationSec in 1..119) continue // skip short teasers/trailers
+                if (durationSec in 1..119 && channel == "blender_open_movies") continue // skip short teasers
                 val uuid = v.optString("uuid", "").ifBlank { continue }
-                val title = v.optString("name", "Blender Open Movie").trim()
+                val title = v.optString("name", "Open Video").trim()
                 val desc = v.optString("description", "").trim()
                 val thumbPath = v.optString("thumbnailPath", "")
-                val thumb = if (thumbPath.startsWith("/")) "$origin$thumbPath" else thumbPath
+                val thumb = if (thumbPath.startsWith("/")) "$cleanOrigin$thumbPath" else thumbPath
                 val year = v.optString("publishedAt").take(4).toIntOrNull() ?: 0
-                val numericId = BLENDER_ID_BASE + (abs(uuid.hashCode()) % 350_000)
-                peertubeCache[numericId] = origin to uuid
+                val numericId = BLENDER_ID_BASE + (abs("$cleanOrigin:$uuid".hashCode()) % 450_000)
+                peertubeCache[numericId] = cleanOrigin to uuid
                 val durationLabel = if (durationSec >= 60) "${durationSec / 60} min" else null
                 list.add(
                     Movie(

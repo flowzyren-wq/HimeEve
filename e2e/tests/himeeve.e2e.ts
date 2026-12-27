@@ -22,14 +22,13 @@ describe('HimeEve v1.1.0 Playable-Only E2E Suite', () => {
     await expect(screen.getByText('Unduhan').first()).toBeVisible();
   });
 
-  test('searches and finds real playable Blender Open Movie / Anime', async ({ app, device, screen }) => {
+  test('searches and finds real playable Blender Open Movie / Anime', async ({ app, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
     await screen.getByText('Cari').first().tap();
-    const searchHint = screen.getByText('Cari film, anime, atau tokusatsu...').first();
-    await searchHint.waitFor({ timeout: 10000 });
-    await searchHint.tap();
-    await device.keyboard.type('SINGULARITY');
+    const searchBox = screen.getByRole('textbox').first();
+    await searchBox.waitFor({ timeout: 10000 });
+    await searchBox.fill('SINGULARITY');
 
     await expect(screen.getByText(/SINGULARITY/i).first()).toBeVisible();
   });

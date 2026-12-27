@@ -101,24 +101,58 @@ class MovieRepository : BaseRepository() {
         interleave(listOf(anime, films, toku, scifi))
     }
 
+    private suspend fun fetchFromProvider(
+        cfg: com.himeeve.app.providers.ProviderConfig,
+        page: Int,
+        badge: com.himeeve.app.models.Genre,
+        rows: Int = 12
+    ): List<Movie> = when (cfg.sourceType) {
+        "peertube_channel" -> if (cfg.origin.isNotBlank() && cfg.channel.isNotBlank() && page == 0) {
+            openVideo.fetchPeerTubeChannel(cfg.origin, cfg.channel, count = rows)
+        } else emptyList()
+        "nasa_video" -> if (page == 0) {
+            openVideo.fetchNasaVideos(cfg.query.ifBlank { "earth space" }, pageSize = rows)
+        } else emptyList()
+        "archive_org" -> if (cfg.query.isNotBlank()) {
+            archive.fetchByQuery(cfg.query, page, badge, rows)
+        } else emptyList()
+        else -> emptyList()
+    }
+
+    private suspend fun fetchDynamicCategory(
+        category: String,
+        page: Int,
+        badge: com.himeeve.app.models.Genre
+    ): List<Movie> = coroutineScope {
+        val dynamic = com.himeeve.app.providers.ProviderRegistry.getCachedPlayableByCategory(category)
+        if (dynamic.isEmpty()) return@coroutineScope emptyList()
+        val windowSize = 4
+        val start = (page * windowSize) % dynamic.size
+        val slice = (0 until minOf(windowSize, dynamic.size)).map { offset ->
+            dynamic[(start + offset) % dynamic.size]
+        }
+        val lists = slice.map { cfg ->
+            async { runCatching { fetchFromProvider(cfg, page / maxOf(1, dynamic.size / windowSize), badge, rows = 10) }.getOrDefault(emptyList()) }
+        }.map { it.await() }
+        interleave(lists)
+    }
+
     private suspend fun fetchAnimeCatalog(page: Int): List<Movie> = coroutineScope {
+        val dynamic = fetchDynamicCategory("anime", page, com.himeeve.app.models.Genre(101, "Anime"))
+        if (dynamic.isNotEmpty()) return@coroutineScope dynamic
         val blenderDef = async {
             if (page == 0) runCatching { openVideo.fetchBlenderOpenMovies(20) }.getOrDefault(emptyList())
             else emptyList()
         }
-        val jpDef = async {
-            runCatching { archive.fetchPublicDomainJapaneseAnime(page) }.getOrDefault(emptyList())
-        }
-        val cartoonsDef = async {
-            runCatching { archive.fetchPublicDomainClassicCartoons(page) }.getOrDefault(emptyList())
-        }
-        val animDef = async {
-            runCatching { archive.fetchPublicDomainAnimation(page) }.getOrDefault(emptyList())
-        }
+        val jpDef = async { runCatching { archive.fetchPublicDomainJapaneseAnime(page) }.getOrDefault(emptyList()) }
+        val cartoonsDef = async { runCatching { archive.fetchPublicDomainClassicCartoons(page) }.getOrDefault(emptyList()) }
+        val animDef = async { runCatching { archive.fetchPublicDomainAnimation(page) }.getOrDefault(emptyList()) }
         interleave(listOf(blenderDef.await(), jpDef.await(), cartoonsDef.await(), animDef.await()))
     }
 
     private suspend fun fetchTokusatsuCatalog(page: Int): List<Movie> = coroutineScope {
+        val dynamic = fetchDynamicCategory("tokusatsu", page, com.himeeve.app.models.Genre(102, "Tokusatsu"))
+        if (dynamic.isNotEmpty()) return@coroutineScope dynamic
         val kaijuDef = async { runCatching { archive.fetchPublicDomainTokusatsu(page) }.getOrDefault(emptyList()) }
         val serialsDef = async { runCatching { archive.fetchPublicDomainSciFiSerials(page) }.getOrDefault(emptyList()) }
         val heroDef = async { runCatching { archive.fetchPublicDomainHeroSerials(page) }.getOrDefault(emptyList()) }
@@ -126,6 +160,8 @@ class MovieRepository : BaseRepository() {
     }
 
     private suspend fun fetchFilmCatalog(page: Int): List<Movie> = coroutineScope {
+        val dynamic = fetchDynamicCategory("film", page, com.himeeve.app.models.Genre(103, "Film"))
+        if (dynamic.isNotEmpty()) return@coroutineScope dynamic
         val featDef = async { runCatching { archive.fetchPublicDomainFilms(page) }.getOrDefault(emptyList()) }
         val noirDef = async { runCatching { archive.fetchPublicDomainFilmNoir(page) }.getOrDefault(emptyList()) }
         val comedyDef = async { runCatching { archive.fetchPublicDomainComedyFilms(page) }.getOrDefault(emptyList()) }

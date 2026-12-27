@@ -23,6 +23,11 @@ data class ProviderConfig(
     @SerializedName("supportsSearch") val supportsSearch: Boolean = true,
     @SerializedName("supportsEpisodes") val supportsEpisodes: Boolean = true,
     @SerializedName("supportsStream") val supportsStream: Boolean = false,
+    @SerializedName("role") val role: String = "",
+    @SerializedName("sourceType") val sourceType: String = "",
+    @SerializedName("query") val query: String = "",
+    @SerializedName("origin") val origin: String = "",
+    @SerializedName("channel") val channel: String = "",
     @SerializedName("notes") val notes: String = ""
 )
 
@@ -97,6 +102,28 @@ object ProviderRegistry {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    @Volatile
+    private var cachedProviders: List<ProviderConfig> = emptyList()
+    @Volatile
+    private var cachedHealth: Map<String, ProviderHealth> = emptyMap()
+
+    fun warmCache(context: Context): List<ProviderConfig> {
+        val loaded = loadAll(context)
+        cachedProviders = loaded
+        cachedHealth = readHealthMap(context)
+        return loaded
+    }
+
+    fun getCachedPlayableByCategory(category: String): List<ProviderConfig> =
+        cachedProviders.filter { cfg ->
+            !cfg.disabled &&
+                cfg.supportsStream &&
+                cfg.role == "playable_stream" &&
+                cfg.type.equals(category, ignoreCase = true) &&
+                cachedHealth[cfg.value]?.remoteStatus != "FAILED_OR_DEAD" &&
+                cachedHealth[cfg.value]?.isInCooldown() != true
+        }.sortedBy { it.priority }
+
     fun loadAll(context: Context): List<ProviderConfig> {
         val p = prefs(context)
         val rawJson = p.getString(KEY_CUSTOM_MANIFEST, null)
@@ -108,12 +135,14 @@ object ProviderRegistry {
         val disabledMap = readDisabledOverrides(context)
         val priorityMap = readPriorityOverrides(context)
 
-        return baseList.map { cfg ->
+        val resolved = baseList.map { cfg ->
             cfg.copy(
                 disabled = disabledMap[cfg.value] ?: cfg.disabled,
                 priority = priorityMap[cfg.value] ?: cfg.priority
             )
         }.sortedBy { it.priority }
+        cachedProviders = resolved
+        return resolved
     }
 
     fun getActiveByCategory(context: Context, category: String): List<ProviderConfig> =
@@ -122,6 +151,7 @@ object ProviderRegistry {
     fun getHealthyActiveByCategory(context: Context, category: String): List<ProviderConfig> {
         val allActive = getActiveByCategory(context, category)
         val health = readHealthMap(context)
+        cachedHealth = health
         val healthy = allActive.filter { cfg ->
             val h = health[cfg.value]
             val remoteDead = h?.remoteStatus == "FAILED_OR_DEAD"
