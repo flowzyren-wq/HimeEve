@@ -9,6 +9,7 @@ class GenreRepository : BaseRepository() {
     companion object {
         val CURATED_GENRES: List<Genre> = listOf(
             Genre(103, "Gratis · MP4"),
+            Genre(104, "Open Video"),
             Genre(101, "Anime"),
             Genre(102, "Tokusatsu"),
             Genre(1, "Action"),
@@ -24,6 +25,6 @@ class GenreRepository : BaseRepository() {
 
         fun titleForId(genreId: Int): String? =
             CURATED_GENRES.firstOrNull { it.id == genreId }?.title
-                ?.takeUnless { it == "Anime" || it == "Tokusatsu" || it == "Gratis · MP4" }
+                ?.takeUnless { it == "Anime" || it == "Tokusatsu" || it == "Gratis · MP4" || it == "Open Video" }
     }
 }

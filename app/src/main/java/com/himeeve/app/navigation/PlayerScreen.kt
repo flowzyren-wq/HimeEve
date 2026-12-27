@@ -272,8 +272,12 @@ fun PlayerScreen(
 
     // Player.Listener lives for the lifetime of ExoPlayer. Keep volatile Compose values fresh
     // without removing/releasing the player whenever subtitle UI state changes.
+    var failedSourceUrls by remember(availableSources) { mutableStateOf<Set<String>>(emptySet()) }
     val latestImportedSubtitle by rememberUpdatedState(importedSubtitle)
     val latestRetryWithoutSubtitle by rememberUpdatedState(retryWithoutSubtitle)
+    val latestAvailableSources by rememberUpdatedState(availableSources)
+    val latestActiveSource by rememberUpdatedState(activeSource)
+    val latestFailedSourceUrls by rememberUpdatedState(failedSourceUrls)
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -457,6 +461,21 @@ fun PlayerScreen(
                     retryNonce++
                     return
                 }
+                // Automatic multi-source fallback: if another mirror/quality exists, try it seamlessly.
+                val currentUrl = latestActiveSource?.url
+                val updatedFailed = if (!currentUrl.isNullOrBlank()) latestFailedSourceUrls + currentUrl else latestFailedSourceUrls
+                val nextSource = latestAvailableSources.firstOrNull { it.url !in updatedFailed }
+                if (nextSource != null) {
+                    resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    failedSourceUrls = updatedFailed
+                    activeSource = nextSource
+                    playbackError = null
+                    isLoading = true
+                    isPlaying = false
+                    retryNonce++
+                    return
+                }
+                failedSourceUrls = updatedFailed
                 playbackError = buildString {
                     append("Playback failed: ")
                     append(error.errorCodeName)

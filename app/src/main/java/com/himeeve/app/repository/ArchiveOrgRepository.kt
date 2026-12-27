@@ -36,6 +36,24 @@ class ArchiveOrgRepository : BaseRepository() {
         )
     }
 
+    suspend fun fetchPublicDomainAnimation(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val query = "mediatype:movies AND (collection:classic_cartoons OR creator:\"Blender Foundation\") AND downloads:[1000 TO *]"
+        searchItems(
+            query = query,
+            page = (page + 1).coerceAtLeast(1),
+            badge = Genre(3, "Animation")
+        )
+    }
+
+    suspend fun fetchPublicDomainSciFiHorror(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val query = "mediatype:movies AND collection:SciFi_Horror AND downloads:[5000 TO *]"
+        searchItems(
+            query = query,
+            page = (page + 1).coerceAtLeast(1),
+            badge = Genre(7, "Sci-Fi")
+        )
+    }
+
     suspend fun resolvePlayableSources(numericId: Int): List<Source> = withContext(Dispatchers.IO) {
         val identifier = identifierFor(numericId) ?: return@withContext emptyList()
         resolvePlayableSourcesByIdentifier(identifier)
@@ -109,16 +127,19 @@ class ArchiveOrgRepository : BaseRepository() {
 
     companion object {
         const val ID_BASE = 5_000_000
+        const val ID_MAX = 8_999_999
         private val identifierCache = ConcurrentHashMap<Int, String>()
 
         fun registerIdentifier(identifier: String): Int {
-            val numericId = ID_BASE + (abs(identifier.hashCode()) % 4_000_000)
+            val numericId = ID_BASE + (abs(identifier.hashCode()) % 3_900_000)
             identifierCache[numericId] = identifier
             return numericId
         }
 
+        fun isArchiveId(numericId: Int): Boolean = numericId in ID_BASE..ID_MAX
+
         fun identifierFor(numericId: Int): String? =
-            if (numericId >= ID_BASE) identifierCache[numericId] else null
+            if (isArchiveId(numericId)) identifierCache[numericId] else null
 
         private fun encodePathSegment(value: String): String =
             URLEncoder.encode(value, StandardCharsets.UTF_8.toString()).replace("+", "%20")

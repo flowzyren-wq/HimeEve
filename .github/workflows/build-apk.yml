@@ -50,6 +50,9 @@ jobs:
             echo "No GOOGLE_SERVICES_JSON_B64 secret found; building without google-services.json."
           fi
 
+      - name: Run Unit Tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 

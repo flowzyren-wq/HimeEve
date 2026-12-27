@@ -19,8 +19,18 @@ class MovieRepository : BaseRepository() {
         try {
             val skip = (page.coerceAtLeast(0)) * 20
             when (genreId) {
-                103 -> ArchiveOrgRepository().fetchPublicDomainFilms(page)
-                101 -> fetchAniListMovies(page + 1)
+                104 -> OpenVideoRepository().fetchAllOpenCatalog()
+                103 -> {
+                    val open = if (page == 0) runCatching { OpenVideoRepository().fetchOpenMovies() }.getOrDefault(emptyList()) else emptyList()
+                    val films = runCatching { ArchiveOrgRepository().fetchPublicDomainFilms(page) }.getOrDefault(emptyList())
+                    val scifi = if (page == 0) runCatching { ArchiveOrgRepository().fetchPublicDomainSciFiHorror(page) }.getOrDefault(emptyList()) else emptyList()
+                    (open + films + scifi).distinctBy { it.title.lowercase() }
+                }
+                101 -> {
+                    val playableAnim = if (page == 0) runCatching { ArchiveOrgRepository().fetchPublicDomainAnimation(page) }.getOrDefault(emptyList()) else emptyList()
+                    val anilist = runCatching { fetchAniListMovies(page + 1) }.getOrDefault(emptyList())
+                    (playableAnim + anilist).distinctBy { it.title.lowercase() }
+                }
                 102 -> {
                     val playableToku = runCatching { ArchiveOrgRepository().fetchPublicDomainTokusatsu() }.getOrDefault(emptyList())
                     val tvMazeToku = runCatching { fetchTokusatsuAsMovies() }.getOrDefault(emptyList())

@@ -94,6 +94,7 @@ import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Season
 import com.himeeve.app.models.Source
 import com.himeeve.app.repository.ArchiveOrgRepository
+import com.himeeve.app.repository.OpenVideoRepository
 import com.himeeve.app.repository.SeasonsRepository
 import com.himeeve.app.utils.EpisodeProgress
 import com.himeeve.app.utils.EpisodeReminderManager
@@ -161,10 +162,10 @@ fun DetailsScreen(
     val isInWatchlist = movieViewModel.isInWatchlist(id, type)
     var resolvedArchiveSources by remember(id) { mutableStateOf<List<Source>>(emptyList()) }
     LaunchedEffect(id) {
-        if (id >= ArchiveOrgRepository.ID_BASE) {
-            resolvedArchiveSources = ArchiveOrgRepository().resolvePlayableSources(id)
-        } else {
-            resolvedArchiveSources = emptyList()
+        resolvedArchiveSources = when {
+            OpenVideoRepository.isOpenVideoId(id) -> OpenVideoRepository().resolvePlayableSources(id)
+            ArchiveOrgRepository.isArchiveId(id) -> ArchiveOrgRepository().resolvePlayableSources(id)
+            else -> emptyList()
         }
     }
     val movieSources = remember(currentMovie.sources, resolvedArchiveSources) {
