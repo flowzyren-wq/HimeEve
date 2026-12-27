@@ -1,0 +1,71 @@
+package com.himeeve.app.repository
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
+
+/**
+ * Base HTTP repository for HimeEve.
+ * Uses verified public metadata APIs (Cinemeta, AniList, Kitsu, TVMaze) with automatic
+ * fallback and zero legacy hardcoded third-party servers.
+ */
+open class BaseRepository {
+    protected val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    protected companion object {
+        const val CINEMETA_BASE = "https://v3-cinemeta.strem.io"
+        const val ANILIST_GRAPHQL = "https://graphql.anilist.co"
+        const val KITSU_BASE = "https://kitsu.io/api/edge"
+        const val TVMAZE_BASE = "https://api.tvmaze.com"
+        val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+    }
+
+    protected suspend fun executeRequest(
+        primaryUrl: String,
+        requestBuilder: (String) -> Request = { Request.Builder().url(it).build() }
+    ): String = withContext(Dispatchers.IO) {
+        val request = requestBuilder(primaryUrl)
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw Exception("HTTP ${response.code} for $primaryUrl")
+            }
+            response.body?.string() ?: throw Exception("Empty response body from $primaryUrl")
+        }
+    }
+
+    protected suspend fun postJson(url: String, jsonBody: String): String = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(url)
+            .post(jsonBody.toRequestBody(JSON_MEDIA))
+            .header("Accept", "application/json")
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw Exception("HTTP ${response.code} for $url")
+            }
+            response.body?.string() ?: throw Exception("Empty response body from $url")
+        }
+    }
+
+    protected suspend fun <T> withFallback(vararg blocks: suspend () -> T): T {
+        var lastError: Exception? = null
+        for (block in blocks) {
+            try {
+                return block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IllegalStateException("All providers failed")
+    }
+}

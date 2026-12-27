@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="himeeve_accent">#FFFE6F01</color>
+    <color name="himeeve_secondary">#FFF02D2C</color>
+    <color name="himeeve_gold">#FFFEB800</color>
+    <color name="himeeve_bg">#FFF5F6F8</color>
+    <color name="himeeve_ink">#FF15171A</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="tv_launcher_background">#FFFFFF</color>
+</resources>

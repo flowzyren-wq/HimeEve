@@ -1,0 +1,2 @@
+-keep class com.himeeve.app.downloads.PublicDownloadExportWorker { *; }
+-keep class com.himeeve.app.utils.EpisodeReleaseReminderWorker { *; }

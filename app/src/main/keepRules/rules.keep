@@ -1,0 +1,3 @@
+-keep class com.himeeve.app.models.** { *; }
+
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
