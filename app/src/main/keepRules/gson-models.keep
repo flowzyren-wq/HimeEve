@@ -1,2 +1,15 @@
+# Preserve generic signatures, annotations, and enclosing classes for Gson reflection
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+
+# Preserve Gson TypeToken and subclasses so R8 never strips generic type arguments
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+-keep class * implements java.lang.reflect.ParameterizedType { *; }
+
+# Keep Gson-serialized app models, provider configs, and health records
 -keep class com.himeeve.app.models.** { *; }
--keepattributes Signature,*Annotation*
+-keep class com.himeeve.app.providers.** { *; }
+-keep class com.himeeve.app.data.** { *; }
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}

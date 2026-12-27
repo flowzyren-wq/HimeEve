@@ -18,7 +18,7 @@ object FavoriteManager {
 
     fun getFavorites(context: Context): List<Movie> {
         val json = getPrefs(context).getString(KEY_FAVORITES, null) ?: return emptyList()
-        val type = object : TypeToken<List<Movie>>() {}.type
+        val type = TypeToken.getParameterized(List::class.java, Movie::class.java).type
         return try {
             (gson.fromJson<List<Movie>>(json, type) ?: emptyList()).filter { it.isAllowedCatalogueItem() }
         } catch (e: Exception) {

@@ -1,3 +1,5 @@
 -keep class com.himeeve.app.models.** { *; }
+-keep class com.himeeve.app.providers.** { *; }
+-keep class com.himeeve.app.data.** { *; }
 
--keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault

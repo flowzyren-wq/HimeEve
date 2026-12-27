@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
             var availableUpdate by remember { mutableStateOf<AppReleaseInfo?>(null) }
 
             LaunchedEffect(Unit) {
-                ProviderRegistry.autoSyncIfStale(applicationContext)
+                runCatching { ProviderRegistry.autoSyncIfStale(applicationContext) }
                 val currentVersion = runCatching {
                     packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
                 }.getOrDefault("1.0.0")

@@ -4,14 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       build_run_id:
-        description: 'GitHub Actions Build run ID containing HimeEve-release-apk (blank = latest successful)'
-        required: false
-        default: '52165715271'
-  push:
-    branches: [ main ]
-    paths:
-      - 'e2e/**'
-      - '.github/workflows/e2e-android.yml'
+        description: 'GitHub Actions Build run ID containing HimeEve-release-apk'
+        required: true
 
 permissions:
   contents: read

@@ -70,10 +70,22 @@ object ProviderRegistry {
         "https://raw.githubusercontent.com/flowzyren-wq/himeeve-providers/main/health-report.json"
 
     private val gson = Gson()
-    private val listType = object : TypeToken<List<ProviderConfig>>() {}.type
-    private val boolMapType = object : TypeToken<MutableMap<String, Boolean>>() {}.type
-    private val intMapType = object : TypeToken<MutableMap<String, Int>>() {}.type
-    private val healthMapType = object : TypeToken<MutableMap<String, ProviderHealth>>() {}.type
+    private val listType = TypeToken.getParameterized(List::class.java, ProviderConfig::class.java).type
+    private val boolMapType = TypeToken.getParameterized(
+        MutableMap::class.java,
+        String::class.java,
+        java.lang.Boolean::class.java
+    ).type
+    private val intMapType = TypeToken.getParameterized(
+        MutableMap::class.java,
+        String::class.java,
+        java.lang.Integer::class.java
+    ).type
+    private val healthMapType = TypeToken.getParameterized(
+        MutableMap::class.java,
+        String::class.java,
+        ProviderHealth::class.java
+    ).type
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
