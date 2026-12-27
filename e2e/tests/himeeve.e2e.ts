@@ -11,8 +11,8 @@ async function passSplashAndOnboarding(app: { open: () => Promise<void> }, scree
   await screen.getByText('HIMEEVE').first().waitFor({ timeout: 15000 });
 }
 
-describe('HimeEve Release APK Smoke & Navigation', () => {
-  test('launches cleanly past splash and onboarding to Home', async ({ app, screen }) => {
+describe('HimeEve v1.1.0 Playable-Only E2E Suite', () => {
+  test('launches cleanly to Home with playable Anime, Film, and Tokusatsu catalog', async ({ app, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
     await expect(screen.getByText('HIMEEVE').first()).toBeVisible();
@@ -22,19 +22,19 @@ describe('HimeEve Release APK Smoke & Navigation', () => {
     await expect(screen.getByText('Unduhan').first()).toBeVisible();
   });
 
-  test('navigates to Search and finds direct-playable Open Movie', async ({ app, device, screen }) => {
+  test('searches and finds real playable Blender Open Movie / Anime', async ({ app, device, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
     await screen.getByText('Cari').first().tap();
     const searchHint = screen.getByText('Cari film, anime, atau tokusatsu...').first();
     await searchHint.waitFor({ timeout: 10000 });
     await searchHint.tap();
-    await device.keyboard.type('Tears of Steel');
+    await device.keyboard.type('SINGULARITY');
 
-    await expect(screen.getByText(/Tears of Steel/).first()).toBeVisible();
+    await expect(screen.getByText(/SINGULARITY/i).first()).toBeVisible();
   });
 
-  test('navigates across Koleksi, Unduhan, Profil, and Login screen', async ({ app, screen }) => {
+  test('verifies Koleksi, Unduhan, Profil (TikTok + Instagram), and Email/Google-only Login', async ({ app, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
     await screen.getByText('Koleksi').first().tap();
@@ -47,9 +47,11 @@ describe('HimeEve Release APK Smoke & Navigation', () => {
     await screen.getByLabel('Profil & Komunitas').first().tap();
     await expect(screen.getByText('Profil & Akun').first()).toBeVisible();
     await expect(screen.getByText('TikTok · @ngotakfc3').first()).toBeVisible();
+    await expect(screen.getByText('Instagram · @ngotakfc').first()).toBeVisible();
 
     await screen.getByText('Masuk').first().tap();
     await expect(screen.getByText('Alamat email').first()).toBeVisible();
     await expect(screen.getByText('Kata sandi').first()).toBeVisible();
+    await expect(screen.getByText('No. HP')).toBeHidden();
   });
 });

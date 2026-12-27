@@ -8,23 +8,22 @@ class GenreRepository : BaseRepository() {
 
     companion object {
         val CURATED_GENRES: List<Genre> = listOf(
-            Genre(103, "Gratis · MP4"),
-            Genre(104, "Open Video"),
             Genre(101, "Anime"),
+            Genre(103, "Film"),
             Genre(102, "Tokusatsu"),
-            Genre(1, "Action"),
-            Genre(2, "Adventure"),
-            Genre(3, "Animation"),
-            Genre(4, "Comedy"),
-            Genre(5, "Drama"),
-            Genre(6, "Fantasy"),
+            Genre(104, "Sains & NASA"),
+            Genre(105, "Film Noir"),
             Genre(7, "Sci-Fi"),
-            Genre(8, "Thriller"),
-            Genre(9, "Romance")
+            Genre(107, "Horor"),
+            Genre(4, "Komedi"),
+            Genre(8, "Misteri"),
+            Genre(106, "Western"),
+            Genre(108, "Dokumenter"),
+            Genre(109, "Klasik Bisu"),
+            Genre(3, "Animasi")
         )
 
         fun titleForId(genreId: Int): String? =
             CURATED_GENRES.firstOrNull { it.id == genreId }?.title
-                ?.takeUnless { it == "Anime" || it == "Tokusatsu" || it == "Gratis · MP4" || it == "Open Video" }
     }
 }

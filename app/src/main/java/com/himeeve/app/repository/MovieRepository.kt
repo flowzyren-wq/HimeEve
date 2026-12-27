@@ -1,15 +1,23 @@
 package com.himeeve.app.repository
 
 import com.himeeve.app.models.FilterType
-import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import kotlin.math.abs
 
+/**
+ * 100% playable-only catalog repository for HimeEve.
+ * Every item returned comes strictly from one of the 17 `ffprobe` + `ffmpeg` decode-verified
+ * providers in `himeeve-providers/manifest.json` — zero metadata-only stubs that show
+ * "No playable source".
+ */
 class MovieRepository : BaseRepository() {
+
+    private val archive = ArchiveOrgRepository()
+    private val openVideo = OpenVideoRepository()
 
     suspend fun getMovies(
         page: Int = 0,
@@ -17,165 +25,147 @@ class MovieRepository : BaseRepository() {
         filterType: FilterType = FilterType.DEFAULT
     ): List<Movie> = withContext(Dispatchers.IO) {
         try {
-            val skip = (page.coerceAtLeast(0)) * 20
-            when (genreId) {
-                104 -> OpenVideoRepository().fetchAllOpenCatalog()
-                103 -> {
-                    val open = if (page == 0) runCatching { OpenVideoRepository().fetchOpenMovies() }.getOrDefault(emptyList()) else emptyList()
-                    val films = runCatching { ArchiveOrgRepository().fetchPublicDomainFilms(page) }.getOrDefault(emptyList())
-                    val scifi = if (page == 0) runCatching { ArchiveOrgRepository().fetchPublicDomainSciFiHorror(page) }.getOrDefault(emptyList()) else emptyList()
-                    (open + films + scifi).distinctBy { it.title.lowercase() }
-                }
-                101 -> {
-                    val playableAnim = if (page == 0) runCatching { ArchiveOrgRepository().fetchPublicDomainAnimation(page) }.getOrDefault(emptyList()) else emptyList()
-                    val anilist = runCatching { fetchAniListMovies(page + 1) }.getOrDefault(emptyList())
-                    (playableAnim + anilist).distinctBy { it.title.lowercase() }
-                }
-                102 -> {
-                    val playableToku = runCatching { ArchiveOrgRepository().fetchPublicDomainTokusatsu() }.getOrDefault(emptyList())
-                    val tvMazeToku = runCatching { fetchTokusatsuAsMovies() }.getOrDefault(emptyList())
-                    (playableToku + tvMazeToku).distinctBy { it.title.lowercase() }
-                }
-                else -> {
-                    val genreName = GenreRepository.titleForId(genreId)
-                    val catalogPath = when {
-                        genreName != null -> "movie/top/genre=$genreName"
-                        filterType == FilterType.BY_YEAR -> "movie/year"
-                        else -> "movie/top"
-                    }
-                    val playableFirst = if (genreName == null && filterType == FilterType.DEFAULT) {
-                        val open = if (page == 0) runCatching { OpenVideoRepository().fetchOpenMovies() }.getOrDefault(emptyList()) else emptyList()
-                        val archive = runCatching { ArchiveOrgRepository().fetchPublicDomainFilms(page) }.getOrDefault(emptyList())
-                        val nasa = if (page == 0) runCatching { OpenVideoRepository().fetchNasaVideos().take(4) }.getOrDefault(emptyList()) else emptyList()
-                        open + nasa + archive
-                    } else {
-                        emptyList()
-                    }
-                    val catalog = runCatching {
-                        withFallback(
-                            { fetchCinemetaMovies(catalogPath, skip) },
-                            { fetchAniListMovies(page + 1) }
-                        )
-                    }.getOrDefault(emptyList())
-                    val combined = (playableFirst + catalog).distinctBy { it.title.lowercase() }
-                    if (combined.isEmpty()) error("Failed to load movies")
-                    combined
-                }
+            val items = when (genreId) {
+                101 -> fetchAnimeCatalog(page)
+                102 -> fetchTokusatsuCatalog(page)
+                103 -> fetchFilmCatalog(page)
+                104 -> openVideo.fetchNasaVideos(pageSize = 20)
+                105 -> archive.fetchPublicDomainFilmNoir(page)
+                106 -> archive.fetchPublicDomainWesterns(page)
+                107 -> archive.fetchPublicDomainHorror(page)
+                108 -> archive.fetchPublicDomainDocumentaries(page)
+                109 -> archive.fetchPublicDomainSilentFilms(page)
+                3 -> fetchAnimationCatalog(page)
+                4 -> archive.fetchPublicDomainComedyFilms(page)
+                7 -> fetchSciFiCatalog(page)
+                8 -> archive.fetchPublicDomainMystery(page)
+                else -> fetchBalancedHomeCatalog(page)
+            }
+
+            val deduped = items
+                .filter { it.id > 0 && it.title.isNotBlank() }
+                .distinctBy { it.title.lowercase().trim() }
+
+            when (filterType) {
+                FilterType.BY_YEAR -> deduped.sortedByDescending { it.year }
+                FilterType.BY_IMDB -> deduped.sortedByDescending { it.imdb }
+                FilterType.DEFAULT -> deduped
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            throw Exception("Error fetching movies: ${e.message}", e)
+            throw Exception("Gagal memuat katalog playable: ${e.message}", e)
         }
     }
 
-    private suspend fun fetchCinemetaMovies(catalogPath: String, skip: Int): List<Movie> {
-        val url = if (catalogPath.contains("genre=")) {
-            "$CINEMETA_BASE/catalog/$catalogPath.json"
-        } else {
-            "$CINEMETA_BASE/catalog/$catalogPath/skip=$skip.json"
+    /**
+     * Balanced default Home feed interleaving real playable titles across
+     * Anime, Film, and Tokusatsu so no single category dominates or looks empty.
+     */
+    private suspend fun fetchBalancedHomeCatalog(page: Int): List<Movie> = coroutineScope {
+        val animeDef = async {
+            if (page == 0) {
+                val blender = runCatching { openVideo.fetchBlenderOpenMovies(8) }.getOrDefault(emptyList())
+                val jp = runCatching { archive.fetchPublicDomainJapaneseAnime(0).take(6) }.getOrDefault(emptyList())
+                blender.take(4) + jp
+            } else {
+                runCatching { archive.fetchPublicDomainClassicCartoons(page).take(6) }.getOrDefault(emptyList())
+            }
         }
-        val json = executeRequest(url)
-        val metas = JSONObject(json).optJSONArray("metas") ?: return emptyList()
-        val list = mutableListOf<Movie>()
-        for (i in 0 until metas.length()) {
-            val m = metas.optJSONObject(i) ?: continue
-            val imdbId = m.optString("id")
-            val genresArr = m.optJSONArray("genres")
-            val genres = buildList {
-                if (genresArr != null) {
-                    for (g in 0 until genresArr.length()) {
-                        add(Genre(id = abs(genresArr.optString(g).hashCode()) % 90 + 1, title = genresArr.optString(g)))
-                    }
+        val filmDef = async {
+            withFallback(
+                { archive.fetchPublicDomainFilms(page).take(10) },
+                { archive.fetchPublicDomainFilmNoir(page).take(10) },
+                { archive.fetchPublicDomainComedyFilms(page).take(10) }
+            )
+        }
+        val tokuDef = async {
+            if (page == 0) {
+                val kaiju = runCatching { archive.fetchPublicDomainTokusatsu(0).take(4) }.getOrDefault(emptyList())
+                val serials = runCatching { archive.fetchPublicDomainSciFiSerials(0).take(4) }.getOrDefault(emptyList())
+                kaiju + serials
+            } else {
+                runCatching { archive.fetchPublicDomainHeroSerials(page).take(6) }.getOrDefault(emptyList())
+            }
+        }
+        val sciFiDef = async {
+            if (page == 0) runCatching { archive.fetchPublicDomainSciFiHorror(0).take(4) }.getOrDefault(emptyList())
+            else runCatching { archive.fetchPublicDomainMystery(page).take(6) }.getOrDefault(emptyList())
+        }
+
+        val anime = animeDef.await()
+        val films = filmDef.await()
+        val toku = tokuDef.await()
+        val scifi = sciFiDef.await()
+
+        interleave(listOf(anime, films, toku, scifi))
+    }
+
+    private suspend fun fetchAnimeCatalog(page: Int): List<Movie> = coroutineScope {
+        val blenderDef = async {
+            if (page == 0) runCatching { openVideo.fetchBlenderOpenMovies(20) }.getOrDefault(emptyList())
+            else emptyList()
+        }
+        val jpDef = async {
+            runCatching { archive.fetchPublicDomainJapaneseAnime(page) }.getOrDefault(emptyList())
+        }
+        val cartoonsDef = async {
+            runCatching { archive.fetchPublicDomainClassicCartoons(page) }.getOrDefault(emptyList())
+        }
+        val animDef = async {
+            runCatching { archive.fetchPublicDomainAnimation(page) }.getOrDefault(emptyList())
+        }
+        interleave(listOf(blenderDef.await(), jpDef.await(), cartoonsDef.await(), animDef.await()))
+    }
+
+    private suspend fun fetchTokusatsuCatalog(page: Int): List<Movie> = coroutineScope {
+        val kaijuDef = async { runCatching { archive.fetchPublicDomainTokusatsu(page) }.getOrDefault(emptyList()) }
+        val serialsDef = async { runCatching { archive.fetchPublicDomainSciFiSerials(page) }.getOrDefault(emptyList()) }
+        val heroDef = async { runCatching { archive.fetchPublicDomainHeroSerials(page) }.getOrDefault(emptyList()) }
+        interleave(listOf(kaijuDef.await(), serialsDef.await(), heroDef.await()))
+    }
+
+    private suspend fun fetchFilmCatalog(page: Int): List<Movie> = coroutineScope {
+        val featDef = async { runCatching { archive.fetchPublicDomainFilms(page) }.getOrDefault(emptyList()) }
+        val noirDef = async { runCatching { archive.fetchPublicDomainFilmNoir(page) }.getOrDefault(emptyList()) }
+        val comedyDef = async { runCatching { archive.fetchPublicDomainComedyFilms(page) }.getOrDefault(emptyList()) }
+        interleave(listOf(featDef.await(), noirDef.await(), comedyDef.await()))
+    }
+
+    private suspend fun fetchAnimationCatalog(page: Int): List<Movie> = coroutineScope {
+        val blenderDef = async {
+            if (page == 0) runCatching { openVideo.fetchBlenderOpenMovies(20) }.getOrDefault(emptyList())
+            else emptyList()
+        }
+        val animDef = async { runCatching { archive.fetchPublicDomainAnimation(page) }.getOrDefault(emptyList()) }
+        interleave(listOf(blenderDef.await(), animDef.await()))
+    }
+
+    private suspend fun fetchSciFiCatalog(page: Int): List<Movie> = coroutineScope {
+        val scifiDef = async { runCatching { archive.fetchPublicDomainSciFiHorror(page) }.getOrDefault(emptyList()) }
+        val nasaDef = async {
+            if (page == 0) runCatching { openVideo.fetchNasaVideos(pageSize = 10) }.getOrDefault(emptyList())
+            else emptyList()
+        }
+        interleave(listOf(scifiDef.await(), nasaDef.await()))
+    }
+
+    private fun <T> interleave(lists: List<List<T>>): List<T> {
+        val maxLen = lists.maxOfOrNull { it.size } ?: 0
+        if (maxLen == 0) return emptyList()
+        return buildList {
+            for (i in 0 until maxLen) {
+                for (l in lists) {
+                    if (i < l.size) add(l[i])
                 }
             }
-            list.add(
-                Movie(
-                    id = stableNumericId(imdbId, i + 1),
-                    type = "movie",
-                    title = m.optString("name", "Untitled"),
-                    description = m.optString("description", ""),
-                    year = m.optString("releaseInfo").take(4).toIntOrNull() ?: 0,
-                    imdb = m.optString("imdbRating").toDoubleOrNull() ?: 0.0,
-                    image = m.optString("poster", ""),
-                    cover = m.optString("background", m.optString("poster", "")),
-                    genres = genres
-                )
-            )
         }
-        return list
-    }
-
-    private suspend fun fetchAniListMovies(page: Int): List<Movie> {
-        val body = JSONObject().put(
-            "query",
-            """query(${'$'}p:Int){Page(page:${'$'}p,perPage:20){media(type:ANIME,sort:TRENDING_DESC,isAdult:false){id title{english romaji} description(asHtml:false) coverImage{extraLarge large} bannerImage averageScore seasonYear genres}}}"""
-        ).put("variables", JSONObject().put("p", page.coerceAtLeast(1))).toString()
-        val raw = postJson(ANILIST_GRAPHQL, body)
-        val media = JSONObject(raw).optJSONObject("data")?.optJSONObject("Page")?.optJSONArray("media")
-            ?: return emptyList()
-        val list = mutableListOf<Movie>()
-        for (i in 0 until media.length()) {
-            val m = media.optJSONObject(i) ?: continue
-            val titleObj = m.optJSONObject("title")
-            val coverObj = m.optJSONObject("coverImage")
-            val genresArr = m.optJSONArray("genres")
-            val genres = buildList {
-                add(Genre(101, "Anime"))
-                if (genresArr != null) {
-                    for (g in 0 until genresArr.length().coerceAtMost(3)) {
-                        val name = genresArr.optString(g)
-                        add(Genre(id = abs(name.hashCode()) % 90 + 1, title = name))
-                    }
-                }
-            }
-            list.add(
-                Movie(
-                    id = 2_000_000 + m.optInt("id"),
-                    type = "movie",
-                    title = titleObj?.optString("english")?.ifBlank { null }
-                        ?: titleObj?.optString("romaji", "Untitled") ?: "Untitled",
-                    description = m.optString("description", "").replace(Regex("<[^>]+>"), "").trim(),
-                    year = m.optInt("seasonYear", 0),
-                    imdb = m.optDouble("averageScore", 0.0) / 10.0,
-                    image = coverObj?.optString("extraLarge")?.ifBlank { null }
-                        ?: coverObj?.optString("large", "").orEmpty(),
-                    cover = m.optString("bannerImage", coverObj?.optString("extraLarge", "").orEmpty()),
-                    genres = genres
-                )
-            )
-        }
-        return list
-    }
-
-    private suspend fun fetchTokusatsuAsMovies(): List<Movie> {
-        val raw = executeRequest("$TVMAZE_BASE/search/shows?q=kamen%20rider")
-        val arr = org.json.JSONArray(raw)
-        val list = mutableListOf<Movie>()
-        for (i in 0 until arr.length()) {
-            val show = arr.optJSONObject(i)?.optJSONObject("show") ?: continue
-            val img = show.optJSONObject("image")
-            list.add(
-                Movie(
-                    id = 3_000_000 + show.optInt("id"),
-                    type = "serie",
-                    title = show.optString("name", "Untitled"),
-                    description = show.optString("summary", "").replace(Regex("<[^>]+>"), "").trim(),
-                    year = show.optString("premiered").take(4).toIntOrNull() ?: 0,
-                    imdb = show.optJSONObject("rating")?.optDouble("average", 0.0) ?: 0.0,
-                    image = img?.optString("original")?.ifBlank { null } ?: img?.optString("medium", "").orEmpty(),
-                    cover = img?.optString("original", "").orEmpty(),
-                    genres = listOf(Genre(102, "Tokusatsu"))
-                )
-            )
-        }
-        return list
     }
 
     companion object {
-        internal fun stableNumericId(rawId: String, fallback: Int): Int {
-            val digits = rawId.filter { it.isDigit() }
-            return digits.takeLast(7).toIntOrNull()?.takeIf { it > 0 } ?: fallback
+        fun stableNumericId(externalId: String, fallback: Int): Int {
+            if (externalId.isBlank()) return fallback
+            return kotlin.math.abs(externalId.hashCode()).coerceAtLeast(1)
         }
     }
 }

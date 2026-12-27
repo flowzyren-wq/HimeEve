@@ -161,12 +161,15 @@ fun DetailsScreen(
     }
     val isInWatchlist = movieViewModel.isInWatchlist(id, type)
     var resolvedArchiveSources by remember(id) { mutableStateOf<List<Source>>(emptyList()) }
+    var isResolvingStreams by remember(id) { mutableStateOf(OpenVideoRepository.isOpenVideoId(id) || ArchiveOrgRepository.isArchiveId(id)) }
     LaunchedEffect(id) {
+        isResolvingStreams = OpenVideoRepository.isOpenVideoId(id) || ArchiveOrgRepository.isArchiveId(id)
         resolvedArchiveSources = when {
             OpenVideoRepository.isOpenVideoId(id) -> OpenVideoRepository().resolvePlayableSources(id)
             ArchiveOrgRepository.isArchiveId(id) -> ArchiveOrgRepository().resolvePlayableSources(id)
             else -> emptyList()
         }
+        isResolvingStreams = false
     }
     val movieSources = remember(currentMovie.sources, resolvedArchiveSources) {
         (resolvedArchiveSources + currentMovie.sources.orEmpty())
@@ -532,6 +535,7 @@ fun DetailsScreen(
                         item(key = "movie_sources") {
                             MovieSourcesSection(
                                 sources = movieSources,
+                                isResolving = isResolvingStreams,
                                 onPlay = { source -> playSources(currentMovie.title, listOf(source)) },
                                 onDownload = { source -> downloadSources(currentMovie.title, listOf(source), currentMovie.cover.ifBlank { currentMovie.image }) }
                             )
@@ -904,6 +908,7 @@ private fun HeroMeta(value: String, icon: androidx.compose.ui.graphics.vector.Im
 @Composable
 private fun MovieSourcesSection(
     sources: List<Source>,
+    isResolving: Boolean = false,
     onPlay: (Source) -> Unit,
     onDownload: (Source) -> Unit
 ) {
@@ -913,10 +918,19 @@ private fun MovieSourcesSection(
     ) {
         Text("Daftar Stream", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
         Text("Pilih kualitas untuk mulai menonton atau simpan offline.", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
-        if (sources.isEmpty()) {
+        if (isResolving && sources.isEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = HimeEveAccent)
+                Text("Memuat sumber video siap putar…", style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted)
+            }
+        } else if (sources.isEmpty()) {
             DetailEmptyState(
-                "Belum ada stream tersedia",
-                "Judul ini baru menyediakan info/katalog. Untuk langsung menonton, pilih judul di kategori Gratis · MP4 atau Open Video."
+                "Stream sedang tidak tersedia",
+                "Server sumber video gagal merespons. Coba buka ulang judul ini atau pilih judul lain."
             )
         } else {
             sources.forEach { source ->

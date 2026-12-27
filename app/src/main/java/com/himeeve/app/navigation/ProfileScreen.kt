@@ -224,7 +224,7 @@ fun ProfileScreen(
             )
         }
 
-        // Group 2: Komunitas (hanya akun yang TERVERIFIKASI publik)
+        // Group 2: Komunitas (dikonfirmasi langsung oleh pemilik komunitas)
         ProfileSectionTitle("Komunitas")
         ProfileGroupCard {
             ProfileMenuRow(
@@ -239,6 +239,22 @@ fun ProfileScreen(
                         )
                     }.onFailure {
                         Toast.makeText(context, "Tidak bisa membuka TikTok.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+            HorizontalDivider(color = HimeEveLine.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp))
+            ProfileMenuRow(
+                icon = Icons.Rounded.Info,
+                title = "Instagram · @ngotakfc",
+                subtitle = "Profil Instagram resmi komunitas NgotakFC",
+                accentTint = HimeEveAccent,
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.instagram.com/ngotakfc/"))
+                        )
+                    }.onFailure {
+                        Toast.makeText(context, "Tidak bisa membuka Instagram.", Toast.LENGTH_SHORT).show()
                     }
                 }
             )

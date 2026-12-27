@@ -120,10 +120,9 @@ fun homescreen(
         val playable = distinctMovies.filter {
             it.sources.isNotEmpty() || it.id >= 5_000_000
         }
-        val rated = distinctMovies.filter { it.imdb in 0.1..9.9 }.sortedByDescending { it.imdb }
-        (playable + rated + distinctMovies)
+        (playable + distinctMovies)
             .distinctBy { "${it.type}_${it.id}" }
-            .take(5)
+            .take(6)
     }
     val pagerState = rememberPagerState(pageCount = { featuredPicks.size.coerceAtLeast(1) })
 
