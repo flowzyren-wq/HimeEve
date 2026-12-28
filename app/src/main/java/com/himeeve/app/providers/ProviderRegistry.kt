@@ -127,7 +127,7 @@ object ProviderRegistry {
     fun getCachedActiveByCategory(category: String): List<ProviderConfig> =
         cachedProviders.filter { cfg ->
             !cfg.disabled &&
-                cfg.role in setOf("playable_stream", "official_youtube") &&
+                cfg.role == "playable_stream" &&
                 cfg.type.equals(category, ignoreCase = true) &&
                 cachedHealth[cfg.value]?.remoteStatus != "FAILED_OR_DEAD" &&
                 cachedHealth[cfg.value]?.isInCooldown() != true

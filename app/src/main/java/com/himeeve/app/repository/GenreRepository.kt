@@ -21,7 +21,6 @@ class GenreRepository : BaseRepository() {
             Genre(108, "Dokumenter"),
             Genre(109, "Klasik Bisu"),
             Genre(110, "Live TV"),
-            Genre(111, "YouTube Resmi"),
             Genre(3, "Animasi")
         )
 

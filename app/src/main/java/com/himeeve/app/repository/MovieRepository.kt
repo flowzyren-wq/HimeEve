@@ -63,7 +63,6 @@ class MovieRepository : BaseRepository() {
                     page,
                     "all"
                 )
-                111 -> fetchAllYouTubeOfficial(page)
                 3 -> fetchCategoryCatalog("anime", Genre(3, "Animasi"), page)
                 4 -> fetchCuratedByGenre("komedi")
                 7 -> fetchCuratedByGenre("sci-fi") + openVideo.fetchNasaVideos("space science", pageSize = 10)
@@ -89,23 +88,6 @@ class MovieRepository : BaseRepository() {
         CuratedCatalogAdapter.getAllCached().filter { movie ->
             movie.genres.any { it.title.lowercase().contains(keyword) }
         }
-
-    private suspend fun fetchAllYouTubeOfficial(page: Int): List<Movie> = coroutineScope {
-        if (page > 0) return@coroutineScope emptyList()
-        val configs = ProviderRegistry.getCachedBySourceType("youtube_rss").take(12)
-        if (configs.isEmpty()) return@coroutineScope emptyList()
-        val lists = configs.map { cfg ->
-            async {
-                ProviderManager.fetchFromConfig(
-                    config = cfg,
-                    page = 0,
-                    category = "all",
-                    badge = Genre(111, "YouTube Resmi")
-                )
-            }
-        }.map { it.await() }
-        interleave(lists)
-    }
 
     private suspend fun fetchBalancedHomeCatalog(page: Int): List<Movie> = coroutineScope {
         if (page == 0) {

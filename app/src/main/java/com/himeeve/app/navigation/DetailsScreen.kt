@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import com.himeeve.app.providers.OfficialWatchPlatforms
-import com.himeeve.app.providers.YouTubeOfficialRssAdapter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -180,14 +179,6 @@ fun DetailsScreen(
         (resolvedArchiveSources + currentMovie.sources.orEmpty())
             .distinctBy { it.url }
             .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-    }
-    val officialYouTubeSources = remember(currentMovie.sources, resolvedArchiveSources) {
-        (resolvedArchiveSources + currentMovie.sources.orEmpty())
-            .distinctBy { it.url }
-            .filter {
-                it.type.equals("youtube", ignoreCase = true) ||
-                    YouTubeOfficialRssAdapter.isYouTubeWatchUrl(it.url)
-            }
     }
     val officialCategory = remember(currentMovie.genres) {
         when {
@@ -448,7 +439,7 @@ fun DetailsScreen(
                         movie = currentMovie,
                         isInWatchlist = isInWatchlist,
                         detailMeta = detailMeta,
-                        playEnabled = primarySources.isNotEmpty() || officialYouTubeSources.isNotEmpty(),
+                        playEnabled = primarySources.isNotEmpty(),
                         onBack = { navController.popBackStack() },
                         onWatchlist = { movieViewModel.toggleWatchlist(context, currentMovie) },
                         onCollections = { refreshCollections(); showCollectionDialog = true },
@@ -456,11 +447,6 @@ fun DetailsScreen(
                         onPlay = {
                             if (primarySources.isNotEmpty()) {
                                 playSources(primaryPlayTitle, primarySources, primaryEpisodeTracking)
-                            } else {
-                                officialYouTubeSources.firstOrNull()?.let { yt ->
-                                    movieViewModel.recordLastWatched(context, currentMovie)
-                                    openExternalUrl(yt.url)
-                                }
                             }
                         },
                         onDownload = {
@@ -581,7 +567,6 @@ fun DetailsScreen(
                         item(key = "movie_sources") {
                             MovieSourcesSection(
                                 sources = movieSources,
-                                officialYouTubeSources = officialYouTubeSources,
                                 officialCategory = officialCategory,
                                 isResolving = isResolvingStreams,
                                 onPlay = { source -> playSources(currentMovie.title, listOf(source)) },
@@ -963,7 +948,6 @@ private fun HeroMeta(value: String, icon: androidx.compose.ui.graphics.vector.Im
 @Composable
 private fun MovieSourcesSection(
     sources: List<Source>,
-    officialYouTubeSources: List<Source> = emptyList(),
     officialCategory: String = "film",
     isResolving: Boolean = false,
     onPlay: (Source) -> Unit,
@@ -976,7 +960,7 @@ private fun MovieSourcesSection(
     ) {
         Text("Daftar Stream", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
         Text("Pilih kualitas untuk mulai menonton atau simpan offline.", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
-        if (isResolving && sources.isEmpty() && officialYouTubeSources.isEmpty()) {
+        if (isResolving && sources.isEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -985,7 +969,7 @@ private fun MovieSourcesSection(
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = HimeEveAccent)
                 Text("Memuat sumber video siap putar…", style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted)
             }
-        } else if (sources.isEmpty() && officialYouTubeSources.isEmpty()) {
+        } else if (sources.isEmpty()) {
             DetailEmptyState(
                 "Stream langsung belum tersedia",
                 "Judul ini belum memiliki stream langsung di player HimeEve. Gunakan pilihan Tonton Resmi di bawah."
@@ -1009,24 +993,6 @@ private fun MovieSourcesSection(
                         IconButton(onClick = { onDownload(source) }) {
                             Icon(Icons.Rounded.Download, contentDescription = "Download ${source.quality.orEmpty()}", tint = HimeEveMuted)
                         }
-                    }
-                }
-            }
-            officialYouTubeSources.forEach { source ->
-                Surface(
-                    color = HimeEveSurface,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().clickable { onOpenExternal(source.url) }
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 15.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(source.quality.orEmpty().ifBlank { "YouTube Resmi" }, color = HimeEveInk, style = MaterialTheme.typography.titleSmall)
-                            Text("Buka di aplikasi / web YouTube resmi", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
-                        }
-                        Text("Tonton", color = HimeEveAccent, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

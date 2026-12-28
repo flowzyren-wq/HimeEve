@@ -11,7 +11,7 @@ async function passSplashAndOnboarding(app: { open: () => Promise<void> }, scree
   await screen.getByText('HIMEEVE').first().waitFor({ timeout: 15000 });
 }
 
-describe('HimeEve v1.5.0 Official YouTube RSS, Swappable Plugins & Subtitles E2E Suite', () => {
+describe('HimeEve v1.7.0 Centralized Backend Sync (No YouTube) E2E Suite', () => {
   test('launches cleanly to Home with Anime, Film, Tokusatsu & Live TV navigation', async ({ app, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
