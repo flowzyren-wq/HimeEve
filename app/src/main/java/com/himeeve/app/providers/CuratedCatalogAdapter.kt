@@ -1,6 +1,7 @@
 package com.himeeve.app.providers
 
 import android.content.Context
+import com.google.gson.JsonParser
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Source
@@ -8,8 +9,6 @@ import com.himeeve.app.repository.BaseRepository
 import com.himeeve.app.repository.SeasonsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -124,41 +123,45 @@ object CuratedCatalogAdapter : BaseRepository(), ProviderAdapter {
         itemSources[numericId].orEmpty()
 
     internal fun parseCatalogJson(raw: String): List<Movie> = runCatching {
-        val root = JSONObject(raw)
-        val arr: JSONArray = root.optJSONArray("items") ?: return@runCatching emptyList()
+        val root = JsonParser.parseString(raw).asJsonObject
+        val arr = root.getAsJsonArray("items") ?: return@runCatching emptyList()
         val out = mutableListOf<Movie>()
-        for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: continue
-            val id = obj.optInt("id", 0)
-            val streamUrl = obj.optString("streamUrl", "").trim()
+        for (el in arr) {
+            if (!el.isJsonObject) continue
+            val obj = el.asJsonObject
+            val id = obj.get("id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+            val streamUrl = obj.get("streamUrl")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
             if (id !in ID_MIN..ID_MAX || !SeasonsRepository.isDirectPlayableVideoUrl(streamUrl)) continue
-            val title = obj.optString("title", "").trim().ifBlank { continue }
-            val cat = obj.optString("category", "film").lowercase()
-            val quality = obj.optString("quality", "MP4").ifBlank { "MP4" }
-            val streamType = obj.optString("streamType", "mp4").ifBlank { "mp4" }
+            val title = obj.get("title")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty().ifBlank { continue }
+            val cat = obj.get("category")?.takeIf { !it.isJsonNull }?.asString?.lowercase() ?: "film"
+            val quality = obj.get("quality")?.takeIf { !it.isJsonNull }?.asString.orEmpty().ifBlank { "MP4" }
+            val streamType = obj.get("streamType")?.takeIf { !it.isJsonNull }?.asString.orEmpty().ifBlank { "mp4" }
             val sources = listOf(Source(id = 1, quality = quality, type = streamType, url = streamUrl))
             itemCategories[id] = cat
             itemSources[id] = sources
-            val genreArr = obj.optJSONArray("genres")
+            val genreArr = obj.getAsJsonArray("genres")
             val genres = mutableListOf<Genre>()
             if (genreArr != null) {
-                for (g in 0 until genreArr.length()) {
-                    val gName = genreArr.optString(g, "").trim()
+                for (g in genreArr) {
+                    val gName = g?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
                     if (gName.isNotBlank()) genres.add(Genre(genreIdFor(gName), gName))
                 }
             }
             if (genres.isEmpty()) genres.add(Genre(genreIdFor(cat), cat.replaceFirstChar { it.uppercase() }))
+            val image = obj.get("image")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+            val cover = obj.get("cover")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty().ifBlank { image }
+            val imdb = obj.get("imdb")?.takeIf { !it.isJsonNull }?.asDouble?.takeIf { !it.isNaN() } ?: 0.0
             out.add(
                 Movie(
                     id = id,
-                    type = obj.optString("type", "movie").ifBlank { "movie" },
+                    type = obj.get("type")?.takeIf { !it.isJsonNull }?.asString.orEmpty().ifBlank { "movie" },
                     title = title,
-                    description = obj.optString("description", "").trim(),
-                    year = obj.optInt("year", 0),
-                    imdb = obj.optDouble("imdb", 0.0).let { if (it.isNaN()) 0.0 else it },
-                    duration = obj.optString("duration", "").takeIf { it.isNotBlank() },
-                    image = obj.optString("image", "").trim(),
-                    cover = obj.optString("cover", "").trim().ifBlank { obj.optString("image", "").trim() },
+                    description = obj.get("description")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty(),
+                    year = obj.get("year")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                    imdb = imdb,
+                    duration = obj.get("duration")?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() },
+                    image = image,
+                    cover = cover,
                     genres = genres,
                     sources = sources
                 )
