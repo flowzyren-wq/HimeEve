@@ -62,7 +62,7 @@ fun bannerscreen(navController: NavController) {
             ) {
                 Spacer(Modifier.height(28.dp))
                 Text(
-                    text = "A little pause. A lot of stories.",
+                    text = "Rehat sejenak. Banyak cerita menanti.",
                     style = MaterialTheme.typography.headlineMedium,
                     color = HimeEveInk,
                     fontWeight = FontWeight.Bold,
@@ -70,7 +70,7 @@ fun bannerscreen(navController: NavController) {
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Find your next favourite and make yourself comfortable.",
+                    text = "Temukan tontonan favoritmu berikutnya dan duduk santai.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = HimeEveAccent,
                     textAlign = TextAlign.Center
@@ -94,7 +94,7 @@ fun bannerscreen(navController: NavController) {
             colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = MaterialTheme.colorScheme.onPrimary),
             shape = RoundedCornerShape(18.dp)
         ) {
-            Text("Start exploring", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium)
+            Text("Mulai menjelajah", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium)
         }
     }
 }

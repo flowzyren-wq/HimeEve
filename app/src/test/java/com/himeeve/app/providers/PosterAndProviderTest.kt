@@ -71,7 +71,45 @@ class PosterAndProviderTest {
         assertTrue(LocScreeningRoomAdapter.ownsId(10_123_456))
         assertTrue(WikimediaCommonsAdapter.ownsId(11_123_456))
         assertTrue(CustomJsonProviderAdapter.ownsId(12_123_456))
+        assertTrue(IptvOrgAdapter.ownsId(13_123_456))
+        assertTrue(YouTubeOfficialRssAdapter.ownsId(14_123_456))
         assertFalse(CuratedCatalogAdapter.ownsId(10_123_456))
         assertFalse(LocScreeningRoomAdapter.ownsId(11_123_456))
+        assertFalse(YouTubeOfficialRssAdapter.ownsId(13_123_456))
+    }
+
+    @Test
+    fun parsesOfficialYouTubeAtomFeedAndRejectsNonYouTubeUrls() {
+        assertTrue(YouTubeOfficialRssAdapter.isYouTubeWatchUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertTrue(YouTubeOfficialRssAdapter.isYouTubeWatchUrl("https://youtu.be/dQw4w9WgXcQ"))
+        assertFalse(YouTubeOfficialRssAdapter.isYouTubeWatchUrl("https://example.com/watch?v=abc123456"))
+
+        val xml = """
+            <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/">
+              <entry>
+                <yt:videoId>AbCdEf12345</yt:videoId>
+                <title>Ultraman Test &amp; Special</title>
+                <published>2026-12-20T10:00:00+00:00</published>
+                <media:thumbnail url="https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg" />
+                <media:description>Episode resmi Tsuburaya</media:description>
+              </entry>
+            </feed>
+        """.trimIndent()
+        val cfg = ProviderConfig(
+            displayName = "Ultraman Official",
+            value = "ytUltramanOfficial",
+            type = "tokusatsu",
+            role = "official_youtube",
+            sourceType = "youtube_rss",
+            channel = "UC5PBnSG7C0WXp5gjd4bzKtw"
+        )
+        val parsed = YouTubeOfficialRssAdapter.parseFeedXml(xml, cfg)
+        assertEquals(1, parsed.size)
+        assertEquals("Ultraman Test & Special", parsed[0].title)
+        assertEquals(2026, parsed[0].year)
+        assertEquals("youtube", parsed[0].sources.first().type)
+        assertTrue(parsed[0].genres.any { it.id == 102 })
+        assertTrue(parsed[0].genres.any { it.id == 111 })
+        assertTrue(YouTubeOfficialRssAdapter.ownsId(parsed[0].id))
     }
 }

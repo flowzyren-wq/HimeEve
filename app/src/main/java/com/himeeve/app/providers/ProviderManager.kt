@@ -17,6 +17,7 @@ import kotlinx.coroutines.coroutineScope
  * - [LocScreeningRoomAdapter] (`www.loc.gov` National Screening Room HD MP4)
  * - [WikimediaCommonsAdapter] (`commons.wikimedia.org` PD WebM cinema)
  * - [IptvOrgAdapter] (`iptv-org.github.io` free-to-air live HTTPS HLS TV)
+ * - [YouTubeOfficialRssAdapter] (official keyless YouTube Atom/RSS channels)
  * - [CustomJsonProviderAdapter] (pluggable external JSON feeds via remote `manifest.json`)
  *
  * Archive.org is strictly excluded from all routes, search, and fallbacks.
@@ -30,6 +31,7 @@ object ProviderManager {
         LocScreeningRoomAdapter,
         WikimediaCommonsAdapter,
         IptvOrgAdapter,
+        YouTubeOfficialRssAdapter,
         CustomJsonProviderAdapter
     )
 
@@ -119,13 +121,27 @@ object ProviderManager {
         val nasaDef = async {
             runCatching { openVideo.fetchNasaVideos(clean, pageSize = 8) }.getOrDefault(emptyList())
         }
+        val ytConfigs = ProviderRegistry.getCachedBySourceType("youtube_rss").take(12)
+        val ytDefs = ytConfigs.map { cfg ->
+            async {
+                runCatching { YouTubeOfficialRssAdapter.search(cfg, clean) }.getOrDefault(emptyList())
+            }
+        }
+        val customConfigs = ProviderRegistry.getCachedBySourceType("custom_json").take(12)
+        val customDefs = customConfigs.map { cfg ->
+            async {
+                runCatching { CustomJsonProviderAdapter.search(cfg, clean) }.getOrDefault(emptyList())
+            }
+        }
 
         val combined = curatedDef.await() +
             blenderDef.await() +
             locDef.await() +
             wikiDef.await() +
             iptvDef.await() +
-            nasaDef.await()
+            nasaDef.await() +
+            ytDefs.flatMap { it.await() } +
+            customDefs.flatMap { it.await() }
 
         ContentDeduplicator.deduplicate(combined)
     }

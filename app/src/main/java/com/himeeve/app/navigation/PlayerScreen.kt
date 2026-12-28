@@ -68,6 +68,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.himeeve.app.repository.SubtitleRepository
+import com.himeeve.app.repository.SubtitleTrack
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -250,6 +252,28 @@ fun PlayerScreen(
     var subtitleImportError by remember { mutableStateOf<String?>(null) }
     var isImportingSubtitle by remember { mutableStateOf(false) }
     var retryWithoutSubtitle by remember { mutableStateOf(false) }
+    var remoteSubtitles by remember(title) { mutableStateOf<List<SubtitleTrack>>(emptyList()) }
+    var isLoadingRemoteSubtitles by remember(title) { mutableStateOf(false) }
+    var applyingRemoteSubtitleId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(title, isOfflinePlayback) {
+        if (isOfflinePlayback || title.isBlank() || title.equals("HimeEve", ignoreCase = true)) {
+            return@LaunchedEffect
+        }
+        val activeUrl = activeSource?.url.orEmpty()
+        if (activeUrl.contains(".m3u8") && title.contains("live", ignoreCase = true)) {
+            return@LaunchedEffect
+        }
+        isLoadingRemoteSubtitles = true
+        val fetched = runCatching {
+            val type = if (episodeTracking != null) "series" else "movie"
+            val s = episodeTracking?.seasonNumber ?: 1
+            val e = episodeTracking?.episodeNumber ?: 1
+            SubtitleRepository.findSubtitlesByTitle(title, type = type, season = s, episode = e)
+        }.getOrDefault(emptyList())
+        remoteSubtitles = fetched.take(6)
+        isLoadingRemoteSubtitles = false
+    }
 
     val subtitlePrefs = remember(context) {
         context.getSharedPreferences(SUBTITLE_PREFS, android.content.Context.MODE_PRIVATE)
@@ -1053,6 +1077,81 @@ fun PlayerScreen(
                                         Spacer(Modifier.width(10.dp))
                                         Text(option.label, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
                                         if (selected) Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (isLoadingRemoteSubtitles || remoteSubtitles.isNotEmpty()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Subtitle Online (OpenSubtitles v3)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                                if (isLoadingRemoteSubtitles && remoteSubtitles.isEmpty()) {
+                                    Text("Mencari subtitle Indonesia / Inggris…", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    remoteSubtitles.forEach { track ->
+                                        val isApplying = applyingRemoteSubtitleId == track.id
+                                        val langLabel = when (track.language) {
+                                            "ind", "id" -> "Indonesia (IND)"
+                                            "msa", "may", "ms" -> "Melayu (MSA)"
+                                            "eng", "en" -> "English (ENG)"
+                                            "jpn", "ja" -> "日本語 (JPN)"
+                                            else -> track.language.uppercase()
+                                        }
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surface,
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.fillMaxWidth().clickable(enabled = !isApplying) {
+                                                coroutineScope.launch {
+                                                    applyingRemoteSubtitleId = track.id
+                                                    subtitleImportError = null
+                                                    runCatching {
+                                                        val file = withContext(Dispatchers.IO) {
+                                                            val client = okhttp3.OkHttpClient()
+                                                            val req = okhttp3.Request.Builder()
+                                                                .url(track.url)
+                                                                .header("User-Agent", "HimeEve/1.5 (https://github.com/flowzyren-wq/HimeEve)")
+                                                                .build()
+                                                            client.newCall(req).execute().use { resp ->
+                                                                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                                                                val bytes = resp.body?.bytes() ?: throw IllegalStateException("Kosong")
+                                                                val outFile = java.io.File(context.cacheDir, "osv3_${track.language}_${track.id.hashCode()}.srt")
+                                                                outFile.writeBytes(bytes)
+                                                                outFile
+                                                            }
+                                                        }
+                                                        retryWithoutSubtitle = false
+                                                        importedSubtitle = SubtitleFileSupport.ImportedSubtitle(
+                                                            file = file,
+                                                            displayName = "OpenSubtitles · $langLabel",
+                                                            mimeType = androidx.media3.common.MimeTypes.APPLICATION_SUBRIP
+                                                        )
+                                                        subtitleMode = SubtitleMode.AUTO
+                                                    }.onFailure { err ->
+                                                        subtitleImportError = "Gagal memuat subtitle: ${err.message ?: "Error"}"
+                                                    }
+                                                    applyingRemoteSubtitleId = null
+                                                }
+                                            }
+                                        ) {
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(Icons.Rounded.Subtitles, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(10.dp))
+                                                Text(langLabel, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                                                if (isApplying) {
+                                                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                } else {
+                                                    Text("Pasang", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

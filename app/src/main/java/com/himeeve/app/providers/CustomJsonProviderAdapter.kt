@@ -78,6 +78,17 @@ object CustomJsonProviderAdapter : BaseRepository(), ProviderAdapter {
                         "tokusatsu" -> Genre(102, "Tokusatsu")
                         else -> Genre(103, "Film")
                     }
+                    val parsedGenres = mutableListOf(badge)
+                    val extraGenres = obj.optJSONArray("genres")
+                    if (extraGenres != null) {
+                        for (gi in 0 until extraGenres.length()) {
+                            val label = extraGenres.optString(gi, "").trim()
+                            if (label.isNotBlank() && parsedGenres.none { it.title.equals(label, ignoreCase = true) }) {
+                                val gid = 500 + (abs(label.lowercase().hashCode()) % 400)
+                                parsedGenres.add(Genre(gid, label))
+                            }
+                        }
+                    }
                     out.add(
                         Movie(
                             id = numericId,
@@ -89,7 +100,7 @@ object CustomJsonProviderAdapter : BaseRepository(), ProviderAdapter {
                             duration = obj.optString("duration", "").takeIf { it.isNotBlank() },
                             image = poster,
                             cover = cover.ifBlank { poster },
-                            genres = listOf(badge),
+                            genres = parsedGenres,
                             sources = sources
                         )
                     )

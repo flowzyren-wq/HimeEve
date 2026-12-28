@@ -3,16 +3,16 @@ import { describe, expect } from 'e2e';
 
 async function passSplashAndOnboarding(app: { open: () => Promise<void> }, screen: any) {
   await app.open();
-  await screen.getByText(/Start exploring|HIMEEVE/).first().waitFor({ timeout: 15000 });
-  const startBtn = screen.getByText('Start exploring');
+  await screen.getByText(/Mulai menjelajah|Start exploring|HIMEEVE/).first().waitFor({ timeout: 15000 });
+  const startBtn = screen.getByText(/Mulai menjelajah|Start exploring/);
   if (await startBtn.isVisible().catch(() => false)) {
     await startBtn.tap();
   }
   await screen.getByText('HIMEEVE').first().waitFor({ timeout: 15000 });
 }
 
-describe('HimeEve v1.3.0 Modular Multi-Backend & Official Posters E2E Suite', () => {
-  test('launches cleanly to Home with playable Anime, Film, and Tokusatsu catalog', async ({ app, screen }) => {
+describe('HimeEve v1.5.0 Official YouTube RSS, Swappable Plugins & Subtitles E2E Suite', () => {
+  test('launches cleanly to Home with Anime, Film, Tokusatsu & Live TV navigation', async ({ app, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
     await expect(screen.getByText('HIMEEVE').first()).toBeVisible();
