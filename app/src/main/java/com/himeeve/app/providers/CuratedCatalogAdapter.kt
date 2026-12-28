@@ -1,7 +1,8 @@
 package com.himeeve.app.providers
 
 import android.content.Context
-import com.google.gson.JsonParser
+import com.google.gson.Gson
+import com.google.gson.annotations.SerializedName
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Source
@@ -122,44 +123,61 @@ object CuratedCatalogAdapter : BaseRepository(), ProviderAdapter {
     override suspend fun resolveSources(numericId: Int): List<Source> =
         itemSources[numericId].orEmpty()
 
+    private data class CuratedCatalogPayload(
+        @SerializedName("items") val items: List<CuratedCatalogItem>? = null
+    )
+
+    private data class CuratedCatalogItem(
+        @SerializedName("id") val id: Int = 0,
+        @SerializedName("type") val type: String? = "movie",
+        @SerializedName("category") val category: String? = "film",
+        @SerializedName("title") val title: String? = null,
+        @SerializedName("description") val description: String? = null,
+        @SerializedName("year") val year: Int = 0,
+        @SerializedName("imdb") val imdb: Double = 0.0,
+        @SerializedName("duration") val duration: String? = null,
+        @SerializedName("image") val image: String? = null,
+        @SerializedName("cover") val cover: String? = null,
+        @SerializedName("genres") val genres: List<String>? = null,
+        @SerializedName("streamUrl") val streamUrl: String? = null,
+        @SerializedName("streamType") val streamType: String? = "mp4",
+        @SerializedName("quality") val quality: String? = "MP4"
+    )
+
+    private val gson = Gson()
+
     internal fun parseCatalogJson(raw: String): List<Movie> = runCatching {
-        val root = JsonParser.parseString(raw).asJsonObject
-        val arr = root.getAsJsonArray("items") ?: return@runCatching emptyList()
+        val payload = gson.fromJson(raw, CuratedCatalogPayload::class.java) ?: return@runCatching emptyList()
+        val arr = payload.items ?: return@runCatching emptyList()
         val out = mutableListOf<Movie>()
-        for (el in arr) {
-            if (!el.isJsonObject) continue
-            val obj = el.asJsonObject
-            val id = obj.get("id")?.takeIf { !it.isJsonNull }?.asInt ?: 0
-            val streamUrl = obj.get("streamUrl")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
+        for (obj in arr) {
+            val id = obj.id
+            val streamUrl = obj.streamUrl?.trim().orEmpty()
             if (id !in ID_MIN..ID_MAX || !SeasonsRepository.isDirectPlayableVideoUrl(streamUrl)) continue
-            val title = obj.get("title")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty().ifBlank { continue }
-            val cat = obj.get("category")?.takeIf { !it.isJsonNull }?.asString?.lowercase() ?: "film"
-            val quality = obj.get("quality")?.takeIf { !it.isJsonNull }?.asString.orEmpty().ifBlank { "MP4" }
-            val streamType = obj.get("streamType")?.takeIf { !it.isJsonNull }?.asString.orEmpty().ifBlank { "mp4" }
+            val title = obj.title?.trim().orEmpty().ifBlank { continue }
+            val cat = obj.category?.lowercase() ?: "film"
+            val quality = obj.quality.orEmpty().ifBlank { "MP4" }
+            val streamType = obj.streamType.orEmpty().ifBlank { "mp4" }
             val sources = listOf(Source(id = 1, quality = quality, type = streamType, url = streamUrl))
             itemCategories[id] = cat
             itemSources[id] = sources
-            val genreArr = obj.getAsJsonArray("genres")
-            val genres = mutableListOf<Genre>()
-            if (genreArr != null) {
-                for (g in genreArr) {
-                    val gName = g?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
-                    if (gName.isNotBlank()) genres.add(Genre(genreIdFor(gName), gName))
-                }
-            }
-            if (genres.isEmpty()) genres.add(Genre(genreIdFor(cat), cat.replaceFirstChar { it.uppercase() }))
-            val image = obj.get("image")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty()
-            val cover = obj.get("cover")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty().ifBlank { image }
-            val imdb = obj.get("imdb")?.takeIf { !it.isJsonNull }?.asDouble?.takeIf { !it.isNaN() } ?: 0.0
+            val genres = obj.genres
+                .orEmpty()
+                .mapNotNull { it.trim().takeIf(String::isNotBlank) }
+                .map { Genre(genreIdFor(it), it) }
+                .ifEmpty { listOf(Genre(genreIdFor(cat), cat.replaceFirstChar { it.uppercase() })) }
+            val image = obj.image?.trim().orEmpty()
+            val cover = obj.cover?.trim().orEmpty().ifBlank { image }
+            val imdb = obj.imdb.takeIf { !it.isNaN() } ?: 0.0
             out.add(
                 Movie(
                     id = id,
-                    type = obj.get("type")?.takeIf { !it.isJsonNull }?.asString.orEmpty().ifBlank { "movie" },
+                    type = obj.type.orEmpty().ifBlank { "movie" },
                     title = title,
-                    description = obj.get("description")?.takeIf { !it.isJsonNull }?.asString?.trim().orEmpty(),
-                    year = obj.get("year")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                    description = obj.description?.trim().orEmpty(),
+                    year = obj.year,
                     imdb = imdb,
-                    duration = obj.get("duration")?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() },
+                    duration = obj.duration?.takeIf { it.isNotBlank() },
                     image = image,
                     cover = cover,
                     genres = genres,
