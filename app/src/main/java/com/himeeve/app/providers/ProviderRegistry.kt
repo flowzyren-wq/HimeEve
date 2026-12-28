@@ -67,7 +67,7 @@ object ProviderRegistry {
     private const val KEY_REMOTE_URL = "remote_manifest_url"
     private const val KEY_LAST_SYNC_MS = "last_sync_ms"
     private const val ASSET_MANIFEST = "providers_manifest.json"
-    private const val DEFAULT_SYNC_INTERVAL_MS = 6L * 60 * 60 * 1000 // 6 jam
+    private const val DEFAULT_SYNC_INTERVAL_MS = 5L * 60 * 1000 // 5 menit (sinkron otomatis ke semua APK user)
 
     const val DEFAULT_REMOTE_MANIFEST_URL =
         "https://raw.githubusercontent.com/flowzyren-wq/himeeve-providers/main/manifest.json"

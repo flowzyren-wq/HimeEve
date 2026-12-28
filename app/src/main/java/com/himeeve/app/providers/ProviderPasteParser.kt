@@ -159,16 +159,17 @@ object ProviderPasteParser {
         )
     }
 
-    private fun normalizeEntry(raw: ProviderConfig, defaultCategory: String): ProviderConfig? {
-        val sourceType = raw.sourceType.trim()
-        val channel = raw.channel.trim()
-        val baseUrlRaw = raw.baseUrl.trim()
+    private fun normalizeEntry(raw: ProviderConfig?, defaultCategory: String): ProviderConfig? {
+        if (raw == null) return null
+        val sourceType = (raw.sourceType as String?).orEmpty().trim()
+        val channel = (raw.channel as String?).orEmpty().trim()
+        val baseUrlRaw = (raw.baseUrl as String?).orEmpty().trim()
         val baseUrl = normalizeGitHubRawUrl(baseUrlRaw)
 
         if (sourceType == "archive_org" || baseUrl.contains("archive.org", ignoreCase = true)) {
             return null
         }
-        val effectiveType = raw.type.trim().lowercase()
+        val effectiveType = (raw.type as String?).orEmpty().trim().lowercase()
             .takeIf { it in setOf("anime", "film", "tokusatsu", "global") }
             ?: defaultCategory
 
@@ -184,25 +185,33 @@ object ProviderPasteParser {
                 "https://www.youtube.com/feeds/videos.xml?channel_id=$channel"
             else -> return null
         }
-        val effectiveRole = raw.role.trim().ifBlank {
+        val effectiveRole = (raw.role as String?).orEmpty().trim().ifBlank {
             if (effectiveSourceType == "youtube_rss") "official_youtube" else "playable_stream"
         }
-        val effectiveValue = raw.value.trim().ifBlank {
+        val effectiveValue = (raw.value as String?).orEmpty().trim().ifBlank {
             "user_${abs("$effectiveSourceType:$effectiveBaseUrl:$channel".hashCode()) % 1_000_000}"
         }
-        val effectiveName = raw.displayName.trim().ifBlank { effectiveValue }
+        val effectiveName = (raw.displayName as String?).orEmpty().trim().ifBlank { effectiveValue }
 
-        return raw.copy(
+        return ProviderConfig(
             displayName = effectiveName,
             value = effectiveValue,
+            version = (raw.version as String?).orEmpty().ifBlank { "1.0.0" },
+            icon = (raw.icon as String?).orEmpty(),
             type = effectiveType,
+            priority = raw.priority.takeIf { it > 0 } ?: 20,
+            source = (raw.source as String?).orEmpty().ifBlank { "user_paste" },
             baseUrl = effectiveBaseUrl,
-            channel = channel,
+            disabled = false,
+            supportsSearch = true,
+            supportsEpisodes = effectiveRole == "playable_stream",
+            supportsStream = effectiveRole == "playable_stream",
             role = effectiveRole,
             sourceType = effectiveSourceType,
-            disabled = false,
-            supportsStream = effectiveRole == "playable_stream",
-            supportsSearch = true
+            query = (raw.query as String?).orEmpty(),
+            origin = (raw.origin as String?).orEmpty(),
+            channel = channel,
+            notes = (raw.notes as String?).orEmpty()
         )
     }
 }
