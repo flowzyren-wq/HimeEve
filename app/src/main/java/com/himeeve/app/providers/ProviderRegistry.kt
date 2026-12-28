@@ -214,19 +214,43 @@ object ProviderRegistry {
         val map = readDisabledOverrides(context)
         map[value] = !enabled
         prefs(context).edit().putString(KEY_DISABLED_OVERRIDES, gson.toJson(map)).apply()
+        warmCache(context)
     }
 
     fun setProviderPriority(context: Context, value: String, priority: Int) {
         val map = readPriorityOverrides(context)
         map[value] = priority
         prefs(context).edit().putString(KEY_PRIORITY_OVERRIDES, gson.toJson(map)).apply()
+        warmCache(context)
     }
 
     fun upsertCustomProvider(context: Context, entry: ProviderConfig) {
+        upsertCustomProviders(context, listOf(entry))
+    }
+
+    fun upsertCustomProviders(context: Context, entries: List<ProviderConfig>) {
+        if (entries.isEmpty()) return
         val current = loadAll(context).toMutableList()
-        val idx = current.indexOfFirst { it.value == entry.value }
-        if (idx >= 0) current[idx] = entry else current.add(entry)
-        prefs(context).edit().putString(KEY_CUSTOM_MANIFEST, gson.toJson(current)).apply()
+        val disabledMap = readDisabledOverrides(context)
+        for (entry in entries) {
+            if (entry.sourceType == "archive_org" || entry.baseUrl.contains("archive.org", ignoreCase = true)) {
+                continue
+            }
+            val idx = current.indexOfFirst { it.value == entry.value }
+            if (idx >= 0) current[idx] = entry else current.add(entry)
+            disabledMap.remove(entry.value)
+        }
+        prefs(context).edit()
+            .putString(KEY_CUSTOM_MANIFEST, gson.toJson(current))
+            .putString(KEY_DISABLED_OVERRIDES, gson.toJson(disabledMap))
+            .apply()
+        warmCache(context)
+    }
+
+    fun removeCustomProvider(context: Context, value: String) {
+        val filtered = loadAll(context).filterNot { it.value == value }
+        prefs(context).edit().putString(KEY_CUSTOM_MANIFEST, gson.toJson(filtered)).apply()
+        warmCache(context)
     }
 
     fun getRemoteManifestUrl(context: Context): String =
@@ -251,11 +275,15 @@ object ProviderRegistry {
         return res
     }
 
-    suspend fun syncFromRemoteUrl(context: Context, url: String): Result<Int> =
+    suspend fun syncFromRemoteUrl(context: Context, rawUrl: String): Result<Int> =
         withContext(Dispatchers.IO) {
             runCatching {
+                val url = ProviderPasteParser.normalizeGitHubRawUrl(rawUrl)
                 require(url.startsWith("https://", true)) {
                     "Manifest URL must use https://"
+                }
+                require(!url.contains("archive.org", true)) {
+                    "archive.org is excluded"
                 }
                 val request = Request.Builder().url(url).get().build()
                 httpClient.newCall(request).execute().use { response ->
@@ -264,13 +292,17 @@ object ProviderRegistry {
                     }
                     val body = response.body?.string().orEmpty()
                     val parsed: List<ProviderConfig> = gson.fromJson(body, listType)
-                    if (parsed.isEmpty()) throw IllegalStateException("Remote manifest is empty")
+                    val safe = parsed.filterNot {
+                        it.sourceType == "archive_org" || it.baseUrl.contains("archive.org", ignoreCase = true)
+                    }
+                    if (safe.isEmpty()) throw IllegalStateException("Remote manifest is empty")
                     prefs(context).edit()
-                        .putString(KEY_CUSTOM_MANIFEST, body)
+                        .putString(KEY_CUSTOM_MANIFEST, gson.toJson(safe))
                         .putString(KEY_REMOTE_URL, url)
                         .putLong(KEY_LAST_SYNC_MS, System.currentTimeMillis())
                         .apply()
-                    parsed.size
+                    warmCache(context)
+                    safe.size
                 }
             }
         }
@@ -312,6 +344,7 @@ object ProviderRegistry {
             .remove(KEY_PRIORITY_OVERRIDES)
             .remove(KEY_HEALTH_MAP)
             .apply()
+        warmCache(context)
     }
 
     /**

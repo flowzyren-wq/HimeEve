@@ -112,4 +112,54 @@ class PosterAndProviderTest {
         assertTrue(parsed[0].genres.any { it.id == 111 })
         assertTrue(YouTubeOfficialRssAdapter.ownsId(parsed[0].id))
     }
+
+    @Test
+    fun parsesEasyProviderPasteInputs() {
+        // 1. GitHub blob manifest URL auto-rewrites to raw.githubusercontent.com
+        val manifest = ProviderPasteParser.parse("https://github.com/flowzyren-wq/himeeve-providers/blob/main/manifest.json")
+        assertTrue(manifest is ParsedProviderInput.RemoteManifestUrl)
+        assertEquals(
+            "https://raw.githubusercontent.com/flowzyren-wq/himeeve-providers/main/manifest.json",
+            (manifest as ParsedProviderInput.RemoteManifestUrl).url
+        )
+
+        // 2. YouTube channel URL -> youtube_rss
+        val yt = ProviderPasteParser.parse(
+            "https://www.youtube.com/channel/UCxxnxya_32jcKj4yN1_kD7A",
+            defaultCategory = "anime",
+            customDisplayName = "Muse ID"
+        )
+        assertTrue(yt is ParsedProviderInput.Entries)
+        val ytCfg = (yt as ParsedProviderInput.Entries).configs.single()
+        assertEquals("youtube_rss", ytCfg.sourceType)
+        assertEquals("official_youtube", ytCfg.role)
+        assertEquals("UCxxnxya_32jcKj4yN1_kD7A", ytCfg.channel)
+        assertEquals("anime", ytCfg.type)
+        assertEquals("Muse ID", ytCfg.displayName)
+
+        // 3. Bare UC... channel ID -> youtube_rss
+        val bareYt = ProviderPasteParser.parse("UC5PBnSG7C0WXp5gjd4bzKtw", defaultCategory = "tokusatsu")
+        assertTrue(bareYt is ParsedProviderInput.Entries)
+        assertEquals("tokusatsu", (bareYt as ParsedProviderInput.Entries).configs.single().type)
+
+        // 4. Direct HTTPS JSON URL -> custom_json
+        val custom = ProviderPasteParser.parse("https://example.com/my-catalog.json", defaultCategory = "film")
+        assertTrue(custom is ParsedProviderInput.Entries)
+        val cCfg = (custom as ParsedProviderInput.Entries).configs.single()
+        assertEquals("custom_json", cCfg.sourceType)
+        assertEquals("playable_stream", cCfg.role)
+        assertTrue(cCfg.supportsStream)
+
+        // 5. Raw JSON object
+        val rawObj = ProviderPasteParser.parse(
+            """{"display_name":"Feed Saya","baseUrl":"https://example.com/feed.json","type":"anime"}"""
+        )
+        assertTrue(rawObj is ParsedProviderInput.Entries)
+        assertEquals("Feed Saya", (rawObj as ParsedProviderInput.Entries).configs.single().displayName)
+
+        // 6. Rejects HTTP & archive.org
+        assertTrue(ProviderPasteParser.parse("http://example.com/feed.json") is ParsedProviderInput.Invalid)
+        assertTrue(ProviderPasteParser.parse("https://archive.org/services/feed.json") is ParsedProviderInput.Invalid)
+        assertTrue(ProviderPasteParser.parse("""{"sourceType":"archive_org","baseUrl":"https://example.com/a.json"}""") is ParsedProviderInput.Invalid)
+    }
 }

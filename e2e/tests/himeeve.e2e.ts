@@ -11,7 +11,7 @@ async function passSplashAndOnboarding(app: { open: () => Promise<void> }, scree
   await screen.getByText('HIMEEVE').first().waitFor({ timeout: 15000 });
 }
 
-describe('HimeEve v1.5.0 Official YouTube RSS, Swappable Plugins & Subtitles E2E Suite', () => {
+describe('HimeEve v1.6.0 One-Paste Provider Manager, YouTube RSS & Subtitles E2E Suite', () => {
   test('launches cleanly to Home with Anime, Film, Tokusatsu & Live TV navigation', async ({ app, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
@@ -47,6 +47,12 @@ describe('HimeEve v1.5.0 Official YouTube RSS, Swappable Plugins & Subtitles E2E
     await expect(screen.getByText('Profil & Akun').first()).toBeVisible();
     await expect(screen.getByText('TikTok · @ngotakfc3').first()).toBeVisible();
     await expect(screen.getByText('Instagram · @ngotakfc').first()).toBeVisible();
+    await expect(screen.getByText('Kelola Provider').first()).toBeVisible();
+
+    await screen.getByText('Kelola Provider').first().tap();
+    await expect(screen.getByText('Tempel Provider').first()).toBeVisible();
+    await expect(screen.getByText('Pasang Provider').first()).toBeVisible();
+    await screen.getByText('Tutup').first().tap();
 
     await screen.getByText('Masuk').first().tap();
     await expect(screen.getByText('Alamat email').first()).toBeVisible();

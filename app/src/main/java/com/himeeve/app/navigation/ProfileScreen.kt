@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,7 +45,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,7 +63,9 @@ import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import com.himeeve.app.R
 import com.himeeve.app.auth.FirebaseAuthRepository
+import com.himeeve.app.providers.ProviderRegistry
 import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.ProviderManagerDialog
 import com.himeeve.app.ui.theme.HimeEveAccent
 import com.himeeve.app.ui.theme.HimeEveAccentSoft
 import com.himeeve.app.ui.theme.HimeEveBackground
@@ -71,11 +77,9 @@ import com.himeeve.app.ui.theme.HimeEveSurface
 /**
  * LokLok-style Profile ("Me") screen for HimeEve.
  *
- * Verified community links:
- * - TikTok: @ngotakfc3 (NgotakFC) — verified public profile (HTTP 200, statusCode 0)
- *
- * Unverified (intentionally NOT wired until confirmed by user):
- * - Instagram: @ngotakfc (HTTP 302 login wall; unindexed in search)
+ * Community links (confirmed by owner):
+ * - TikTok: @ngotakfc3
+ * - Instagram: @ngotakfc
  */
 @Composable
 fun ProfileScreen(
@@ -88,6 +92,10 @@ fun ProfileScreen(
     androidx.compose.runtime.LaunchedEffect(user?.uid) {
         val current = user ?: return@LaunchedEffect
         com.himeeve.app.data.FirestoreSyncRepository.upsertUserProfile(context.applicationContext, current)
+    }
+    var showProviderDialog by remember { mutableStateOf(false) }
+    var activeProviderCount by remember {
+        mutableIntStateOf(runCatching { ProviderRegistry.loadAll(context).count { !it.disabled } }.getOrDefault(0))
     }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
@@ -264,10 +272,28 @@ fun ProfileScreen(
         ProfileSectionTitle("Pengaturan")
         ProfileGroupCard {
             ProfileMenuRow(
+                icon = Icons.Rounded.Tune,
+                title = "Kelola Provider",
+                subtitle = "Tempel URL atau JSON · $activeProviderCount aktif",
+                onClick = { showProviderDialog = true }
+            )
+            HorizontalDivider(color = HimeEveLine.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp))
+            ProfileMenuRow(
                 icon = Icons.Rounded.Info,
                 title = "Tentang HimeEve",
                 subtitle = "Versi $versionName · Ringan & Cepat",
                 onClick = {}
+            )
+        }
+
+        if (showProviderDialog) {
+            ProviderManagerDialog(
+                onDismiss = { showProviderDialog = false },
+                onProvidersChanged = {
+                    activeProviderCount = runCatching {
+                        ProviderRegistry.loadAll(context).count { !it.disabled }
+                    }.getOrDefault(activeProviderCount)
+                }
             )
         }
 
