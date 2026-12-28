@@ -20,6 +20,7 @@ class GenreRepository : BaseRepository() {
             Genre(106, "Western"),
             Genre(108, "Dokumenter"),
             Genre(109, "Klasik Bisu"),
+            Genre(110, "Live TV"),
             Genre(3, "Animasi")
         )
 

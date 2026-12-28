@@ -1,0 +1,2526 @@
+{
+  "case_id": "RP-CASE-AB1AAAD7EC",
+  "repearl_version": "3.0.0",
+  "generated_at": "2026-12-28T10:22:43Z",
+  "selected_workflow": "repository-intelligence",
+  "passes_executed": [
+    {
+      "pass_number": 1,
+      "name": "Discovery & Anti-Trap Preflight",
+      "status": "COMPLETED",
+      "summary": "Classified 1 target(s) (['repository-intelligence']); verified Zip-Bomb/Slip/symlink guards and probed 10 available CLI tools."
+    },
+    {
+      "pass_number": 2,
+      "name": "Structural, Manifest & Resource Table Mapping",
+      "status": "COMPLETED",
+      "summary": "Selected `repository-intelligence` workflow; decoded manifests (AXML/Protobuf/Plist/ASAR), `resources.arsc` tables, modules, and separated first-party vs generated vs third-party artifacts."
+    },
+    {
+      "pass_number": 3,
+      "name": "Bytecode Call-Graph, Native Symbol & Dependency Extraction",
+      "status": "COMPLETED",
+      "summary": "Disassembled Dalvik `code_item` call-graphs, ELF/PE/Mach-O symbol tables, and repo dependencies (APK classes=0, Call edges=0, Repo deps=29)."
+    },
+    {
+      "pass_number": 4,
+      "name": "Deep UI, Logic, API, Persistence & MASVS Tracing",
+      "status": "COMPLETED",
+      "summary": "Traced UI screens/layouts/routes, per-method URL/SQL xrefs (secrets redacted), SQLite/ORM/KV schemas, and OWASP MASVS v2 defensive posture controls."
+    },
+    {
+      "pass_number": 5,
+      "name": "Cross-Verification, Parity & Version Diffing",
+      "status": "COMPLETED",
+      "summary": "Cross-verified framework, JNI, ARSC, call-graph, and endpoint signals across static analyzers."
+    },
+    {
+      "pass_number": 6,
+      "name": "Evidence Scoring, MASVS Audit & Schema Validation",
+      "status": "COMPLETED",
+      "summary": "Synthesized 7 findings and 1 MASVS v2 checks; schema_errors=0."
+    },
+    {
+      "pass_number": 7,
+      "name": "Mermaid Diagrams, CycloneDX SBOM & Clean-Room Blueprint",
+      "status": "COMPLETED",
+      "summary": "Generated 6 Mermaid diagrams, 29-component CycloneDX SBOM, and Clean-Room Blueprint."
+    },
+    {
+      "pass_number": 8,
+      "name": "Case Bundle, Markdown & Interactive HTML Packaging",
+      "status": "COMPLETED",
+      "summary": "Validated CaseBundle against `case-bundle.schema.json` and emitted JSON, SBOM, Markdown, and offline HTML explorer."
+    }
+  ],
+  "tool_execution_receipt": {
+    "python_version": "3.12.16",
+    "available_cli_tools": [
+      "adb",
+      "readelf",
+      "objdump",
+      "nm",
+      "strings",
+      "file",
+      "javap",
+      "git",
+      "rg",
+      "sqlite3"
+    ],
+    "optional_python_libraries": {
+      "androguard": false,
+      "lief": false,
+      "capstone": false,
+      "tree_sitter": false
+    },
+    "tools": {
+      "jadx": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "android",
+        "fallback": "repearl.apk.dex_inspector (DEX symbol/class/method/string parser)"
+      },
+      "apktool": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "android",
+        "fallback": "repearl.apk.axml_parser (Binary AXML + ARSC resource decoder)"
+      },
+      "aapt2": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "android",
+        "fallback": "repearl.apk.axml_parser"
+      },
+      "adb": {
+        "available": true,
+        "path": "/opt/android-sdk/platform-tools/adb",
+        "version": "Android Debug Bridge version 1.0.41",
+        "category": "android_runtime",
+        "fallback": "static-only mode (no connected device/emulator)"
+      },
+      "ghidra_headless": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "binary",
+        "fallback": "readelf/objdump/nm + repearl ELF/PE/Mach-O header & symbol parser"
+      },
+      "radare2": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "binary",
+        "fallback": "objdump/readelf + repearl binary header/symbol parser"
+      },
+      "rizin": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "binary",
+        "fallback": "objdump/readelf + repearl binary header/symbol parser"
+      },
+      "binwalk": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "binary",
+        "fallback": "repearl magic-byte & container signature scanner"
+      },
+      "readelf": {
+        "available": true,
+        "path": "/usr/bin/readelf",
+        "version": "GNU readelf (GNU Binutils for Ubuntu) 2.42",
+        "category": "binary",
+        "fallback": "repearl pure-Python ELF32/ELF64 struct parser"
+      },
+      "objdump": {
+        "available": true,
+        "path": "/usr/bin/objdump",
+        "version": "GNU objdump (GNU Binutils for Ubuntu) 2.42",
+        "category": "binary",
+        "fallback": "repearl pure-Python ELF/PE/Mach-O parser"
+      },
+      "nm": {
+        "available": true,
+        "path": "/usr/bin/nm",
+        "version": "GNU nm (GNU Binutils for Ubuntu) 2.42",
+        "category": "binary",
+        "fallback": "repearl pure-Python .dynsym/.symtab parser"
+      },
+      "strings": {
+        "available": true,
+        "path": "/usr/bin/strings",
+        "version": "GNU strings (GNU Binutils for Ubuntu) 2.42",
+        "category": "binary",
+        "fallback": "repearl UTF-8/UTF-16LE printable string extractor"
+      },
+      "file": {
+        "available": true,
+        "path": "/usr/bin/file",
+        "version": "file-5.45",
+        "category": "binary",
+        "fallback": "repearl magic-byte classifier"
+      },
+      "javap": {
+        "available": true,
+        "path": "/usr/bin/javap",
+        "version": "21.0.13.0.3",
+        "category": "jvm",
+        "fallback": "repearl 0xCAFEBABE constant-pool inspector"
+      },
+      "git": {
+        "available": true,
+        "path": "/usr/bin/git",
+        "version": "git version 2.56.1",
+        "category": "repository",
+        "fallback": "filesystem walk + SHA-256 file hashing"
+      },
+      "rg": {
+        "available": true,
+        "path": "/usr/bin/rg",
+        "version": "ripgrep 14.1.0",
+        "category": "repository",
+        "fallback": "Python compiled regex scanner"
+      },
+      "tree-sitter": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "repository",
+        "fallback": "Python ast + multi-language structural parser"
+      },
+      "semgrep": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "repository",
+        "fallback": "repearl defensive config & sink pattern analyzer"
+      },
+      "sqlite3": {
+        "available": true,
+        "path": "/opt/android-sdk/platform-tools/sqlite3",
+        "version": "3.50.6 2025-09-22 18:50:24 9cc554372371e07bf01d8070a64d461ac85b91be6eef0e642ed129a0c7fa8105 (64-bit)",
+        "category": "database",
+        "fallback": "Python stdlib sqlite3 read-only URI inspector"
+      },
+      "dot": {
+        "available": false,
+        "path": null,
+        "version": null,
+        "category": "visualization",
+        "fallback": "Mermaid text diagram generator"
+      }
+    },
+    "active_fallbacks": [
+      {
+        "missing_tool": "jadx",
+        "category": "android",
+        "active_fallback": "repearl.apk.dex_inspector (DEX symbol/class/method/string parser)"
+      },
+      {
+        "missing_tool": "apktool",
+        "category": "android",
+        "active_fallback": "repearl.apk.axml_parser (Binary AXML + ARSC resource decoder)"
+      },
+      {
+        "missing_tool": "aapt2",
+        "category": "android",
+        "active_fallback": "repearl.apk.axml_parser"
+      },
+      {
+        "missing_tool": "ghidra_headless",
+        "category": "binary",
+        "active_fallback": "readelf/objdump/nm + repearl ELF/PE/Mach-O header & symbol parser"
+      },
+      {
+        "missing_tool": "radare2",
+        "category": "binary",
+        "active_fallback": "objdump/readelf + repearl binary header/symbol parser"
+      },
+      {
+        "missing_tool": "rizin",
+        "category": "binary",
+        "active_fallback": "objdump/readelf + repearl binary header/symbol parser"
+      },
+      {
+        "missing_tool": "binwalk",
+        "category": "binary",
+        "active_fallback": "repearl magic-byte & container signature scanner"
+      },
+      {
+        "missing_tool": "tree-sitter",
+        "category": "repository",
+        "active_fallback": "Python ast + multi-language structural parser"
+      },
+      {
+        "missing_tool": "semgrep",
+        "category": "repository",
+        "active_fallback": "repearl defensive config & sink pattern analyzer"
+      },
+      {
+        "missing_tool": "dot",
+        "category": "visualization",
+        "active_fallback": "Mermaid text diagram generator"
+      }
+    ],
+    "tool_limitations": [
+      "Full AST Java statement decompiler (`jadx`) is not installed; REPEARL v2.0 uses its built-in DEX pool & Dalvik `code_item` opcode disassembler (exact signatures, `invoke-*` method call-graphs, per-method `const-string*` URL/SQL xrefs, and MASVS sinks preserved; full Java control-flow loops summarized).",
+      "`apktool` is not installed; REPEARL v2.0 uses its built-in Android Binary XML (`AXML`), `resources.arsc` (`@0x7f...` ID resolver), and `.aab` Protobuf `XmlNode` decoders.",
+      "Headless native C/C++ decompiler (`Ghidra`/`Rizin`/`Radare2`) is not installed; native `.so`/ELF/PE/Mach-O analysis uses pure-Python section headers, mitigations (PIE/NX/Canary/RELRO/ASLR/DEP/CFG), imports/exports, and strings."
+    ]
+  },
+  "targets": [
+    {
+      "path": "/home/antigravity/HimeEve",
+      "target_kind": "DIRECTORY_REPOSITORY",
+      "tree_fingerprint_sha256": "4e7a9bd0bd0ce25156d13ddd779e29a02248e31d8db4613aac83040d72a94dc0",
+      "counts": {
+        "first_party_source_files": 168,
+        "generated_files": 1,
+        "third_party_vendored_files": 4661,
+        "blocked_out_of_tree_symlinks": 0
+      },
+      "manifests_found": [
+        "build.gradle.kts",
+        "settings.gradle.kts",
+        "app/build.gradle.kts",
+        "app/src/main/AndroidManifest.xml",
+        "e2e/package.json"
+      ],
+      "embedded_packages": [],
+      "recommended_workflow": "repository-intelligence"
+    }
+  ],
+  "project_intelligence": {
+    "repository_path": "/home/antigravity/HimeEve",
+    "file_classification": {
+      "first_party_source": 168,
+      "generated": 1,
+      "third_party": 4665
+    },
+    "generated_files_sample": [
+      "build/reports/configuration-cache/dzpe83o4io0uuase5apnko7sf/8cgcmd4st3sag1jjdza4glpna/configuration-cache-report.html"
+    ],
+    "third_party_files_sample": [
+      "e2e/node_modules/.package-lock.json",
+      "e2e/node_modules/.bin/agent-device",
+      "e2e/node_modules/.bin/e2e",
+      "e2e/node_modules/.bin/pixelmatch",
+      "e2e/node_modules/.bin/yaml",
+      "e2e/node_modules/@ai-sdk/provider/CHANGELOG.md",
+      "e2e/node_modules/@ai-sdk/provider/LICENSE",
+      "e2e/node_modules/@ai-sdk/provider/README.md",
+      "e2e/node_modules/@ai-sdk/provider/package.json",
+      "e2e/node_modules/@ai-sdk/provider/dist/index.d.ts",
+      "e2e/node_modules/@ai-sdk/provider/dist/index.d.ts.map",
+      "e2e/node_modules/@ai-sdk/provider/dist/index.js",
+      "e2e/node_modules/@ai-sdk/provider/dist/index.js.map",
+      "e2e/node_modules/@ai-sdk/provider/src/index.ts",
+      "e2e/node_modules/@ai-sdk/provider/src/model-capabilities.ts"
+    ],
+    "languages_by_file_count": {
+      "Kotlin": 86,
+      "XML": 14,
+      "Kotlin BuildScript": 3,
+      "TypeScript": 2
+    },
+    "languages_by_loc": {
+      "Kotlin": 18145,
+      "TypeScript": 73
+    },
+    "frameworks_detected": [
+      {
+        "name": "Native Android",
+        "confidence": "CONFIRMED",
+        "evidence": "AndroidManifest.xml + JVM sources"
+      }
+    ],
+    "modules": [
+      ":app",
+      "app",
+      "e2e",
+      "root"
+    ],
+    "entrypoints": [
+      {
+        "kind": "android_launcher_activity",
+        "target": ".MainActivity",
+        "source": "app/src/main/AndroidManifest.xml"
+      }
+    ],
+    "module_dependency_edges": [
+      {
+        "from": "com.himeeve.app",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "com.himeeve.app.utils"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "com.himeeve.app.utils"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit.Assert"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit.Assert"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit.Assert"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit.Assert"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit.Assert"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit.runner"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit.runner"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "org.junit.Assert"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "com.himeeve.app.tv"
+      },
+      {
+        "from": "com.himeeve.app",
+        "imports": "com.himeeve.app.tv"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "com.google.firebase.auth"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "kotlinx.coroutines.channels"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "kotlinx.coroutines.flow"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "kotlinx.coroutines.flow"
+      },
+      {
+        "from": "com.himeeve.app.auth",
+        "imports": "kotlinx.coroutines.tasks"
+      },
+      {
+        "from": "com.himeeve.app.data",
+        "imports": "com.google.firebase"
+      },
+      {
+        "from": "com.himeeve.app.data",
+        "imports": "com.google.firebase.firestore"
+      },
+      {
+        "from": "com.himeeve.app.data",
+        "imports": "com.google.firebase.firestore"
+      },
+      {
+        "from": "com.himeeve.app.data",
+        "imports": "com.himeeve.app.auth"
+      },
+      {
+        "from": "com.himeeve.app.data",
+        "imports": "com.himeeve.app.auth"
+      },
+      {
+        "from": "com.himeeve.app.data",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.data",
+        "imports": "kotlinx.coroutines.tasks"
+      },
+      {
+        "from": "com.himeeve.app.downloads",
+        "imports": "com.himeeve.app"
+      },
+      {
+        "from": "com.himeeve.app.downloads",
+        "imports": "com.himeeve.app"
+      },
+      {
+        "from": "com.himeeve.app.downloads",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.downloads",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.navigation",
+        "imports": "com.himeeve.app.ui.components"
+      },
+      {
+        "from": "com.himeeve.app.navigation",
+        "imports": "com.himeeve.app.viewModel"
+      },
+      {
+        "from": "com.himeeve.app.navigation",
+        "imports": "com.himeeve.app"
+      },
+      {
+        "from": "com.himeeve.app.navigation",
+        "imports": "com.himeeve.app.ui.components"
+      },
+      {
+        "from": "com.himeeve.app.paging",
+        "imports": "retrofit2"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "kotlinx.coroutines.sync"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "kotlinx.coroutines.sync"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "okhttp3"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "okhttp3"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "okhttp3"
+      },
+      {
+        "from": "com.himeeve.app.people",
+        "imports": "org.json"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.google.gson"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.google.gson.annotations"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "org.json"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "org.json"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "org.json"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "org.json"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.google.gson"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.google.gson.annotations"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.google.gson.reflect"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "okhttp3"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "okhttp3"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "com.himeeve.app.repository"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.providers",
+        "imports": "org.json"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "com.himeeve.app.models"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "org.json"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "kotlinx.coroutines"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "okhttp3.MediaType.Companion"
+      },
+      {
+        "from": "com.himeeve.app.repository",
+        "imports": "okhttp3"
+      }
+    ],
+    "symbols_sample": [
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.CustomCollectionManagerTest",
+        "file": "app/src/androidTest/java/com/himeeve/app/CustomCollectionManagerTest.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.ExampleInstrumentedTest",
+        "file": "app/src/androidTest/java/com/himeeve/app/ExampleInstrumentedTest.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.MainActivity",
+        "file": "app/src/main/java/com/himeeve/app/MainActivity.kt",
+        "super": "ComponentActivity"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.TvMainActivity",
+        "file": "app/src/main/java/com/himeeve/app/TvMainActivity.kt",
+        "super": "ComponentActivity"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.auth.HimeEveUser",
+        "file": "app/src/main/java/com/himeeve/app/auth/FirebaseAuthRepository.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.auth.FirebaseAuthRepository",
+        "file": "app/src/main/java/com/himeeve/app/auth/FirebaseAuthRepository.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.data.FirestoreSyncRepository",
+        "file": "app/src/main/java/com/himeeve/app/data/FirestoreSyncRepository.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.downloads.HimeEveDownloadManager",
+        "file": "app/src/main/java/com/himeeve/app/downloads/HimeEveDownloadManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.downloads.HimeEveDownloadService",
+        "file": "app/src/main/java/com/himeeve/app/downloads/HimeEveDownloadService.kt",
+        "super": "DownloadService"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.downloads.PublicDownloadExportWorker",
+        "file": "app/src/main/java/com/himeeve/app/downloads/PublicDownloadExportWorker.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Data",
+        "file": "app/src/main/java/com/himeeve/app/models/Data.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Details",
+        "file": "app/src/main/java/com/himeeve/app/models/Details.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.DownloadStatus",
+        "file": "app/src/main/java/com/himeeve/app/models/DownloadItem.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.PublicExportState",
+        "file": "app/src/main/java/com/himeeve/app/models/DownloadItem.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.DownloadItem",
+        "file": "app/src/main/java/com/himeeve/app/models/DownloadItem.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.FilterType",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.ContentType",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Genre",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Source",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Country",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Movie",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Series",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Season",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Episode",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Poster",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.SearchResult",
+        "file": "app/src/main/java/com/himeeve/app/models/MediaModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.Metadata",
+        "file": "app/src/main/java/com/himeeve/app/models/Metadata.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.models.MoviesList",
+        "file": "app/src/main/java/com/himeeve/app/models/MoviesList.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.navigation.PendingDownloadSelection",
+        "file": "app/src/main/java/com/himeeve/app/navigation/DetailsScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.navigation.LocatedEpisode",
+        "file": "app/src/main/java/com/himeeve/app/navigation/DetailsScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.navigation.EpisodeQueueItem",
+        "file": "app/src/main/java/com/himeeve/app/navigation/DetailsScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.navigation.LoginTab",
+        "file": "app/src/main/java/com/himeeve/app/navigation/LoginScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.navigation.MainDestination",
+        "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.navigation.SubtitleMode",
+        "file": "app/src/main/java/com/himeeve/app/navigation/PlayerScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.navigation.SubtitleTrackOption",
+        "file": "app/src/main/java/com/himeeve/app/navigation/PlayerScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.navigation.SubtitleColorOption",
+        "file": "app/src/main/java/com/himeeve/app/navigation/PlayerScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.navigation.LibraryTab",
+        "file": "app/src/main/java/com/himeeve/app/navigation/WatchlistScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.paging.Pagination",
+        "file": "app/src/main/java/com/himeeve/app/paging/Pagination.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.paging.PaginationFactory",
+        "file": "app/src/main/java/com/himeeve/app/paging/PaginationFactpry.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.PersonCredit",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.TitleCredits",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.PersonProfile",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.FilmographyItem",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.PersonPageData",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleModels.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.PeopleRepository",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleRepository.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.CacheEntry",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleRepository.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.WikipediaPageRef",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleRepository.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.WikidataSearchMatch",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleRepository.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.people.WikidataTitleCandidate",
+        "file": "app/src/main/java/com/himeeve/app/people/PeopleRepository.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.CuratedCatalogAdapter",
+        "file": "app/src/main/java/com/himeeve/app/providers/CuratedCatalogAdapter.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.CuratedCatalogPayload",
+        "file": "app/src/main/java/com/himeeve/app/providers/CuratedCatalogAdapter.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.CuratedCatalogItem",
+        "file": "app/src/main/java/com/himeeve/app/providers/CuratedCatalogAdapter.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.CustomJsonProviderAdapter",
+        "file": "app/src/main/java/com/himeeve/app/providers/CustomJsonProviderAdapter.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.LocScreeningRoomAdapter",
+        "file": "app/src/main/java/com/himeeve/app/providers/LocScreeningRoomAdapter.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.implementing",
+        "file": "app/src/main/java/com/himeeve/app/providers/ProviderAdapter.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.ProviderAdapter",
+        "file": "app/src/main/java/com/himeeve/app/providers/ProviderAdapter.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.ProviderManager",
+        "file": "app/src/main/java/com/himeeve/app/providers/ProviderManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.ProviderConfig",
+        "file": "app/src/main/java/com/himeeve/app/providers/ProviderRegistry.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.FallbackOutcome",
+        "file": "app/src/main/java/com/himeeve/app/providers/ProviderRegistry.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.ProviderHealth",
+        "file": "app/src/main/java/com/himeeve/app/providers/ProviderRegistry.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.ProviderRegistry",
+        "file": "app/src/main/java/com/himeeve/app/providers/ProviderRegistry.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.providers.WikimediaCommonsAdapter",
+        "file": "app/src/main/java/com/himeeve/app/providers/WikimediaCommonsAdapter.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.repository.ArchiveOrgRepository",
+        "file": "app/src/main/java/com/himeeve/app/repository/ArchiveOrgRepository.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.repository.BaseRepository",
+        "file": "app/src/main/java/com/himeeve/app/repository/BaseRepository.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.repository.GenreRepository",
+        "file": "app/src/main/java/com/himeeve/app/repository/GenreRepository.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.repository.MovieRepository",
+        "file": "app/src/main/java/com/himeeve/app/repository/MovieRepository.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.repository.OpenVideoRepository",
+        "file": "app/src/main/java/com/himeeve/app/repository/OpenVideoRepository.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.repository.SearchRepository",
+        "file": "app/src/main/java/com/himeeve/app/repository/SearchRepository.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.repository.SeasonsRepository",
+        "file": "app/src/main/java/com/himeeve/app/repository/SeasonsRepository.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.repository.SeriesRepository",
+        "file": "app/src/main/java/com/himeeve/app/repository/SeriesRepository.kt",
+        "super": "BaseRepository"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.tv.TvPlayerSource",
+        "file": "app/src/main/java/com/himeeve/app/tv/TvPlayerScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.tv.TvTrackOption",
+        "file": "app/src/main/java/com/himeeve/app/tv/TvPlayerScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.tv.TvCaptionColor",
+        "file": "app/src/main/java/com/himeeve/app/tv/TvPlayerScreen.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.ui.components.PersianScriptVisualTransformation",
+        "file": "app/src/main/java/com/himeeve/app/ui/components/AppText.kt",
+        "super": "VisualTransformation"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.AppReleaseInfo",
+        "file": "app/src/main/java/com/himeeve/app/utils/AppUpdateChecker.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.AppUpdateChecker",
+        "file": "app/src/main/java/com/himeeve/app/utils/AppUpdateChecker.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.CustomCollection",
+        "file": "app/src/main/java/com/himeeve/app/utils/CustomCollectionManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.CustomCollectionManager",
+        "file": "app/src/main/java/com/himeeve/app/utils/CustomCollectionManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.EpisodeReleaseReminderWorker",
+        "file": "app/src/main/java/com/himeeve/app/utils/EpisodeReleaseReminderWorker.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.FollowedSeries",
+        "file": "app/src/main/java/com/himeeve/app/utils/EpisodeReminderManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.EpisodeReminderManager",
+        "file": "app/src/main/java/com/himeeve/app/utils/EpisodeReminderManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.EpisodeTrackingLaunch",
+        "file": "app/src/main/java/com/himeeve/app/utils/EpisodeTrackerManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.EpisodeProgress",
+        "file": "app/src/main/java/com/himeeve/app/utils/EpisodeTrackerManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.EpisodeTrackerManager",
+        "file": "app/src/main/java/com/himeeve/app/utils/EpisodeTrackerManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.EpisodeTrackerRules",
+        "file": "app/src/main/java/com/himeeve/app/utils/EpisodeTrackerRules.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.FavoriteManager",
+        "file": "app/src/main/java/com/himeeve/app/utils/FavoriteManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.LastWatchedManager",
+        "file": "app/src/main/java/com/himeeve/app/utils/LastWatchedManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.PipHelper",
+        "file": "app/src/main/java/com/himeeve/app/utils/PipHelper.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.ResolvedArtwork",
+        "file": "app/src/main/java/com/himeeve/app/utils/PosterArtworkResolver.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.PosterArtworkResolver",
+        "file": "app/src/main/java/com/himeeve/app/utils/PosterArtworkResolver.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.RecommendationEngine",
+        "file": "app/src/main/java/com/himeeve/app/utils/RecommendationEngine.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.ShareCardFormat",
+        "file": "app/src/main/java/com/himeeve/app/utils/ShareCardRenderer.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.ShareCardRenderer",
+        "file": "app/src/main/java/com/himeeve/app/utils/ShareCardRenderer.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.SubtitleFileSupport",
+        "file": "app/src/main/java/com/himeeve/app/utils/SubtitleFileSupport.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.ImportedSubtitle",
+        "file": "app/src/main/java/com/himeeve/app/utils/SubtitleFileSupport.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.ImportedFont",
+        "file": "app/src/main/java/com/himeeve/app/utils/SubtitleFileSupport.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.utils.WatchlistManager",
+        "file": "app/src/main/java/com/himeeve/app/utils/WatchlistManager.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.viewModel.MovieViewModel",
+        "file": "app/src/main/java/com/himeeve/app/viewModel/MovieViewModel.kt",
+        "super": "ViewModel"
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.viewModel.ScreenState",
+        "file": "app/src/main/java/com/himeeve/app/viewModel/MovieViewModel.kt",
+        "super": ""
+      },
+      {
+        "kind": "jvm_type",
+        "name": "com.himeeve.app.CatalogueFilterTest",
+        "file": "app/src/test/java/com/himeeve/app/CatalogueFilterTest.kt",
+        "super": ""
+      }
+    ],
+    "android_manifests": [
+      {
+        "file": "app/src/main/AndroidManifest.xml",
+        "package_name": "",
+        "version_code": "",
+        "version_name": "",
+        "min_sdk": "",
+        "target_sdk": "",
+        "compile_sdk": "",
+        "application_flags": {
+          "application_class": null,
+          "debuggable": false,
+          "allowBackup": false,
+          "usesCleartextTraffic": false,
+          "networkSecurityConfig": null,
+          "label": "@string/app_name"
+        },
+        "permissions": [
+          "android.permission.INTERNET",
+          "android.permission.ACCESS_NETWORK_STATE",
+          "android.permission.POST_NOTIFICATIONS",
+          "android.permission.FOREGROUND_SERVICE",
+          "android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+        ],
+        "hardware_features": [
+          "android.software.leanback",
+          "android.hardware.touchscreen"
+        ],
+        "launcher_entrypoints": [
+          ".MainActivity"
+        ],
+        "components": {
+          "activities": [
+            {
+              "name": ".TvMainActivity",
+              "exported": true,
+              "permission": null,
+              "authorities": null,
+              "actions": [
+                "android.intent.action.MAIN"
+              ]
+            },
+            {
+              "name": ".MainActivity",
+              "exported": true,
+              "permission": null,
+              "authorities": null,
+              "actions": [
+                "android.intent.action.MAIN",
+                "android.intent.action.VIEW"
+              ]
+            }
+          ],
+          "services": [
+            {
+              "name": "androidx.work.impl.foreground.SystemForegroundService",
+              "exported": false,
+              "permission": null,
+              "authorities": null,
+              "actions": []
+            },
+            {
+              "name": ".downloads.HimeEveDownloadService",
+              "exported": false,
+              "permission": null,
+              "authorities": null,
+              "actions": [
+                "androidx.media3.exoplayer.downloadService.action.RESTART"
+              ]
+            }
+          ],
+          "receivers": [],
+          "providers": [
+            {
+              "name": "androidx.core.content.FileProvider",
+              "exported": false,
+              "permission": null,
+              "authorities": "${applicationId}.fileprovider",
+              "actions": []
+            }
+          ]
+        },
+        "deep_links": [
+          {
+            "component": ".MainActivity",
+            "scheme": "himeeve",
+            "host": "details",
+            "path": "/"
+          }
+        ]
+      }
+    ],
+    "ui_ux_intelligence": {
+      "screen_count": 19,
+      "screens": [
+        {
+          "screen": "MainActivity",
+          "kind": "android_component_screen",
+          "file": "app/src/main/java/com/himeeve/app/MainActivity.kt",
+          "super": "ComponentActivity"
+        },
+        {
+          "screen": "TvMainActivity",
+          "kind": "android_component_screen",
+          "file": "app/src/main/java/com/himeeve/app/TvMainActivity.kt",
+          "super": "ComponentActivity"
+        },
+        {
+          "screen": "CollectionDetailScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/CollectionDetailScreen.kt"
+        },
+        {
+          "screen": "DetailsScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/DetailsScreen.kt"
+        },
+        {
+          "screen": "DownloadsScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/DownloadsScreen.kt"
+        },
+        {
+          "screen": "FavoritesScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/FavoritesScreen.kt"
+        },
+        {
+          "screen": "LoginScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/LoginScreen.kt"
+        },
+        {
+          "screen": "PlayerScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/PlayerScreen.kt"
+        },
+        {
+          "screen": "ProfileScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/ProfileScreen.kt"
+        },
+        {
+          "screen": "SearchScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/SearchScreen.kt"
+        },
+        {
+          "screen": "SplashScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/SplashScreen.kt"
+        },
+        {
+          "screen": "WatchlistScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/navigation/WatchlistScreen.kt"
+        },
+        {
+          "screen": "TvHomeScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/tv/TvBrowseScreens.kt"
+        },
+        {
+          "screen": "TvSearchScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/tv/TvBrowseScreens.kt"
+        },
+        {
+          "screen": "TvLibraryScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/tv/TvBrowseScreens.kt"
+        },
+        {
+          "screen": "TvCollectionScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/tv/TvBrowseScreens.kt"
+        },
+        {
+          "screen": "TvDownloadsScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/tv/TvBrowseScreens.kt"
+        },
+        {
+          "screen": "TvDetailsScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/tv/TvDetailsScreen.kt"
+        },
+        {
+          "screen": "TvPlayerScreen",
+          "kind": "jetpack_compose_screen",
+          "file": "app/src/main/java/com/himeeve/app/tv/TvPlayerScreen.kt"
+        }
+      ],
+      "navigation_routes": [
+        {
+          "route": "Splash",
+          "framework": "Jetpack Navigation",
+          "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt"
+        },
+        {
+          "route": "Banner Screen",
+          "framework": "Jetpack Navigation",
+          "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt"
+        },
+        {
+          "route": "Home screen",
+          "framework": "Jetpack Navigation",
+          "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt"
+        },
+        {
+          "route": "Search screen",
+          "framework": "Jetpack Navigation",
+          "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt"
+        },
+        {
+          "route": "Watchlist screen",
+          "framework": "Jetpack Navigation",
+          "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt"
+        },
+        {
+          "route": "Downloads screen",
+          "framework": "Jetpack Navigation",
+          "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt"
+        },
+        {
+          "route": "Profile screen",
+          "framework": "Jetpack Navigation",
+          "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt"
+        },
+        {
+          "route": "Login screen",
+          "framework": "Jetpack Navigation",
+          "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt"
+        },
+        {
+          "route": "Player screen",
+          "framework": "Jetpack Navigation",
+          "file": "app/src/main/java/com/himeeve/app/navigation/NavHost.kt"
+        }
+      ],
+      "design_tokens": {
+        "colors": [
+          "himeeve_accent=#FFFE6F01",
+          "himeeve_secondary=#FFF02D2C",
+          "himeeve_gold=#FFFEB800",
+          "himeeve_bg=#FFF5F6F8",
+          "himeeve_ink=#FF15171A",
+          "black=#FF000000",
+          "white=#FFFFFFFF",
+          "tv_launcher_background=#FFFFFF"
+        ],
+        "typography": [],
+        "ui_states": [
+          "empty_state",
+          "loading_state",
+          "error_state"
+        ]
+      }
+    },
+    "business_logic_intelligence": {
+      "state_management_patterns": {
+        "React Redux/Zustand/TanStack": 1,
+        "Kotlin StateFlow/ViewModel": 1
+      },
+      "background_workers_and_services": [
+        {
+          "worker": "HimeEveDownloadService",
+          "kind": "DownloadService",
+          "file": "app/src/main/java/com/himeeve/app/downloads/HimeEveDownloadService.kt"
+        }
+      ],
+      "jni_native_bridges": []
+    },
+    "api_network_intelligence": {
+      "endpoint_count": 0,
+      "endpoints": []
+    },
+    "database_storage_intelligence": {
+      "table_or_entity_count": 0,
+      "schemas": [],
+      "local_key_value_stores": [
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/androidTest/java/com/himeeve/app/CustomCollectionManagerTest.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/downloads/HimeEveDownloadManager.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/navigation/BannerScreen.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/navigation/PlayerScreen.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/navigation/SplashScreen.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/providers/CuratedCatalogAdapter.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/providers/ProviderRegistry.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/tv/TvPlayerScreen.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/utils/CustomCollectionManager.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/utils/EpisodeReminderManager.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/utils/EpisodeTrackerManager.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/utils/FavoriteManager.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/utils/LastWatchedManager.kt"
+        },
+        {
+          "mechanism": "SharedPreferences",
+          "file": "app/src/main/java/com/himeeve/app/utils/WatchlistManager.kt"
+        }
+      ]
+    },
+    "dependency_build_intelligence": {
+      "total_declared_dependencies": 29,
+      "dependencies": [
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.compose.material:material-icons-extended",
+          "version": "managed/bom",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.compose.foundation:foundation",
+          "version": "managed/bom",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.compose.animation:animation",
+          "version": "managed/bom",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "com.squareup.retrofit2:retrofit",
+          "version": "2.9.0",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "com.squareup.retrofit2:converter-gson",
+          "version": "2.9.0",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "io.coil-kt:coil-compose",
+          "version": "2.4.0",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.lifecycle:lifecycle-viewmodel-compose",
+          "version": "2.7.0",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.navigation:navigation-compose",
+          "version": "2.7.7",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "com.squareup.okhttp3:okhttp",
+          "version": "4.12.0",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.media3:media3-exoplayer",
+          "version": "1.4.1",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.media3:media3-ui",
+          "version": "1.4.1",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.media3:media3-common",
+          "version": "1.4.1",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.media3:media3-database",
+          "version": "1.4.1",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.media3:media3-datasource",
+          "version": "1.4.1",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.media3:media3-exoplayer-hls",
+          "version": "1.4.1",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle/maven",
+          "name": "androidx.media3:media3-exoplayer-dash",
+          "version": "1.4.1",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.androidx.activity.compose",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.androidx.compose.material3",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.androidx.compose.ui",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.androidx.compose.ui.graphics",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.androidx.compose.ui.tooling.preview",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.androidx.core.ktx",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.androidx.lifecycle.runtime.ktx",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.androidx.work.runtime.ktx",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.firebase.auth",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.firebase.firestore",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "gradle-catalog",
+          "name": "libs.kotlinx.coroutines.play.services",
+          "version": "libs.versions.toml",
+          "scope": "implementation",
+          "source": "app/build.gradle.kts"
+        },
+        {
+          "ecosystem": "npm",
+          "name": "@e2e-dev/mobile",
+          "version": "^0.13.1",
+          "scope": "devDependencies",
+          "source": "e2e/package.json"
+        },
+        {
+          "ecosystem": "npm",
+          "name": "e2e",
+          "version": "^0.26.1",
+          "scope": "devDependencies",
+          "source": "e2e/package.json"
+        }
+      ],
+      "sdk_and_build_configs": {
+        "app/build.gradle.kts": {
+          "minSdk": "26",
+          "targetSdk": "36",
+          "namespace": "com.himeeve.app",
+          "applicationId": "com.himeeve.app"
+        }
+      },
+      "environment_config_files": [],
+      "potentially_unused_direct_dependencies": [
+        "androidx.compose.material:material-icons-extended (app/build.gradle.kts)",
+        "com.squareup.retrofit2:converter-gson (app/build.gradle.kts)",
+        "io.coil-kt:coil-compose (app/build.gradle.kts)",
+        "androidx.lifecycle:lifecycle-viewmodel-compose (app/build.gradle.kts)",
+        "androidx.navigation:navigation-compose (app/build.gradle.kts)",
+        "androidx.media3:media3-exoplayer (app/build.gradle.kts)",
+        "androidx.media3:media3-ui (app/build.gradle.kts)",
+        "androidx.media3:media3-common (app/build.gradle.kts)",
+        "androidx.media3:media3-database (app/build.gradle.kts)",
+        "androidx.media3:media3-datasource (app/build.gradle.kts)",
+        "androidx.media3:media3-exoplayer-hls (app/build.gradle.kts)",
+        "androidx.media3:media3-exoplayer-dash (app/build.gradle.kts)",
+        "libs.androidx.activity.compose (app/build.gradle.kts)",
+        "libs.androidx.compose.material3 (app/build.gradle.kts)",
+        "libs.androidx.compose.ui (app/build.gradle.kts)",
+        "libs.androidx.compose.ui.graphics (app/build.gradle.kts)",
+        "libs.androidx.compose.ui.tooling.preview (app/build.gradle.kts)",
+        "libs.androidx.core.ktx (app/build.gradle.kts)",
+        "libs.androidx.lifecycle.runtime.ktx (app/build.gradle.kts)",
+        "libs.androidx.work.runtime.ktx (app/build.gradle.kts)",
+        "libs.firebase.auth (app/build.gradle.kts)",
+        "libs.firebase.firestore (app/build.gradle.kts)",
+        "libs.kotlinx.coroutines.play.services (app/build.gradle.kts)"
+      ],
+      "multi_module_version_conflicts": []
+    },
+    "safety_alerts": {
+      "prompt_injection_strings_neutralized_in": []
+    }
+  },
+  "apk_intelligence": null,
+  "parity_intelligence": null,
+  "version_diff_intelligence": null,
+  "masvs_security_posture": {
+    "standard": "OWASP MASVS v2 (Defensive Static Posture)",
+    "summary": {
+      "total_checks": 1,
+      "passed": 0,
+      "warnings": 1,
+      "informational": 0
+    },
+    "checks": [
+      {
+        "masvs_id": "MASVS-STORAGE-1",
+        "status": "WARN",
+        "title": "Plaintext SharedPreferences Usage in Source",
+        "evidence": "files=['app/src/androidTest/java/com/himeeve/app/CustomCollectionManagerTest.kt', 'app/src/main/java/com/himeeve/app/downloads/HimeEveDownloadManager.kt', 'app/src/main/java/com/himeeve/app/navigation/BannerScreen.kt', 'app/src/main/java/com/himeeve/app/navigation/PlayerScreen.kt', 'app/src/main/java/com/himeeve/app/navigation/SplashScreen.kt']",
+        "remediation": "Ensure authentication tokens and PII use EncryptedSharedPreferences / Keystore-wrapped DataStore rather than plaintext XML preferences."
+      }
+    ]
+  },
+  "sbom_summary": {
+    "format": "CycloneDX 1.5",
+    "component_count": 29,
+    "sample_purls": [
+      "pkg:maven/androidx.compose.material/material-icons-extended",
+      "pkg:maven/androidx.compose.foundation/foundation",
+      "pkg:maven/androidx.compose.animation/animation",
+      "pkg:maven/com.squareup.retrofit2/retrofit@2.9.0",
+      "pkg:maven/com.squareup.retrofit2/converter-gson@2.9.0",
+      "pkg:maven/io.coil-kt/coil-compose@2.4.0",
+      "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-compose@2.7.0",
+      "pkg:maven/androidx.navigation/navigation-compose@2.7.7",
+      "pkg:maven/com.squareup.okhttp3/okhttp@4.12.0",
+      "pkg:maven/androidx.media3/media3-exoplayer@1.4.1"
+    ]
+  },
+  "reconstruction_blueprint": {
+    "target_summary": {
+      "target_name": "HimeEve",
+      "detected_primary_stack": "Native Android",
+      "evidence_findings_count": 7
+    },
+    "clean_room_guardrails": [
+      "Reimplement strictly from behavioral contracts, schemas, and architectural interfaces documented in this blueprint.",
+      "Do NOT copy decompiled bytecode, proprietary visual assets, signing certificates, or commercial SDK blobs.",
+      "Enforce TLS-only transport, parameterized SQL queries, and explicit caller authorization on all exported entrypoints."
+    ],
+    "feature_inventory": [
+      {
+        "module": ":app",
+        "role": "Clean-room functional boundary for `:app`."
+      },
+      {
+        "module": "app",
+        "role": "Clean-room functional boundary for `app`."
+      },
+      {
+        "module": "e2e",
+        "role": "Clean-room functional boundary for `e2e`."
+      },
+      {
+        "module": "root",
+        "role": "Clean-room functional boundary for `root`."
+      }
+    ],
+    "screen_inventory": [
+      {
+        "screen": "MainActivity",
+        "kind": "android_component_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "TvMainActivity",
+        "kind": "android_component_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "CollectionDetailScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "DetailsScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "DownloadsScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "FavoritesScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "LoginScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "PlayerScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "ProfileScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "SearchScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "SplashScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "WatchlistScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "TvHomeScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "TvSearchScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "TvLibraryScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "TvCollectionScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "TvDownloadsScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "TvDetailsScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      },
+      {
+        "screen": "TvPlayerScreen",
+        "kind": "jetpack_compose_screen",
+        "required_states": [
+          "Idle",
+          "Loading",
+          "ContentReady",
+          "Empty",
+          "Error"
+        ]
+      }
+    ],
+    "navigation_flow": [
+      {
+        "route": "Splash",
+        "framework": "Jetpack Navigation"
+      },
+      {
+        "route": "Banner Screen",
+        "framework": "Jetpack Navigation"
+      },
+      {
+        "route": "Home screen",
+        "framework": "Jetpack Navigation"
+      },
+      {
+        "route": "Search screen",
+        "framework": "Jetpack Navigation"
+      },
+      {
+        "route": "Watchlist screen",
+        "framework": "Jetpack Navigation"
+      },
+      {
+        "route": "Downloads screen",
+        "framework": "Jetpack Navigation"
+      },
+      {
+        "route": "Profile screen",
+        "framework": "Jetpack Navigation"
+      },
+      {
+        "route": "Login screen",
+        "framework": "Jetpack Navigation"
+      },
+      {
+        "route": "Player screen",
+        "framework": "Jetpack Navigation"
+      }
+    ],
+    "architecture_layers": [
+      {
+        "layer": "Presentation / Transport",
+        "responsibility": "Screens, routers, HTTP controllers, and input validation."
+      },
+      {
+        "layer": "Domain / Use-Cases",
+        "responsibility": "Pure business policies, state transitions, and authorization invariants."
+      },
+      {
+        "layer": "Data / Infrastructure",
+        "responsibility": "Typed API clients, SQLite/ORM repositories, and encrypted key-value stores."
+      }
+    ],
+    "data_models": [],
+    "observed_api_contracts": [],
+    "database_schema": [],
+    "state_management": "Unidirectional Data Flow (ViewModel + Kotlin Coroutines StateFlow)",
+    "recommended_dependencies": [
+      "androidx.compose.material3",
+      "androidx.navigation:navigation-compose",
+      "com.squareup.retrofit2:retrofit",
+      "androidx.room:room-ktx",
+      "androidx.datastore:datastore-preferences"
+    ],
+    "testing_strategy": [
+      "Unit tests for every domain use-case and state transition (Idle/Loading/ContentReady/Empty/Error).",
+      "Schema migration and foreign-key integrity tests against ephemeral SQLite instances.",
+      "Contract tests verifying all HTTP DTO serializers and error envelopes."
+    ],
+    "implementation_sequence": [
+      "1. Initialize clean-room project skeleton, build manifest, and lint/typecheck gates.",
+      "2. Implement domain models, database schema migrations, and encrypted local storage adapters.",
+      "3. Implement typed network client with environment-configured base URLs and TLS enforcement.",
+      "4. Implement unidirectional state holders / domain services and unit test suites.",
+      "5. Build presentation screens, navigation graph, and end-to-end integration tests."
+    ],
+    "known_limitations": [
+      "FND-RUN-0007: Dynamic Runtime Execution State Not Observed (Static-Only Gate) \u2014 Supply authorized logcat/perfetto/OpenTelemetry traces via `--runtime-log` when runtime corroboration is required."
+    ]
+  },
+  "findings": [
+    {
+      "finding_id": "FND-PROJ-0001",
+      "category": "PROJECT",
+      "title": "Repository Structure (168 First-Party, 1 Generated, 4665 Third-Party Files)",
+      "description": "Separated first-party source from generated/vendor trees across modules [':app', 'app', 'e2e', 'root']. Language LOC distribution: {'Kotlin': 18145, 'TypeScript': 73}.",
+      "evidence": "first_party=168, generated=1, third_party=4665; entrypoints=['.MainActivity']",
+      "file_path": "/home/antigravity/HimeEve",
+      "symbol": "",
+      "related_components": [
+        ":app",
+        "app",
+        "e2e",
+        "root"
+      ],
+      "analysis_method": "multi_language_structural_walker",
+      "confidence": "CONFIRMED",
+      "verification_status": "VERIFIED_DIRECT",
+      "runtime_vs_static": "STATIC",
+      "limitations": "None; verified directly from primary artifact bytes/AST."
+    },
+    {
+      "finding_id": "FND-FWK-0002",
+      "category": "FRAMEWORK",
+      "title": "Source Framework Stack: Native Android",
+      "description": "Confirmed `Native Android` framework from source build manifests and entrypoint symbols.",
+      "evidence": "AndroidManifest.xml + JVM sources",
+      "file_path": "/home/antigravity/HimeEve",
+      "symbol": "",
+      "related_components": [],
+      "analysis_method": "manifest_and_ast_entrypoint_detector",
+      "confidence": "CONFIRMED",
+      "verification_status": "CROSS_CHECKED",
+      "runtime_vs_static": "STATIC",
+      "limitations": "None; verified directly from primary artifact bytes/AST."
+    },
+    {
+      "finding_id": "FND-UI-0003",
+      "category": "UI_UX",
+      "title": "UI/UX Screen & Navigation Inventory (19 Screens, 9 Routes)",
+      "description": "Reconstructed screen hierarchy, navigation routes, design tokens, and UI state coverage (states=['empty_state', 'loading_state', 'error_state']).",
+      "evidence": "screens=['MainActivity', 'TvMainActivity', 'CollectionDetailScreen', 'DetailsScreen', 'DownloadsScreen', 'FavoritesScreen', 'LoginScreen', 'PlayerScreen']; routes=['Splash', 'Banner Screen', 'Home screen', 'Search screen', 'Watchlist screen', 'Downloads screen']",
+      "file_path": "app/src/main/java/com/himeeve/app/MainActivity.kt",
+      "symbol": "",
+      "related_components": [
+        "MainActivity",
+        "TvMainActivity",
+        "CollectionDetailScreen",
+        "DetailsScreen",
+        "DownloadsScreen",
+        "FavoritesScreen",
+        "LoginScreen",
+        "PlayerScreen",
+        "ProfileScreen",
+        "SearchScreen",
+        "SplashScreen",
+        "WatchlistScreen"
+      ],
+      "analysis_method": "ui_component_and_router_extractor",
+      "confidence": "CONFIRMED",
+      "verification_status": "VERIFIED_DIRECT",
+      "runtime_vs_static": "STATIC",
+      "limitations": "None; verified directly from primary artifact bytes/AST."
+    },
+    {
+      "finding_id": "FND-LOG-0004",
+      "category": "BUSINESS_LOGIC",
+      "title": "State Management & Background Execution Architecture",
+      "description": "Detected state architectures `{'React Redux/Zustand/TanStack': 1, 'Kotlin StateFlow/ViewModel': 1}` and 1 background worker/service component(s).",
+      "evidence": "state={'React Redux/Zustand/TanStack': 1, 'Kotlin StateFlow/ViewModel': 1}; workers=['HimeEveDownloadService']",
+      "file_path": "/home/antigravity/HimeEve",
+      "symbol": "",
+      "related_components": [],
+      "analysis_method": "state_flow_and_worker_pattern_analyzer",
+      "confidence": "CONFIRMED",
+      "verification_status": "VERIFIED_DIRECT",
+      "runtime_vs_static": "STATIC",
+      "limitations": "None; verified directly from primary artifact bytes/AST."
+    },
+    {
+      "finding_id": "FND-DB-0005",
+      "category": "DATABASE",
+      "title": "Persistence & Data Layer (0 Tables/Entities, 14 Key-Value Stores)",
+      "description": "Recovered relational/ORM schemas and local preference/secure-storage mechanisms.",
+      "evidence": "kv=SharedPreferences (app/src/androidTest/java/com/himeeve/app/CustomCollectionManagerTest.kt); kv=SharedPreferences (app/src/main/java/com/himeeve/app/downloads/HimeEveDownloadManager.kt); kv=SharedPreferences (app/src/main/java/com/himeeve/app/navigation/BannerScreen.kt); kv=SharedPreferences (app/src/main/java/com/himeeve/app/navigation/PlayerScreen.kt)",
+      "file_path": "app/src/androidTest/java/com/himeeve/app/CustomCollectionManagerTest.kt",
+      "symbol": "",
+      "related_components": [],
+      "analysis_method": "orm_ddl_and_sqlite_schema_extractor",
+      "confidence": "CONFIRMED",
+      "verification_status": "VERIFIED_DIRECT",
+      "runtime_vs_static": "STATIC",
+      "limitations": "None; verified directly from primary artifact bytes/AST."
+    },
+    {
+      "finding_id": "FND-DEP-0006",
+      "category": "DEPENDENCY_BUILD",
+      "title": "Dependency & Build Graph (29 Declared, 23 Unused Candidates, 0 Conflicts)",
+      "description": "Audited build manifests across ecosystems, identifying SDK targets, multi-module version skew, and unreferenced direct dependencies.",
+      "evidence": "sdk_configs={'app/build.gradle.kts': {'minSdk': '26', 'targetSdk': '36', 'namespace': 'com.himeeve.app', 'applicationId': 'com.himeeve.app'}}; unused_candidates=['androidx.compose.material:material-icons-extended (app/build.gradle.kts)', 'com.squareup.retrofit2:converter-gson (app/build.gradle.kts)', 'io.coil-kt:coil-compose (app/build.gradle.kts)', 'androidx.lifecycle:lifecycle-viewmodel-compose (app/build.gradle.kts)', 'androidx.navigation:navigation-compose (app/build.gradle.kts)']; conflicts=[]",
+      "file_path": "/home/antigravity/HimeEve",
+      "symbol": "",
+      "related_components": [],
+      "analysis_method": "build_manifest_and_import_crossref",
+      "confidence": "STRONGLY_INFERRED",
+      "verification_status": "CROSS_CHECKED",
+      "runtime_vs_static": "STATIC",
+      "limitations": "Dependencies loaded via reflection, annotation processors, or DI runtime plugins may appear unreferenced statically."
+    },
+    {
+      "finding_id": "FND-RUN-0007",
+      "category": "RUNTIME",
+      "title": "Dynamic Runtime Execution State Not Observed (Static-Only Gate)",
+      "description": "All findings in this case bundle were derived strictly via non-executing static analysis. Server-driven feature flags, dynamic code loading, and live memory states remain unexecuted.",
+      "evidence": "execution_gate=STATIC_ONLY_NO_TARGET_CODE_EXECUTED",
+      "file_path": "STATIC_GATE",
+      "symbol": "",
+      "related_components": [],
+      "analysis_method": "static_runtime_boundary_guard",
+      "confidence": "UNKNOWN",
+      "verification_status": "UNVERIFIED",
+      "runtime_vs_static": "STATIC",
+      "limitations": "Supply authorized logcat/perfetto/OpenTelemetry traces via `--runtime-log` when runtime corroboration is required."
+    }
+  ],
+  "confidence_breakdown": {
+    "CONFIRMED": 5,
+    "STRONGLY_INFERRED": 1,
+    "POSSIBLE": 0,
+    "UNKNOWN": 1
+  },
+  "architecture_mermaid": {
+    "system_architecture": "flowchart TD\n  subgraph Entry[\"Entrypoints & Presentation\"]\n    E0[\".MainActivity\"]\n  end\n  subgraph Logic[\"Domain, State & Native Layer\"]\n    CORE[\"Native Android\"]\n  end\n  subgraph Data[\"Network & Persistence Layer\"]\n    API[\"HTTP / API Transport\"]\n    DB[\"Local Persistence (SQLite / ORM / KV)\"]\n  end\n  E0 --> CORE\n  CORE --> API\n  CORE --> DB",
+    "module_dependencies": "flowchart LR\n  com_himeeve_app[\"com.himeeve.app\"] --> com_himeeve_app_models[\"com.himeeve.app.models\"]\n  com_himeeve_app[\"com.himeeve.app\"] --> com_himeeve_app_utils[\"com.himeeve.app.utils\"]\n  com_himeeve_app[\"com.himeeve.app\"] --> org_junit_Assert[\"org.junit.Assert\"]\n  com_himeeve_app[\"com.himeeve.app\"] --> org_junit[\"org.junit\"]\n  com_himeeve_app[\"com.himeeve.app\"] --> org_junit_runner[\"org.junit.runner\"]\n  com_himeeve_app[\"com.himeeve.app\"] --> com_himeeve_app_tv[\"com.himeeve.app.tv\"]\n  com_himeeve_app_auth[\"com.himeeve.app.auth\"] --> com_google_firebase[\"com.google.firebase\"]\n  com_himeeve_app_auth[\"com.himeeve.app.auth\"] --> com_google_firebase_auth[\"com.google.firebase.auth\"]",
+    "navigation_flow": "flowchart LR\n  LAUNCH((\"Launch\"))\n  S0[\"MainActivity\"]\n  LAUNCH --> S0\n  S1[\"TvMainActivity\"]\n  S0 --> S1\n  S2[\"CollectionDetailScreen\"]\n  S0 --> S2\n  S3[\"DetailsScreen\"]\n  S0 --> S3\n  S4[\"DownloadsScreen\"]\n  S0 --> S4\n  S5[\"FavoritesScreen\"]\n  S0 --> S5\n  S6[\"LoginScreen\"]\n  S0 --> S6\n  S7[\"PlayerScreen\"]\n  S0 --> S7\n  S8[\"ProfileScreen\"]\n  S0 --> S8\n  S9[\"SearchScreen\"]\n  S0 --> S9\n  S10[\"route:Splash\"]\n  S0 --> S10\n  S11[\"route:Banner Screen\"]\n  S0 --> S11\n  S12[\"route:Home screen\"]\n  S0 --> S12\n  S13[\"route:Search screen\"]\n  S0 --> S13\n  S14[\"route:Watchlist screen\"]\n  S0 --> S14\n  S15[\"route:Downloads screen\"]\n  S0 --> S15\n  S16[\"route:Profile screen\"]\n  S0 --> S16\n  S17[\"route:Login screen\"]\n  S0 --> S17",
+    "api_data_flow": "sequenceDiagram\n  participant UI as Presentation / Entry\n  participant VM as State / Domain Service\n  participant NET as API / Network Client\n  participant STORE as Local DB / Cache\n  UI->>VM: Trigger User / System Action\n  VM->>STORE: Read / Persist Entity State\n  VM-->>UI: Emit Updated ViewState",
+    "state_flow": "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Loading : dispatchAction\n  Loading --> ContentReady : dataResolved\n  Loading --> EmptyState : zeroRecords\n  Loading --> ErrorState : transportOrValidationError\n  ErrorState --> Loading : retry",
+    "database_erd": "erDiagram\n  NO_RELATIONAL_SCHEMA_DETECTED {\n    string status\n  }"
+  },
+  "limitations": [
+    "Full AST Java statement decompiler (`jadx`) is not installed; REPEARL v2.0 uses its built-in DEX pool & Dalvik `code_item` opcode disassembler (exact signatures, `invoke-*` method call-graphs, per-method `const-string*` URL/SQL xrefs, and MASVS sinks preserved; full Java control-flow loops summarized).",
+    "`apktool` is not installed; REPEARL v2.0 uses its built-in Android Binary XML (`AXML`), `resources.arsc` (`@0x7f...` ID resolver), and `.aab` Protobuf `XmlNode` decoders.",
+    "Headless native C/C++ decompiler (`Ghidra`/`Rizin`/`Radare2`) is not installed; native `.so`/ELF/PE/Mach-O analysis uses pure-Python section headers, mitigations (PIE/NX/Canary/RELRO/ASLR/DEP/CFG), imports/exports, and strings.",
+    "FND-RUN-0007: Supply authorized logcat/perfetto/OpenTelemetry traces via `--runtime-log` when runtime corroboration is required."
+  ]
+}

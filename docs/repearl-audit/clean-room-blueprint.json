@@ -1,0 +1,319 @@
+{
+  "target_summary": {
+    "target_name": "HimeEve",
+    "detected_primary_stack": "Native Android",
+    "evidence_findings_count": 7
+  },
+  "clean_room_guardrails": [
+    "Reimplement strictly from behavioral contracts, schemas, and architectural interfaces documented in this blueprint.",
+    "Do NOT copy decompiled bytecode, proprietary visual assets, signing certificates, or commercial SDK blobs.",
+    "Enforce TLS-only transport, parameterized SQL queries, and explicit caller authorization on all exported entrypoints."
+  ],
+  "feature_inventory": [
+    {
+      "module": ":app",
+      "role": "Clean-room functional boundary for `:app`."
+    },
+    {
+      "module": "app",
+      "role": "Clean-room functional boundary for `app`."
+    },
+    {
+      "module": "e2e",
+      "role": "Clean-room functional boundary for `e2e`."
+    },
+    {
+      "module": "root",
+      "role": "Clean-room functional boundary for `root`."
+    }
+  ],
+  "screen_inventory": [
+    {
+      "screen": "MainActivity",
+      "kind": "android_component_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "TvMainActivity",
+      "kind": "android_component_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "CollectionDetailScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "DetailsScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "DownloadsScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "FavoritesScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "LoginScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "PlayerScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "ProfileScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "SearchScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "SplashScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "WatchlistScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "TvHomeScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "TvSearchScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "TvLibraryScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "TvCollectionScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "TvDownloadsScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "TvDetailsScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    },
+    {
+      "screen": "TvPlayerScreen",
+      "kind": "jetpack_compose_screen",
+      "required_states": [
+        "Idle",
+        "Loading",
+        "ContentReady",
+        "Empty",
+        "Error"
+      ]
+    }
+  ],
+  "navigation_flow": [
+    {
+      "route": "Splash",
+      "framework": "Jetpack Navigation"
+    },
+    {
+      "route": "Banner Screen",
+      "framework": "Jetpack Navigation"
+    },
+    {
+      "route": "Home screen",
+      "framework": "Jetpack Navigation"
+    },
+    {
+      "route": "Search screen",
+      "framework": "Jetpack Navigation"
+    },
+    {
+      "route": "Watchlist screen",
+      "framework": "Jetpack Navigation"
+    },
+    {
+      "route": "Downloads screen",
+      "framework": "Jetpack Navigation"
+    },
+    {
+      "route": "Profile screen",
+      "framework": "Jetpack Navigation"
+    },
+    {
+      "route": "Login screen",
+      "framework": "Jetpack Navigation"
+    },
+    {
+      "route": "Player screen",
+      "framework": "Jetpack Navigation"
+    }
+  ],
+  "architecture_layers": [
+    {
+      "layer": "Presentation / Transport",
+      "responsibility": "Screens, routers, HTTP controllers, and input validation."
+    },
+    {
+      "layer": "Domain / Use-Cases",
+      "responsibility": "Pure business policies, state transitions, and authorization invariants."
+    },
+    {
+      "layer": "Data / Infrastructure",
+      "responsibility": "Typed API clients, SQLite/ORM repositories, and encrypted key-value stores."
+    }
+  ],
+  "data_models": [],
+  "observed_api_contracts": [],
+  "database_schema": [],
+  "state_management": "Unidirectional Data Flow (ViewModel + Kotlin Coroutines StateFlow)",
+  "recommended_dependencies": [
+    "androidx.compose.material3",
+    "androidx.navigation:navigation-compose",
+    "com.squareup.retrofit2:retrofit",
+    "androidx.room:room-ktx",
+    "androidx.datastore:datastore-preferences"
+  ],
+  "testing_strategy": [
+    "Unit tests for every domain use-case and state transition (Idle/Loading/ContentReady/Empty/Error).",
+    "Schema migration and foreign-key integrity tests against ephemeral SQLite instances.",
+    "Contract tests verifying all HTTP DTO serializers and error envelopes."
+  ],
+  "implementation_sequence": [
+    "1. Initialize clean-room project skeleton, build manifest, and lint/typecheck gates.",
+    "2. Implement domain models, database schema migrations, and encrypted local storage adapters.",
+    "3. Implement typed network client with environment-configured base URLs and TLS enforcement.",
+    "4. Implement unidirectional state holders / domain services and unit test suites.",
+    "5. Build presentation screens, navigation graph, and end-to-end integration tests."
+  ],
+  "known_limitations": [
+    "FND-RUN-0007: Dynamic Runtime Execution State Not Observed (Static-Only Gate) \u2014 Supply authorized logcat/perfetto/OpenTelemetry traces via `--runtime-log` when runtime corroboration is required."
+  ]
+}

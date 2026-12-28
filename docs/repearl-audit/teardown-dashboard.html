@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>REPEARL v3.0.0 — RP-CASE-AB1AAAD7EC</title>
+<style>
+  :root { --bg:#0b1120; --panel:#111827; --border:#1f2937; --txt:#e5e7eb; --muted:#9ca3af; --acc:#38bdf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
+  header { padding:18px 24px; border-bottom:1px solid var(--border); background:#0f172a; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+  h1 { margin:0; font-size:18px; letter-spacing:0.3px; }
+  .sub { font-size:12px; color:var(--muted); }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; padding:16px 24px; }
+  .kpi { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+  .kpi .v { font-size:22px; font-weight:700; color:var(--acc); }
+  .kpi .l { font-size:11px; color:var(--muted); text-transform:uppercase; }
+  nav { display:flex; flex-wrap:wrap; gap:8px; padding:0 24px 12px; border-bottom:1px solid var(--border); }
+  nav button { background:var(--panel); color:var(--txt); border:1px solid var(--border); padding:7px 13px; border-radius:8px; cursor:pointer; font-size:13px; }
+  nav button.active { border-color:var(--acc); background:#1e293b; color:#fff; font-weight:600; }
+  main { padding:18px 24px 40px; }
+  .tab { display:none; }
+  .tab.active { display:block; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; align-items:center; }
+  input[type="search"], select { background:var(--panel); color:var(--txt); border:1px solid var(--border); border-radius:7px; padding:7px 11px; font-size:13px; min-width:220px; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; font-size:13px; margin-bottom:18px; }
+  th, td { padding:9px 12px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+  th { background:#0f172a; color:#cbd5e1; font-size:12px; text-transform:uppercase; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; color:#bae6fd; word-break:break-all; }
+  pre { background:#0f172a; border:1px solid var(--border); padding:12px; border-radius:8px; overflow-x:auto; font-size:12px; color:#cbd5e1; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+  .b-ok { background:#064e3b; color:#6ee7b7; }
+  .b-inf { background:#1e3a8a; color:#93c5fd; }
+  .b-pos { background:#78350f; color:#fcd34d; }
+  .b-unk { background:#374151; color:#d1d5db; }
+  .tag { background:#1f2937; padding:2px 7px; border-radius:5px; font-size:11px; color:#cbd5e1; }
+  .muted { color:var(--muted); font-size:12px; margin-top:3px; }
+  .ev { font-size:12px; color:#cbd5e1; margin-top:4px; }
+  .lim { font-size:11px; color:#9ca3af; margin-top:3px; font-style:italic; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>REPEARL v3.0.0 — Interactive App Teardown &amp; Architecture Explorer</h1>
+    <div class="sub">Case <code>RP-CASE-AB1AAAD7EC</code> &middot; Workflow: <code>repository-intelligence</code> &middot; Static-First Defensive Gate</div>
+  </div>
+  <div class="sub">Generated: 2026-12-28T10:22:43Z</div>
+</header>
+
+<section class="kpis">
+  <div class="kpi"><div class="v">7</div><div class="l">Total Evidence Findings</div></div>
+  <div class="kpi"><div class="v">5</div><div class="l">Confirmed Direct</div></div>
+  <div class="kpi"><div class="v">1</div><div class="l">Strongly Inferred</div></div>
+  <div class="kpi"><div class="v">1</div><div class="l">Explicit Unknowns</div></div>
+  <div class="kpi"><div class="v">29</div><div class="l">SBOM Components</div></div>
+  <div class="kpi"><div class="v">0/1</div><div class="l">MASVS Checks Passed</div></div>
+</section>
+
+<nav id="tabs">
+  <button class="active" data-tab="t-overview">1. Topology &amp; 8-Pass</button>
+  <button data-tab="t-findings">2. Evidence Ledger (7)</button>
+  <button data-tab="t-callgraph">3. Bytecode Call-Graph &amp; Xrefs</button>
+  <button data-tab="t-masvs">4. OWASP MASVS Posture</button>
+  <button data-tab="t-sbom">5. CycloneDX SBOM (29)</button>
+  <button data-tab="t-diff">6. Parity &amp; Version Diff</button>
+  <button data-tab="t-blueprint">7. Clean-Room &amp; Mermaid</button>
+  <button data-tab="t-contracts">8. OpenAPI 3.1, SQL &amp; Deep Runtime</button>
+</nav>
+
+<main>
+  <section id="t-overview" class="tab active">
+    <h3>Interactive System Topology (Inline Offline SVG)</h3>
+    <svg viewBox="0 0 820 260" width="100%" height="260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture Topology">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect x="8" y="8" width="804" height="244" rx="12" fill="#0f172a" stroke="#1e293b"/>
+  <!-- Nodes -->
+  <rect x="30" y="92" width="175" height="72" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="117" y="122" fill="#e2e8f0" font-size="12" font-weight="700" text-anchor="middle">Presentation / Entry</text>
+  <text x="117" y="143" fill="#94a3b8" font-size="11" text-anchor="middle">.MainActivity</text>
+
+  <rect x="285" y="92" width="220" height="72" rx="10" fill="#1e293b" stroke="#818cf8" stroke-width="1.5"/>
+  <text x="395" y="122" fill="#e2e8f0" font-size="12" font-weight="700" text-anchor="middle">Core Runtime &amp; Logic</text>
+  <text x="395" y="143" fill="#cbd5e1" font-size="11" text-anchor="middle">Native Android</text>
+
+  <rect x="590" y="24" width="195" height="60" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5"/>
+  <text x="687" y="50" fill="#e2e8f0" font-size="12" font-weight="700" text-anchor="middle">API &amp; Network</text>
+  <text x="687" y="69" fill="#94a3b8" font-size="11" text-anchor="middle">0 Observed Endpoint(s)</text>
+
+  <rect x="590" y="100" width="195" height="60" rx="10" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="687" y="126" fill="#e2e8f0" font-size="12" font-weight="700" text-anchor="middle">Database &amp; Storage</text>
+  <text x="687" y="145" fill="#94a3b8" font-size="11" text-anchor="middle">0 Schema(s) / Store(s)</text>
+
+  <rect x="590" y="176" width="195" height="60" rx="10" fill="#1e293b" stroke="#f472b6" stroke-width="1.5"/>
+  <text x="687" y="202" fill="#e2e8f0" font-size="12" font-weight="700" text-anchor="middle">Native / Binary Bridge</text>
+  <text x="687" y="221" fill="#94a3b8" font-size="11" text-anchor="middle">Pure Managed / Script Layer</text>
+
+  <!-- Edges -->
+  <line x1="205" y1="128" x2="282" y2="128" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="505" y1="112" x2="587" y2="56" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="505" y1="128" x2="587" y2="128" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="505" y1="144" x2="587" y2="202" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+</svg>
+    <h3>Iterative 8-Pass Execution Receipt</h3>
+    <table>
+      <thead><tr><th>Pass</th><th>Stage</th><th>Status</th><th>Summary</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>Discovery &amp; Anti-Trap Preflight</strong></td><td><span class='badge b-ok'>COMPLETED</span></td><td>Classified 1 target(s) ([&#x27;repository-intelligence&#x27;]); verified Zip-Bomb/Slip/symlink guards and probed 10 available CLI tools.</td></tr><tr><td>2</td><td><strong>Structural, Manifest &amp; Resource Table Mapping</strong></td><td><span class='badge b-ok'>COMPLETED</span></td><td>Selected `repository-intelligence` workflow; decoded manifests (AXML/Protobuf/Plist/ASAR), `resources.arsc` tables, modules, and separated first-party vs generated vs third-party artifacts.</td></tr><tr><td>3</td><td><strong>Bytecode Call-Graph, Native Symbol &amp; Dependency Extraction</strong></td><td><span class='badge b-ok'>COMPLETED</span></td><td>Disassembled Dalvik `code_item` call-graphs, ELF/PE/Mach-O symbol tables, and repo dependencies (APK classes=0, Call edges=0, Repo deps=29).</td></tr><tr><td>4</td><td><strong>Deep UI, Logic, API, Persistence &amp; MASVS Tracing</strong></td><td><span class='badge b-ok'>COMPLETED</span></td><td>Traced UI screens/layouts/routes, per-method URL/SQL xrefs (secrets redacted), SQLite/ORM/KV schemas, and OWASP MASVS v2 defensive posture controls.</td></tr><tr><td>5</td><td><strong>Cross-Verification, Parity &amp; Version Diffing</strong></td><td><span class='badge b-ok'>COMPLETED</span></td><td>Cross-verified framework, JNI, ARSC, call-graph, and endpoint signals across static analyzers.</td></tr><tr><td>6</td><td><strong>Evidence Scoring, MASVS Audit &amp; Schema Validation</strong></td><td><span class='badge b-ok'>COMPLETED</span></td><td>Synthesized 7 findings and 1 MASVS v2 checks; schema_errors=0.</td></tr><tr><td>7</td><td><strong>Mermaid Diagrams, CycloneDX SBOM &amp; Clean-Room Blueprint</strong></td><td><span class='badge b-ok'>COMPLETED</span></td><td>Generated 6 Mermaid diagrams, 29-component CycloneDX SBOM, and Clean-Room Blueprint.</td></tr><tr><td>8</td><td><strong>Case Bundle, Markdown &amp; Interactive HTML Packaging</strong></td><td><span class='badge b-ok'>COMPLETED</span></td><td>Validated CaseBundle against `case-bundle.schema.json` and emitted JSON, SBOM, Markdown, and offline HTML explorer.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="t-findings" class="tab">
+    <div class="toolbar">
+      <input type="search" id="qSearch" placeholder="Filter findings by path, symbol, URL, title..."/>
+      <select id="qConf">
+        <option value="ALL">All Confidence Levels</option>
+        <option value="CONFIRMED">CONFIRMED</option>
+        <option value="STRONGLY_INFERRED">STRONGLY_INFERRED</option>
+        <option value="POSSIBLE">POSSIBLE</option>
+        <option value="UNKNOWN">UNKNOWN</option>
+      </select>
+    </div>
+    <table>
+      <thead><tr><th>ID</th><th>Category</th><th>Confidence</th><th>Mode</th><th>Finding, Evidence &amp; Limitations</th></tr></thead>
+      <tbody id="fBody"><tr class="f-row" data-conf="CONFIRMED"><td><code>FND-PROJ-0001</code></td><td><span class="tag">PROJECT</span></td><td><span class="badge b-ok">CONFIRMED</span></td><td><code>STATIC</code></td><td><strong>Repository Structure (168 First-Party, 1 Generated, 4665 Third-Party Files)</strong><div class="muted">Separated first-party source from generated/vendor trees across modules [&#x27;:app&#x27;, &#x27;app&#x27;, &#x27;e2e&#x27;, &#x27;root&#x27;]. Language LOC distribution: {&#x27;Kotlin&#x27;: 18145, &#x27;TypeScript&#x27;: 73}.</div><div class="ev">Loc: <code>/home/antigravity/HimeEve</code> | Evidence: <code>first_party=168, generated=1, third_party=4665; entrypoints=[&#x27;.MainActivity&#x27;]</code></div><div class="lim">Limitation: None; verified directly from primary artifact bytes/AST.</div></td></tr><tr class="f-row" data-conf="CONFIRMED"><td><code>FND-FWK-0002</code></td><td><span class="tag">FRAMEWORK</span></td><td><span class="badge b-ok">CONFIRMED</span></td><td><code>STATIC</code></td><td><strong>Source Framework Stack: Native Android</strong><div class="muted">Confirmed `Native Android` framework from source build manifests and entrypoint symbols.</div><div class="ev">Loc: <code>/home/antigravity/HimeEve</code> | Evidence: <code>AndroidManifest.xml + JVM sources</code></div><div class="lim">Limitation: None; verified directly from primary artifact bytes/AST.</div></td></tr><tr class="f-row" data-conf="CONFIRMED"><td><code>FND-UI-0003</code></td><td><span class="tag">UI_UX</span></td><td><span class="badge b-ok">CONFIRMED</span></td><td><code>STATIC</code></td><td><strong>UI/UX Screen &amp; Navigation Inventory (19 Screens, 9 Routes)</strong><div class="muted">Reconstructed screen hierarchy, navigation routes, design tokens, and UI state coverage (states=[&#x27;empty_state&#x27;, &#x27;loading_state&#x27;, &#x27;error_state&#x27;]).</div><div class="ev">Loc: <code>app/src/main/java/com/himeeve/app/MainActivity.kt</code> | Evidence: <code>screens=[&#x27;MainActivity&#x27;, &#x27;TvMainActivity&#x27;, &#x27;CollectionDetailScreen&#x27;, &#x27;DetailsScreen&#x27;, &#x27;DownloadsScreen&#x27;, &#x27;FavoritesScreen&#x27;, &#x27;LoginScreen&#x27;, &#x27;PlayerScreen&#x27;]; routes=[&#x27;Splash&#x27;, &#x27;Banner Screen&#x27;, &#x27;Home screen&#x27;, &#x27;Search screen&#x27;, &#x27;Watchlist screen&#x27;, &#x27;Downloads screen&#x27;]</code></div><div class="lim">Limitation: None; verified directly from primary artifact bytes/AST.</div></td></tr><tr class="f-row" data-conf="CONFIRMED"><td><code>FND-LOG-0004</code></td><td><span class="tag">BUSINESS_LOGIC</span></td><td><span class="badge b-ok">CONFIRMED</span></td><td><code>STATIC</code></td><td><strong>State Management &amp; Background Execution Architecture</strong><div class="muted">Detected state architectures `{&#x27;React Redux/Zustand/TanStack&#x27;: 1, &#x27;Kotlin StateFlow/ViewModel&#x27;: 1}` and 1 background worker/service component(s).</div><div class="ev">Loc: <code>/home/antigravity/HimeEve</code> | Evidence: <code>state={&#x27;React Redux/Zustand/TanStack&#x27;: 1, &#x27;Kotlin StateFlow/ViewModel&#x27;: 1}; workers=[&#x27;HimeEveDownloadService&#x27;]</code></div><div class="lim">Limitation: None; verified directly from primary artifact bytes/AST.</div></td></tr><tr class="f-row" data-conf="CONFIRMED"><td><code>FND-DB-0005</code></td><td><span class="tag">DATABASE</span></td><td><span class="badge b-ok">CONFIRMED</span></td><td><code>STATIC</code></td><td><strong>Persistence &amp; Data Layer (0 Tables/Entities, 14 Key-Value Stores)</strong><div class="muted">Recovered relational/ORM schemas and local preference/secure-storage mechanisms.</div><div class="ev">Loc: <code>app/src/androidTest/java/com/himeeve/app/CustomCollectionManagerTest.kt</code> | Evidence: <code>kv=SharedPreferences (app/src/androidTest/java/com/himeeve/app/CustomCollectionManagerTest.kt); kv=SharedPreferences (app/src/main/java/com/himeeve/app/downloads/HimeEveDownloadManager.kt); kv=SharedPreferences (app/src/main/java/com/himeeve/app/navigation/BannerScreen.kt); kv=SharedPreferences (app/src/main/java/com/himeeve/app/navigation/PlayerScreen.kt)</code></div><div class="lim">Limitation: None; verified directly from primary artifact bytes/AST.</div></td></tr><tr class="f-row" data-conf="STRONGLY_INFERRED"><td><code>FND-DEP-0006</code></td><td><span class="tag">DEPENDENCY_BUILD</span></td><td><span class="badge b-inf">STRONGLY_INFERRED</span></td><td><code>STATIC</code></td><td><strong>Dependency &amp; Build Graph (29 Declared, 23 Unused Candidates, 0 Conflicts)</strong><div class="muted">Audited build manifests across ecosystems, identifying SDK targets, multi-module version skew, and unreferenced direct dependencies.</div><div class="ev">Loc: <code>/home/antigravity/HimeEve</code> | Evidence: <code>sdk_configs={&#x27;app/build.gradle.kts&#x27;: {&#x27;minSdk&#x27;: &#x27;26&#x27;, &#x27;targetSdk&#x27;: &#x27;36&#x27;, &#x27;namespace&#x27;: &#x27;com.himeeve.app&#x27;, &#x27;applicationId&#x27;: &#x27;com.himeeve.app&#x27;}}; unused_candidates=[&#x27;androidx.compose.material:material-icons-extended (app/build.gradle.kts)&#x27;, &#x27;com.squareup.retrofit2:converter-gson (app/build.gradle.kts)&#x27;, &#x27;io.coil-kt:coil-compose (app/build.gradle.kts)&#x27;, &#x27;androidx.lifecycle:lifecycle-viewmodel-compose (app/build.gradle.kts)&#x27;, &#x27;androidx.navigation:navigation-compose (app/build.gradle.kts)&#x27;]; conflicts=[]</code></div><div class="lim">Limitation: Dependencies loaded via reflection, annotation processors, or DI runtime plugins may appear unreferenced statically.</div></td></tr><tr class="f-row" data-conf="UNKNOWN"><td><code>FND-RUN-0007</code></td><td><span class="tag">RUNTIME</span></td><td><span class="badge b-unk">UNKNOWN</span></td><td><code>STATIC</code></td><td><strong>Dynamic Runtime Execution State Not Observed (Static-Only Gate)</strong><div class="muted">All findings in this case bundle were derived strictly via non-executing static analysis. Server-driven feature flags, dynamic code loading, and live memory states remain unexecuted.</div><div class="ev">Loc: <code>STATIC_GATE</code> | Evidence: <code>execution_gate=STATIC_ONLY_NO_TARGET_CODE_EXECUTED</code></div><div class="lim">Limitation: Supply authorized logcat/perfetto/OpenTelemetry traces via `--runtime-log` when runtime corroboration is required.</div></td></tr></tbody>
+    </table>
+  </section>
+
+  <section id="t-callgraph" class="tab">
+    <h3>Dalvik `code_item` Method Call-Graph (`invoke-*` Instructions)</h3>
+    <table>
+      <thead><tr><th>Caller Method</th><th></th><th>Callee Method</th></tr></thead>
+      <tbody><tr><td colspan="3" class="muted">No Dalvik bytecode method edges in this target (repository or native-only target).</td></tr></tbody>
+    </table>
+    <h3>Per-Method URL / API / SQL Constant Cross-References (`const-string*`)</h3>
+    <table>
+      <thead><tr><th>Method (`Class.method`)</th><th>Referenced String Literal (Secrets Redacted)</th></tr></thead>
+      <tbody><tr><td colspan="2" class="muted">No method-scoped URL/SQL string constants extracted from DEX code_items.</td></tr></tbody>
+    </table>
+  </section>
+
+  <section id="t-masvs" class="tab">
+    <h3>Defensive Security Posture (OWASP MASVS v2 (Defensive Static Posture))</h3>
+    <table>
+      <thead><tr><th>Control</th><th>Status</th><th>Observation &amp; Evidence</th><th>Defensive Remediation</th></tr></thead>
+      <tbody><tr><td><code>MASVS-STORAGE-1</code></td><td><span class='badge b-pos'>WARN</span></td><td><strong>Plaintext SharedPreferences Usage in Source</strong><div class='ev'>files=[&#x27;app/src/androidTest/java/com/himeeve/app/CustomCollectionManagerTest.kt&#x27;, &#x27;app/src/main/java/com/himeeve/app/downloads/HimeEveDownloadManager.kt&#x27;, &#x27;app/src/main/java/com/himeeve/app/navigation/BannerScreen.kt&#x27;, &#x27;app/src/main/java/com/himeeve/app/navigation/PlayerScreen.kt&#x27;, &#x27;app/src/main/java/com/himeeve/app/navigation/SplashScreen.kt&#x27;]</div></td><td>Ensure authentication tokens and PII use EncryptedSharedPreferences / Keystore-wrapped DataStore rather than plaintext XML preferences.</td></tr></tbody>
+    </table>
+  </section>
+
+  <section id="t-sbom" class="tab">
+    <h3>Software Bill of Materials (CycloneDX 1.5)</h3>
+    <table>
+      <thead><tr><th>Type</th><th>Name</th><th>Version</th><th>Package URL (PURL)</th></tr></thead>
+      <tbody><tr><td><span class='tag'>library</span></td><td><strong>androidx.compose.material:material-icons-extended</strong></td><td><code>managed/bom</code></td><td><code>pkg:maven/androidx.compose.material/material-icons-extended</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.compose.foundation:foundation</strong></td><td><code>managed/bom</code></td><td><code>pkg:maven/androidx.compose.foundation/foundation</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.compose.animation:animation</strong></td><td><code>managed/bom</code></td><td><code>pkg:maven/androidx.compose.animation/animation</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>com.squareup.retrofit2:retrofit</strong></td><td><code>2.9.0</code></td><td><code>pkg:maven/com.squareup.retrofit2/retrofit@2.9.0</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>com.squareup.retrofit2:converter-gson</strong></td><td><code>2.9.0</code></td><td><code>pkg:maven/com.squareup.retrofit2/converter-gson@2.9.0</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>io.coil-kt:coil-compose</strong></td><td><code>2.4.0</code></td><td><code>pkg:maven/io.coil-kt/coil-compose@2.4.0</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.lifecycle:lifecycle-viewmodel-compose</strong></td><td><code>2.7.0</code></td><td><code>pkg:maven/androidx.lifecycle/lifecycle-viewmodel-compose@2.7.0</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.navigation:navigation-compose</strong></td><td><code>2.7.7</code></td><td><code>pkg:maven/androidx.navigation/navigation-compose@2.7.7</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>com.squareup.okhttp3:okhttp</strong></td><td><code>4.12.0</code></td><td><code>pkg:maven/com.squareup.okhttp3/okhttp@4.12.0</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.media3:media3-exoplayer</strong></td><td><code>1.4.1</code></td><td><code>pkg:maven/androidx.media3/media3-exoplayer@1.4.1</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.media3:media3-ui</strong></td><td><code>1.4.1</code></td><td><code>pkg:maven/androidx.media3/media3-ui@1.4.1</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.media3:media3-common</strong></td><td><code>1.4.1</code></td><td><code>pkg:maven/androidx.media3/media3-common@1.4.1</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.media3:media3-database</strong></td><td><code>1.4.1</code></td><td><code>pkg:maven/androidx.media3/media3-database@1.4.1</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.media3:media3-datasource</strong></td><td><code>1.4.1</code></td><td><code>pkg:maven/androidx.media3/media3-datasource@1.4.1</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.media3:media3-exoplayer-hls</strong></td><td><code>1.4.1</code></td><td><code>pkg:maven/androidx.media3/media3-exoplayer-hls@1.4.1</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>androidx.media3:media3-exoplayer-dash</strong></td><td><code>1.4.1</code></td><td><code>pkg:maven/androidx.media3/media3-exoplayer-dash@1.4.1</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.androidx.activity.compose</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.androidx.activity.compose</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.androidx.compose.material3</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.androidx.compose.material3</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.androidx.compose.ui</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.androidx.compose.ui</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.androidx.compose.ui.graphics</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.androidx.compose.ui.graphics</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.androidx.compose.ui.tooling.preview</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.androidx.compose.ui.tooling.preview</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.androidx.core.ktx</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.androidx.core.ktx</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.androidx.lifecycle.runtime.ktx</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.androidx.lifecycle.runtime.ktx</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.androidx.work.runtime.ktx</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.androidx.work.runtime.ktx</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.firebase.auth</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.firebase.auth</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.firebase.firestore</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.firebase.firestore</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>libs.kotlinx.coroutines.play.services</strong></td><td><code>libs.versions.toml</code></td><td><code>pkg:generic/libs.kotlinx.coroutines.play.services</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>@e2e-dev/mobile</strong></td><td><code>^0.13.1</code></td><td><code>pkg:npm/@e2e-dev/mobile@0.13.1</code></td></tr><tr><td><span class='tag'>library</span></td><td><strong>e2e</strong></td><td><code>^0.26.1</code></td><td><code>pkg:npm/e2e@0.26.1</code></td></tr></tbody>
+    </table>
+  </section>
+
+  <section id="t-diff" class="tab">
+    <h3>APK-to-Source Parity / Release Version Differential Teardown</h3>
+    <pre>{
+  &quot;note&quot;: &quot;Single-target run; pass APK+Repo for Parity or v1+v2 for Version Teardown Diff.&quot;
+}</pre>
+  </section>
+
+  <section id="t-blueprint" class="tab">
+    <h3>Clean-Room Implementation Sequence</h3>
+    <pre>{
+  &quot;target_summary&quot;: {
+    &quot;target_name&quot;: &quot;HimeEve&quot;,
+    &quot;detected_primary_stack&quot;: &quot;Native Android&quot;,
+    &quot;evidence_findings_count&quot;: 7
+  },
+  &quot;clean_room_guardrails&quot;: [
+    &quot;Reimplement strictly from behavioral contracts, schemas, and architectural interfaces documented in this blueprint.&quot;,
+    &quot;Do NOT copy decompiled bytecode, proprietary visual assets, signing certificates, or commercial SDK blobs.&quot;,
+    &quot;Enforce TLS-only transport, parameterized SQL queries, and explicit caller authorization on all exported entrypoints.&quot;
+  ],
+  &quot;feature_inventory&quot;: [
+    {
+      &quot;module&quot;: &quot;:app&quot;,
+      &quot;role&quot;: &quot;Clean-room functional boundary for `:app`.&quot;
+    },
+    {
+      &quot;module&quot;: &quot;app&quot;,
+      &quot;role&quot;: &quot;Clean-room functional boundary for `app`.&quot;
+    },
+    {
+      &quot;module&quot;: &quot;e2e&quot;,
+      &quot;role&quot;: &quot;Clean-room functional boundary for `e2e`.&quot;
+    },
+    {
+      &quot;module&quot;: &quot;root&quot;,
+      &quot;role&quot;: &quot;Clean-room functional boundary for `root`.&quot;
+    }
+  ],
+  &quot;screen_inventory&quot;: [
+    {
+      &quot;screen&quot;: &quot;MainActivity&quot;,
+      &quot;kind&quot;: &quot;android_component_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;TvMainActivity&quot;,
+      &quot;kind&quot;: &quot;android_component_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;CollectionDetailScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;DetailsScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;DownloadsScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;FavoritesScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;LoginScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;PlayerScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;ProfileScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;SearchScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;SplashScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;WatchlistScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;TvHomeScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;TvSearchScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;TvLibraryScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;TvCollectionScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;TvDownloadsScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;TvDetailsScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    },
+    {
+      &quot;screen&quot;: &quot;TvPlayerScreen&quot;,
+      &quot;kind&quot;: &quot;jetpack_compose_screen&quot;,
+      &quot;required_states&quot;: [
+        &quot;Idle&quot;,
+        &quot;Loading&quot;,
+        &quot;ContentReady&quot;,
+        &quot;Empty&quot;,
+        &quot;Error&quot;
+      ]
+    }
+  ],
+  &quot;navigation_flow&quot;: [
+    {
+      &quot;route&quot;: &quot;Splash&quot;,
+      &quot;framework&quot;: &quot;Jetpack Navigation&quot;
+    },
+    {
+      &quot;route&quot;: &quot;Banner Screen&quot;,
+      &quot;framework&quot;: &quot;Jetpack Navigation&quot;
+    },
+    {
+      &quot;route&quot;: &quot;Home screen&quot;,
+      &quot;framework&quot;: &quot;Jetpack Navigation&quot;
+    },
+    {
+      &quot;route&quot;: &quot;Search screen&quot;,
+      &quot;framework&quot;: &quot;Jetpack Navigation&quot;
+    },
+    {
+      &quot;route&quot;: &quot;Watchlist screen&quot;,
+      &quot;framework&quot;: &quot;Jetpack Navigation&quot;
+    },
+    {
+      &quot;route&quot;: &quot;Downloads screen&quot;,
+      &quot;framework&quot;: &quot;Jetpack Navigation&quot;
+    },
+    {
+      &quot;route&quot;: &quot;Profile screen&quot;,
+      &quot;framework&quot;: &quot;Jetpack Navigation&quot;
+    },
+    {
+      &quot;route&quot;: &quot;Login screen&quot;,
+      &quot;framework&quot;: &quot;Jetpack Navigation&quot;
+    },
+    {
+      &quot;route&quot;: &quot;Player screen&quot;,
+      &quot;framework&quot;: &quot;Jetpack Navigation&quot;
+    }
+  ],
+  &quot;architecture_layers&quot;: [
+    {
+      &quot;layer&quot;: &quot;Presentation / Transport&quot;,
+      &quot;responsibility&quot;: &quot;Screens, routers, HTTP controllers, and input validation.&quot;
+    },
+    {
+      &quot;layer&quot;: &quot;Domain / Use-Cases&quot;,
+      &quot;responsibility&quot;: &quot;Pure business policies, state transitions, and authorization invariants.&quot;
+    },
+    {
+      &quot;layer&quot;: &quot;Data / Infrastructure&quot;,
+      &quot;responsibility&quot;: &quot;Typed API clients, SQLite/ORM repositories, and encrypted key-value stores.&quot;
+    }
+  ],
+  &quot;data_models&quot;: [],
+  &quot;observed_api_contracts&quot;: [],
+  &quot;database_schema&quot;: [],
+  &quot;state_management&quot;: &quot;Unidirectional Data Flow (ViewModel + Kotlin Coroutines StateFlow)&quot;,
+  &quot;recommended_dependencies&quot;: [
+    &quot;androidx.compose.material3&quot;,
+    &quot;androidx.navigation:navigation-compose&quot;,
+    &quot;com.squareup.retrofit2:retrofit&quot;,
+    &quot;androidx.room:room-ktx&quot;,
+    &quot;androidx.datastore:datastore-preferences&quot;
+  ],
+  &quot;testing_strategy&quot;: [
+    &quot;Unit tests for every domain use-case and state transition (Idle/Loading/ContentReady/Empty/Error).&quot;,
+    &quot;Schema migration and foreign-key integrity tests against ephemeral SQLite instances.&quot;,
+    &quot;Contract tests verifying all HTTP DTO serializers and error envelopes.&quot;
+  ],
+  &quot;implementation_sequence&quot;: [
+    &quot;1. Initialize clean-room project skeleton, build manifest, and lint/typecheck gates.&quot;,
+    &quot;2. Implement domain models, database schema migrations, and encrypted local storage adapters.&quot;,
+    &quot;3. Implement typed network client with environment-configured base URLs and TLS enforcement.&quot;,
+    &quot;4. Implement unidirectional state holders / domain services and unit test suites.&quot;,
+    &quot;5. Build presentation screens, navigation graph, and end-to-end integration tests.&quot;
+  ],
+  &quot;known_limitations&quot;: [
+    &quot;FND-RUN-0007: Dynamic Runtime Execution State Not Observed (Static-Only Gate) \u2014 Supply authorized logcat/perfetto/OpenTelemetry traces via `--runtime-log` when runtime corroboration is required.&quot;
+  ]
+}</pre>
+    <h4>System Architecture (Mermaid Source)</h4><pre>flowchart TD
+  subgraph Entry[&quot;Entrypoints &amp; Presentation&quot;]
+    E0[&quot;.MainActivity&quot;]
+  end
+  subgraph Logic[&quot;Domain, State &amp; Native Layer&quot;]
+    CORE[&quot;Native Android&quot;]
+  end
+  subgraph Data[&quot;Network &amp; Persistence Layer&quot;]
+    API[&quot;HTTP / API Transport&quot;]
+    DB[&quot;Local Persistence (SQLite / ORM / KV)&quot;]
+  end
+  E0 --&gt; CORE
+  CORE --&gt; API
+  CORE --&gt; DB</pre><h4>Module Dependencies (Mermaid Source)</h4><pre>flowchart LR
+  com_himeeve_app[&quot;com.himeeve.app&quot;] --&gt; com_himeeve_app_models[&quot;com.himeeve.app.models&quot;]
+  com_himeeve_app[&quot;com.himeeve.app&quot;] --&gt; com_himeeve_app_utils[&quot;com.himeeve.app.utils&quot;]
+  com_himeeve_app[&quot;com.himeeve.app&quot;] --&gt; org_junit_Assert[&quot;org.junit.Assert&quot;]
+  com_himeeve_app[&quot;com.himeeve.app&quot;] --&gt; org_junit[&quot;org.junit&quot;]
+  com_himeeve_app[&quot;com.himeeve.app&quot;] --&gt; org_junit_runner[&quot;org.junit.runner&quot;]
+  com_himeeve_app[&quot;com.himeeve.app&quot;] --&gt; com_himeeve_app_tv[&quot;com.himeeve.app.tv&quot;]
+  com_himeeve_app_auth[&quot;com.himeeve.app.auth&quot;] --&gt; com_google_firebase[&quot;com.google.firebase&quot;]
+  com_himeeve_app_auth[&quot;com.himeeve.app.auth&quot;] --&gt; com_google_firebase_auth[&quot;com.google.firebase.auth&quot;]</pre><h4>Navigation Flow (Mermaid Source)</h4><pre>flowchart LR
+  LAUNCH((&quot;Launch&quot;))
+  S0[&quot;MainActivity&quot;]
+  LAUNCH --&gt; S0
+  S1[&quot;TvMainActivity&quot;]
+  S0 --&gt; S1
+  S2[&quot;CollectionDetailScreen&quot;]
+  S0 --&gt; S2
+  S3[&quot;DetailsScreen&quot;]
+  S0 --&gt; S3
+  S4[&quot;DownloadsScreen&quot;]
+  S0 --&gt; S4
+  S5[&quot;FavoritesScreen&quot;]
+  S0 --&gt; S5
+  S6[&quot;LoginScreen&quot;]
+  S0 --&gt; S6
+  S7[&quot;PlayerScreen&quot;]
+  S0 --&gt; S7
+  S8[&quot;ProfileScreen&quot;]
+  S0 --&gt; S8
+  S9[&quot;SearchScreen&quot;]
+  S0 --&gt; S9
+  S10[&quot;route:Splash&quot;]
+  S0 --&gt; S10
+  S11[&quot;route:Banner Screen&quot;]
+  S0 --&gt; S11
+  S12[&quot;route:Home screen&quot;]
+  S0 --&gt; S12
+  S13[&quot;route:Search screen&quot;]
+  S0 --&gt; S13
+  S14[&quot;route:Watchlist screen&quot;]
+  S0 --&gt; S14
+  S15[&quot;route:Downloads screen&quot;]
+  S0 --&gt; S15
+  S16[&quot;route:Profile screen&quot;]
+  S0 --&gt; S16
+  S17[&quot;route:Login screen&quot;]
+  S0 --&gt; S17</pre><h4>Api Data Flow (Mermaid Source)</h4><pre>sequenceDiagram
+  participant UI as Presentation / Entry
+  participant VM as State / Domain Service
+  participant NET as API / Network Client
+  participant STORE as Local DB / Cache
+  UI-&gt;&gt;VM: Trigger User / System Action
+  VM-&gt;&gt;STORE: Read / Persist Entity State
+  VM--&gt;&gt;UI: Emit Updated ViewState</pre><h4>State Flow (Mermaid Source)</h4><pre>stateDiagram-v2
+  [*] --&gt; Idle
+  Idle --&gt; Loading : dispatchAction
+  Loading --&gt; ContentReady : dataResolved
+  Loading --&gt; EmptyState : zeroRecords
+  Loading --&gt; ErrorState : transportOrValidationError
+  ErrorState --&gt; Loading : retry</pre><h4>Database Erd (Mermaid Source)</h4><pre>erDiagram
+  NO_RELATIONAL_SCHEMA_DETECTED {
+    string status
+  }</pre>
+  </section>
+
+  <section id="t-contracts" class="tab">
+    <h3>Reconstructed OpenAPI 3.1.0 Contract (<code>openapi-reconstructed.json</code>)</h3>
+    <pre>{
+  &quot;openapi&quot;: &quot;3.1.0&quot;,
+  &quot;info&quot;: {
+    &quot;title&quot;: &quot;REPEARL Reconstructed API Contract \u2014 /home/antigravity/HimeEve&quot;,
+    &quot;version&quot;: &quot;1.0.0-reconstructed&quot;,
+    &quot;description&quot;: &quot;Automatically synthesized static API specification. Verify unauthenticated/inferred routes against runtime traces before production integration.&quot;
+  },
+  &quot;servers&quot;: [
+    {
+      &quot;url&quot;: &quot;https://api.example.invalid&quot;
+    }
+  ],
+  &quot;paths&quot;: {}
+}</pre>
+    <h3>Clean-Room Reconstructed Database DDL (<code>schema-reconstructed.sql</code>)</h3>
+    <pre>-- REPEARL v3.0 Clean-Room Reconstructed Database Schema (SQL DDL)
+-- Case ID: RP-CASE-AB1AAAD7EC | Generated: 2026-12-28T10:22:43Z
+
+-- Zero relational tables statically observed in target artifact(s).
+</pre>
+    <h3>Deep Runtime &amp; Certificate Metadata (X.509 / .NET ECMA-335 / Wasm / Unity IL2CPP / Flutter AOT / DEX Annotations)</h3>
+    <pre>{}</pre>
+  </section>
+</main>
+
+<script>
+  document.querySelectorAll('#tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+  function filterFindings() {
+    const q = (document.getElementById('qSearch').value || '').toLowerCase();
+    const c = document.getElementById('qConf').value;
+    document.querySelectorAll('#fBody .f-row').forEach(row => {
+      const matchConf = (c === 'ALL' || row.dataset.conf === c);
+      const matchText = (!q || row.textContent.toLowerCase().includes(q));
+      row.style.display = (matchConf && matchText) ? '' : 'none';
+    });
+  }
+  document.getElementById('qSearch').addEventListener('input', filterFindings);
+  document.getElementById('qConf').addEventListener('change', filterFindings);
+</script>
+</body>
+</html>

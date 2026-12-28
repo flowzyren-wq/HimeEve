@@ -1,0 +1,399 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:44dc2296-32f7-43e5-aba2-bb2d78a55a02",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-28T10:22:43Z",
+    "tools": [
+      {
+        "vendor": "REPEARL",
+        "name": "repearl-sbom-engine",
+        "version": "3.0.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "/home/antigravity/HimeEve"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.compose.material:material-icons-extended:managed/bom",
+      "name": "androidx.compose.material:material-icons-extended",
+      "version": "managed/bom",
+      "purl": "pkg:maven/androidx.compose.material/material-icons-extended",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.compose.foundation:foundation:managed/bom",
+      "name": "androidx.compose.foundation:foundation",
+      "version": "managed/bom",
+      "purl": "pkg:maven/androidx.compose.foundation/foundation",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.compose.animation:animation:managed/bom",
+      "name": "androidx.compose.animation:animation",
+      "version": "managed/bom",
+      "purl": "pkg:maven/androidx.compose.animation/animation",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:com.squareup.retrofit2:retrofit:2.9.0",
+      "name": "com.squareup.retrofit2:retrofit",
+      "version": "2.9.0",
+      "purl": "pkg:maven/com.squareup.retrofit2/retrofit@2.9.0",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:com.squareup.retrofit2:converter-gson:2.9.0",
+      "name": "com.squareup.retrofit2:converter-gson",
+      "version": "2.9.0",
+      "purl": "pkg:maven/com.squareup.retrofit2/converter-gson@2.9.0",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:io.coil-kt:coil-compose:2.4.0",
+      "name": "io.coil-kt:coil-compose",
+      "version": "2.4.0",
+      "purl": "pkg:maven/io.coil-kt/coil-compose@2.4.0",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0",
+      "name": "androidx.lifecycle:lifecycle-viewmodel-compose",
+      "version": "2.7.0",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-compose@2.7.0",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.navigation:navigation-compose:2.7.7",
+      "name": "androidx.navigation:navigation-compose",
+      "version": "2.7.7",
+      "purl": "pkg:maven/androidx.navigation/navigation-compose@2.7.7",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:com.squareup.okhttp3:okhttp:4.12.0",
+      "name": "com.squareup.okhttp3:okhttp",
+      "version": "4.12.0",
+      "purl": "pkg:maven/com.squareup.okhttp3/okhttp@4.12.0",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.media3:media3-exoplayer:1.4.1",
+      "name": "androidx.media3:media3-exoplayer",
+      "version": "1.4.1",
+      "purl": "pkg:maven/androidx.media3/media3-exoplayer@1.4.1",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.media3:media3-ui:1.4.1",
+      "name": "androidx.media3:media3-ui",
+      "version": "1.4.1",
+      "purl": "pkg:maven/androidx.media3/media3-ui@1.4.1",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.media3:media3-common:1.4.1",
+      "name": "androidx.media3:media3-common",
+      "version": "1.4.1",
+      "purl": "pkg:maven/androidx.media3/media3-common@1.4.1",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.media3:media3-database:1.4.1",
+      "name": "androidx.media3:media3-database",
+      "version": "1.4.1",
+      "purl": "pkg:maven/androidx.media3/media3-database@1.4.1",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.media3:media3-datasource:1.4.1",
+      "name": "androidx.media3:media3-datasource",
+      "version": "1.4.1",
+      "purl": "pkg:maven/androidx.media3/media3-datasource@1.4.1",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.media3:media3-exoplayer-hls:1.4.1",
+      "name": "androidx.media3:media3-exoplayer-hls",
+      "version": "1.4.1",
+      "purl": "pkg:maven/androidx.media3/media3-exoplayer-hls@1.4.1",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:androidx.media3:media3-exoplayer-dash:1.4.1",
+      "name": "androidx.media3:media3-exoplayer-dash",
+      "version": "1.4.1",
+      "purl": "pkg:maven/androidx.media3/media3-exoplayer-dash@1.4.1",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.androidx.activity.compose:libs.versions.toml",
+      "name": "libs.androidx.activity.compose",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.androidx.activity.compose",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.androidx.compose.material3:libs.versions.toml",
+      "name": "libs.androidx.compose.material3",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.androidx.compose.material3",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.androidx.compose.ui:libs.versions.toml",
+      "name": "libs.androidx.compose.ui",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.androidx.compose.ui",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.androidx.compose.ui.graphics:libs.versions.toml",
+      "name": "libs.androidx.compose.ui.graphics",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.androidx.compose.ui.graphics",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.androidx.compose.ui.tooling.preview:libs.versions.toml",
+      "name": "libs.androidx.compose.ui.tooling.preview",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.androidx.compose.ui.tooling.preview",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.androidx.core.ktx:libs.versions.toml",
+      "name": "libs.androidx.core.ktx",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.androidx.core.ktx",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.androidx.lifecycle.runtime.ktx:libs.versions.toml",
+      "name": "libs.androidx.lifecycle.runtime.ktx",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.androidx.lifecycle.runtime.ktx",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.androidx.work.runtime.ktx:libs.versions.toml",
+      "name": "libs.androidx.work.runtime.ktx",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.androidx.work.runtime.ktx",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.firebase.auth:libs.versions.toml",
+      "name": "libs.firebase.auth",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.firebase.auth",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.firebase.firestore:libs.versions.toml",
+      "name": "libs.firebase.firestore",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.firebase.firestore",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:libs.kotlinx.coroutines.play.services:libs.versions.toml",
+      "name": "libs.kotlinx.coroutines.play.services",
+      "version": "libs.versions.toml",
+      "purl": "pkg:generic/libs.kotlinx.coroutines.play.services",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:app/build.gradle.kts"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:@e2e-dev/mobile:^0.13.1",
+      "name": "@e2e-dev/mobile",
+      "version": "^0.13.1",
+      "purl": "pkg:npm/@e2e-dev/mobile@0.13.1",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:e2e/package.json"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:e2e:^0.26.1",
+      "name": "e2e",
+      "version": "^0.26.1",
+      "purl": "pkg:npm/e2e@0.26.1",
+      "properties": [
+        {
+          "name": "repearl:evidence_source",
+          "value": "manifest:e2e/package.json"
+        }
+      ]
+    }
+  ]
+}

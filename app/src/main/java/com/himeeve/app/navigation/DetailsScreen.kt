@@ -93,8 +93,6 @@ import com.himeeve.app.models.Episode
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Season
 import com.himeeve.app.models.Source
-import com.himeeve.app.repository.ArchiveOrgRepository
-import com.himeeve.app.repository.OpenVideoRepository
 import com.himeeve.app.repository.SeasonsRepository
 import com.himeeve.app.utils.EpisodeProgress
 import com.himeeve.app.utils.EpisodeReminderManager

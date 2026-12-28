@@ -8,9 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 100% playable-only modular search across all verified providers via [ProviderManager]:
+ * 100% playable-only modular search across all verified non-Archive backends via [ProviderManager]:
  * Curated Flagship Catalog, Blender Open Movies, Library of Congress National Screening Room,
- * Archive.org, NASA Video Library, and any configured custom JSON plugins.
+ * Wikimedia Commons, iptv-org Live TV, NASA Video Library, and any configured custom JSON plugins.
  */
 class SearchRepository : BaseRepository() {
 

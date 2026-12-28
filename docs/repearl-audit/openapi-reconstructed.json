@@ -1,0 +1,14 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "REPEARL Reconstructed API Contract \u2014 /home/antigravity/HimeEve",
+    "version": "1.0.0-reconstructed",
+    "description": "Automatically synthesized static API specification. Verify unauthenticated/inferred routes against runtime traces before production integration."
+  },
+  "servers": [
+    {
+      "url": "https://api.example.invalid"
+    }
+  ],
+  "paths": {}
+}
