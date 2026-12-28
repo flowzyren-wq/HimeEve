@@ -18,12 +18,19 @@ open class BaseRepository {
     protected val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            val req = chain.request().newBuilder()
+                .header("User-Agent", APP_USER_AGENT)
+                .build()
+            chain.proceed(req)
+        }
         .build()
 
     protected companion object {
+        const val APP_USER_AGENT = "HimeEve/1.4 (https://github.com/flowzyren-wq/HimeEve)"
         const val CINEMETA_BASE = "https://v3-cinemeta.strem.io"
         const val ANILIST_GRAPHQL = "https://graphql.anilist.co"
-        const val KITSU_BASE = "https://kitsu.io/api/edge"
+        const val KITSU_BASE = "https://kitsu.app/api/edge"
         const val TVMAZE_BASE = "https://api.tvmaze.com"
         val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     }

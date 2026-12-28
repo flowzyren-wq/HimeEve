@@ -85,7 +85,7 @@ object HimeEveDownloadManager {
             PlaceholderDataSource.FACTORY
         } else {
             DefaultHttpDataSource.Factory()
-                .setUserAgent("HimeEve/1.0")
+                .setUserAgent("HimeEve/1.4 (https://github.com/flowzyren-wq/HimeEve)")
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(20_000)
                 .setReadTimeoutMs(30_000)
