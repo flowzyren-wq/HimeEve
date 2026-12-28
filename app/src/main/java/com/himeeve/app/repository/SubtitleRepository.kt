@@ -113,7 +113,7 @@ object SubtitleRepository : BaseRepository() {
         getSubtitles(imdbId, type, season, episode)
     }
 
-    private fun resolveImdbId(title: String, type: String): String = runCatching {
+    private suspend fun resolveImdbId(title: String, type: String): String = runCatching {
         val cat = if (type.equals("serie", true) || type.equals("series", true)) "series" else "movie"
         val encoded = java.net.URLEncoder.encode(title, "UTF-8")
         val raw = executeRequest("https://v3-cinemeta.strem.io/catalog/$cat/top/search=$encoded.json")
