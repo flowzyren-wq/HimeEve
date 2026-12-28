@@ -148,7 +148,9 @@ class ArchiveOrgRepository : BaseRepository() {
             val year = d.opt("year")?.let { y ->
                 if (y is org.json.JSONArray) y.optString(0, "") else y.toString()
             }?.take(4)?.toIntOrNull() ?: 0
-            val poster = "https://archive.org/services/img/${encodePathSegment(identifier)}"
+            // Archive.org `/services/img/{id}` returns auto-captured video frame screenshots, not
+            // portrait posters. Leave blank so HimeEvePoster resolves the official portrait poster
+            // via Kitsu/TVmaze/Cinemeta/Wikipedia or renders the branded editorial fallback card.
             list.add(
                 Movie(
                     id = numericId,
@@ -156,8 +158,8 @@ class ArchiveOrgRepository : BaseRepository() {
                     title = rawTitle,
                     description = rawDesc,
                     year = year,
-                    image = poster,
-                    cover = poster,
+                    image = "",
+                    cover = "",
                     genres = listOf(badge)
                 )
             )

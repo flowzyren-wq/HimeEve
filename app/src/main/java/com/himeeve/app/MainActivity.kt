@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import com.himeeve.app.navigation.navigation
+import com.himeeve.app.providers.CuratedCatalogAdapter
 import com.himeeve.app.providers.ProviderRegistry
 import com.himeeve.app.ui.theme.HimeEveTheme
 import com.himeeve.app.utils.AppReleaseInfo
@@ -37,7 +38,9 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 runCatching {
+                    CuratedCatalogAdapter.warmFromLocal(applicationContext)
                     ProviderRegistry.warmCache(applicationContext)
+                    CuratedCatalogAdapter.syncRemoteIfStale(applicationContext)
                     ProviderRegistry.autoSyncIfStale(applicationContext)
                     ProviderRegistry.warmCache(applicationContext)
                 }

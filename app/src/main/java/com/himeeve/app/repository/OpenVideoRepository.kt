@@ -58,7 +58,7 @@ class OpenVideoRepository : BaseRepository() {
                         description = desc,
                         year = year,
                         duration = durationLabel,
-                        image = thumb,
+                        image = "",
                         cover = thumb,
                         genres = listOf(Genre(101, "Anime"), Genre(3, "Animasi"))
                     )
@@ -201,6 +201,7 @@ class OpenVideoRepository : BaseRepository() {
 
     companion object {
         const val OPEN_ID_BASE = 9_000_000
+        const val OPEN_ID_MAX = 9_999_999
         private const val NASA_ID_BASE = 9_100_000
         private const val BLENDER_ID_BASE = 9_500_000
 
@@ -208,6 +209,6 @@ class OpenVideoRepository : BaseRepository() {
         private val nasaAssetCache = ConcurrentHashMap<Int, String>()
         private val peertubeCache = ConcurrentHashMap<Int, Pair<String, String>>()
 
-        fun isOpenVideoId(id: Int): Boolean = id >= OPEN_ID_BASE
+        fun isOpenVideoId(id: Int): Boolean = id in OPEN_ID_BASE..OPEN_ID_MAX
     }
 }

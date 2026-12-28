@@ -161,14 +161,17 @@ fun DetailsScreen(
     }
     val isInWatchlist = movieViewModel.isInWatchlist(id, type)
     var resolvedArchiveSources by remember(id) { mutableStateOf<List<Source>>(emptyList()) }
-    var isResolvingStreams by remember(id) { mutableStateOf(OpenVideoRepository.isOpenVideoId(id) || ArchiveOrgRepository.isArchiveId(id)) }
-    LaunchedEffect(id) {
-        isResolvingStreams = OpenVideoRepository.isOpenVideoId(id) || ArchiveOrgRepository.isArchiveId(id)
-        resolvedArchiveSources = when {
-            OpenVideoRepository.isOpenVideoId(id) -> OpenVideoRepository().resolvePlayableSources(id)
-            ArchiveOrgRepository.isArchiveId(id) -> ArchiveOrgRepository().resolvePlayableSources(id)
-            else -> emptyList()
+    val needsResolve = remember(id, currentMovie.sources) {
+        currentMovie.sources.isNullOrEmpty() && com.himeeve.app.providers.ProviderManager.ownsId(id)
+    }
+    var isResolvingStreams by remember(id) { mutableStateOf(needsResolve) }
+    LaunchedEffect(id, needsResolve) {
+        if (!needsResolve) {
+            isResolvingStreams = false
+            return@LaunchedEffect
         }
+        isResolvingStreams = true
+        resolvedArchiveSources = com.himeeve.app.providers.ProviderManager.resolveSources(id)
         isResolvingStreams = false
     }
     val movieSources = remember(currentMovie.sources, resolvedArchiveSources) {
@@ -767,9 +770,12 @@ private fun DetailHero(
     onDownload: () -> Unit
 ) {
     Box(Modifier.fillMaxWidth().height(438.dp).background(Color(0xFFEAECEF))) {
-        AsyncImage(
-            model = movie.cover.orEmpty().ifBlank { movie.image.orEmpty() },
-            contentDescription = movie.title,
+        com.himeeve.app.ui.components.HimeEvePoster(
+            title = movie.title,
+            posterUrl = movie.cover.orEmpty().ifBlank { movie.image.orEmpty() },
+            year = movie.year,
+            category = movie.genres.firstOrNull()?.title.orEmpty(),
+            type = movie.type,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
@@ -1011,10 +1017,13 @@ private fun DetailFact(label: String, value: String, modifier: Modifier = Modifi
 @Composable
 private fun SuggestedMovieCard(movie: Movie, onClick: () -> Unit) {
     Column(modifier = Modifier.width(132.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        AsyncImage(
-            model = movie.image.orEmpty().ifBlank { movie.cover.orEmpty() },
-            contentDescription = movie.title,
-            modifier = Modifier.fillMaxWidth().height(188.dp).clip(RoundedCornerShape(13.dp)).background(HimeEveSurfaceSoft),
+        com.himeeve.app.ui.components.HimeEvePoster(
+            title = movie.title,
+            posterUrl = movie.image.orEmpty().ifBlank { movie.cover.orEmpty() },
+            year = movie.year,
+            category = movie.genres.firstOrNull()?.title.orEmpty(),
+            type = movie.type,
+            modifier = Modifier.fillMaxWidth().height(198.dp).clip(RoundedCornerShape(13.dp)).background(HimeEveSurfaceSoft),
             contentScale = ContentScale.Crop
         )
         Text(movie.title, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -3,13 +3,14 @@ package com.himeeve.app.repository
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Series
+import com.himeeve.app.providers.CuratedCatalogAdapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 100% playable-only series/episodic repository backed by verified Archive.org serials,
- * classic cartoons, Japanese animation, and Blender Open Movies.
+ * 100% playable-only series/episodic repository backed by verified curated catalog items,
+ * Archive.org serials, classic cartoons, Japanese animation, and Blender Open Movies.
  */
 class SeriesRepository : BaseRepository() {
 
@@ -24,30 +25,33 @@ class SeriesRepository : BaseRepository() {
         try {
             val movies: List<Movie> = when (genreId) {
                 101 -> {
+                    val curated = if (page == 0) CuratedCatalogAdapter.getByCategory("anime") else emptyList()
                     val jp = runCatching { archive.fetchPublicDomainJapaneseAnime(page) }.getOrDefault(emptyList())
                     val cartoons = runCatching { archive.fetchPublicDomainClassicCartoons(page) }.getOrDefault(emptyList())
                     val blender = if (page == 0) runCatching { openVideo.fetchBlenderOpenMovies(12) }.getOrDefault(emptyList()) else emptyList()
-                    (jp + cartoons + blender)
+                    curated + jp + cartoons + blender
                 }
                 102 -> {
+                    val curated = if (page == 0) CuratedCatalogAdapter.getByCategory("tokusatsu") else emptyList()
                     val serials = runCatching { archive.fetchPublicDomainSciFiSerials(page) }.getOrDefault(emptyList())
                     val heroes = runCatching { archive.fetchPublicDomainHeroSerials(page) }.getOrDefault(emptyList())
-                    val kaiju = runCatching { archive.fetchPublicDomainTokusatsu(page) }.getOrDefault(emptyList())
-                    (serials + heroes + kaiju)
+                    curated + serials + heroes
                 }
                 else -> {
+                    val curated = if (page == 0) {
+                        CuratedCatalogAdapter.getByCategory("tokusatsu") + CuratedCatalogAdapter.getByCategory("anime")
+                    } else emptyList()
                     val serials = runCatching { archive.fetchPublicDomainSciFiSerials(page) }.getOrDefault(emptyList())
                     val cartoons = runCatching { archive.fetchPublicDomainClassicCartoons(page) }.getOrDefault(emptyList())
-                    val jp = if (page == 0) runCatching { archive.fetchPublicDomainJapaneseAnime(0) }.getOrDefault(emptyList()) else emptyList()
-                    (serials + jp + cartoons)
+                    curated + serials + cartoons
                 }
             }
             val result = movies
-                .distinctBy { it.title.lowercase().trim() }
+                .distinctBy { it.title.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim() }
                 .map { m ->
                     Series(
                         id = m.id,
-                        type = "movie", // resolves directly via playable stream ID ranges
+                        type = "movie", // resolves directly via ProviderManager
                         title = m.title,
                         description = m.description,
                         year = m.year,

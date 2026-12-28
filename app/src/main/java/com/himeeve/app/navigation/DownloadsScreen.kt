@@ -279,16 +279,12 @@ private fun DownloadCard(
                 modifier = Modifier.size(width = 92.dp, height = 126.dp).clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                if (item.posterUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = item.posterUrl,
-                        contentDescription = item.title,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Icon(Icons.Rounded.Download, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(30.dp))
-                }
+                com.himeeve.app.ui.components.HimeEvePoster(
+                    title = item.title,
+                    posterUrl = item.posterUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
             }
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {

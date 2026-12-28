@@ -342,9 +342,12 @@ private fun SearchPosterCard(poster: Poster, isInWatchlist: Boolean, onClick: ()
             Box(
                 modifier = Modifier.fillMaxWidth().height(225.dp).background(HimeEveSurfaceSoft)
             ) {
-                AsyncImage(
-                    model = poster.image.ifEmpty { poster.cover },
-                    contentDescription = poster.title,
+                com.himeeve.app.ui.components.HimeEvePoster(
+                    title = poster.title,
+                    posterUrl = poster.image.ifEmpty { poster.cover },
+                    year = poster.year,
+                    category = poster.genres.firstOrNull()?.title.orEmpty(),
+                    type = poster.type,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )

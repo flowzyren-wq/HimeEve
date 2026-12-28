@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -117,10 +118,13 @@ fun homescreen(
         state.movies.filter { it.isAllowedCatalogueItem() }.distinctBy { "${it.type}_${it.id}" }
     }
     val featuredPicks = remember(distinctMovies) {
-        val playable = distinctMovies.filter {
-            it.sources.isNotEmpty() || it.id >= 5_000_000
+        val withOfficialPoster = distinctMovies.filter {
+            !com.himeeve.app.utils.PosterArtworkResolver.isLowQualityVideoThumbnail(it.image.ifBlank { it.cover })
         }
-        (playable + distinctMovies)
+        val playable = distinctMovies.filter {
+            it.sources.isNotEmpty() || it.id in 900_000..999_999 || it.id >= 5_000_000
+        }
+        (withOfficialPoster + playable + distinctMovies)
             .distinctBy { "${it.type}_${it.id}" }
             .take(6)
     }
@@ -185,15 +189,15 @@ fun homescreen(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             when (state.filterType) {
-                                FilterType.DEFAULT -> "Latest releases"
-                                FilterType.BY_IMDB -> "Highest rated"
-                                FilterType.BY_YEAR -> "By release year"
+                                FilterType.DEFAULT -> "Pilihan terbaru"
+                                FilterType.BY_IMDB -> "Rating tertinggi"
+                                FilterType.BY_YEAR -> "Berdasarkan tahun"
                             },
                             style = MaterialTheme.typography.titleMedium,
                             color = HimeEveInk
                         )
                         Text(
-                            if (state.selectedGenreId == 0) "A handpicked mix from the catalogue" else state.genres.firstOrNull { it.id == state.selectedGenreId }?.title.orEmpty(),
+                            if (state.selectedGenreId == 0) "Katalog playable dengan poster resmi" else state.genres.firstOrNull { it.id == state.selectedGenreId }?.title.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
                             color = HimeEveMuted
                         )
@@ -295,8 +299,8 @@ fun homescreen(
 
                 item(key = "fresh_section") {
                     MovieSection(
-                        title = "Freshly added",
-                        subtitle = "New arrivals to add to your list",
+                        title = "Baru ditambahkan",
+                        subtitle = "Koleksi playable pilihan dengan poster resmi",
                         movies = distinctMovies.take(16),
                         navController = navController,
                         movieViewModel = movieViewModel
@@ -316,8 +320,8 @@ fun homescreen(
                 if (topRated.size >= 3) {
                     item(key = "top_rated_section") {
                         MovieSection(
-                            title = "Top rated",
-                            subtitle = "Highly rated by IMDb users",
+                            title = "Rating tertinggi",
+                            subtitle = "Pilihan berating tinggi lintas kategori",
                             movies = topRated,
                             navController = navController,
                             movieViewModel = movieViewModel
@@ -329,7 +333,7 @@ fun homescreen(
                     item(key = "genre_${genre.id}") {
                         MovieSection(
                             title = genre.title,
-                            subtitle = "Explore ${genre.title.lowercase()} stories",
+                            subtitle = "Jelajahi koleksi ${genre.title.lowercase()}",
                             movies = movies,
                             navController = navController,
                             movieViewModel = movieViewModel
@@ -339,8 +343,8 @@ fun homescreen(
 
                 item(key = "catalog_heading") {
                     Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Explore all", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                        Text("Keep scrolling and see what you find.", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                        Text("Jelajahi semua", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                        Text("Gulir terus untuk menemukan tontonan lainnya.", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                     }
                 }
 
@@ -395,23 +399,23 @@ fun homescreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Tune your feed", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                        Text("Choose the kind of story you want", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                        Text("Atur katalog", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                        Text("Pilih kategori dan urutan tontonan", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                     }
                     TextButton(onClick = {
                         pendingFilterType = FilterType.DEFAULT
                         pendingGenreId = 0
                     }) { Text("Reset", color = HimeEveAccent) }
                 }
-                Text("Sort by", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                Text("Urutkan", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(pendingFilterType == FilterType.DEFAULT, { pendingFilterType = FilterType.DEFAULT }, label = { Text("Recently added") }, colors = himeEveFilterChipColors())
-                    FilterChip(pendingFilterType == FilterType.BY_IMDB, { pendingFilterType = FilterType.BY_IMDB }, label = { Text("IMDb rating") }, colors = himeEveFilterChipColors())
-                    FilterChip(pendingFilterType == FilterType.BY_YEAR, { pendingFilterType = FilterType.BY_YEAR }, label = { Text("Release year") }, colors = himeEveFilterChipColors())
+                    FilterChip(pendingFilterType == FilterType.DEFAULT, { pendingFilterType = FilterType.DEFAULT }, label = { Text("Terbaru") }, colors = himeEveFilterChipColors())
+                    FilterChip(pendingFilterType == FilterType.BY_IMDB, { pendingFilterType = FilterType.BY_IMDB }, label = { Text("Rating IMDb") }, colors = himeEveFilterChipColors())
+                    FilterChip(pendingFilterType == FilterType.BY_YEAR, { pendingFilterType = FilterType.BY_YEAR }, label = { Text("Tahun rilis") }, colors = himeEveFilterChipColors())
                 }
-                Text("Genres", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                Text("Kategori", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(pendingGenreId == 0, { pendingGenreId = 0 }, label = { Text("All genres") }, colors = himeEveFilterChipColors())
+                    FilterChip(pendingGenreId == 0, { pendingGenreId = 0 }, label = { Text("Semua") }, colors = himeEveFilterChipColors())
                     state.genres.forEach { genre ->
                         FilterChip(pendingGenreId == genre.id, { pendingGenreId = genre.id }, label = { Text(genre.title) }, colors = himeEveFilterChipColors())
                     }
@@ -425,7 +429,7 @@ fun homescreen(
                     shape = RoundedCornerShape(15.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = MaterialTheme.colorScheme.onPrimary)
                 ) {
-                    Text("Show results", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Terapkan", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -525,8 +529,8 @@ private fun HeaderAction(
 private fun ContentTypeSwitcher(selected: ContentType, onSelect: (ContentType) -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier = modifier.fillMaxWidth(), color = HimeEveSurface, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.65f))) {
         Row(modifier = Modifier.padding(5.dp)) {
-            ContentTypeOption("Movies", Icons.Rounded.Movie, selected == ContentType.MOVIES, { onSelect(ContentType.MOVIES) }, Modifier.weight(1f))
-            ContentTypeOption("TV Series", Icons.Rounded.Tv, selected == ContentType.SERIES, { onSelect(ContentType.SERIES) }, Modifier.weight(1f))
+            ContentTypeOption("Film", Icons.Rounded.Movie, selected == ContentType.MOVIES, { onSelect(ContentType.MOVIES) }, Modifier.weight(1f))
+            ContentTypeOption("Serial", Icons.Rounded.Tv, selected == ContentType.SERIES, { onSelect(ContentType.SERIES) }, Modifier.weight(1f))
         }
     }
 }
@@ -559,22 +563,47 @@ private fun FeaturedMovieCard(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFEAECEF)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Box(Modifier.fillMaxSize()) {
-            AsyncImage(
-                model = movie.cover.ifEmpty { movie.image },
-                contentDescription = movie.title,
+        Box(Modifier.fillMaxSize().background(Color(0xFF171A20))) {
+            // Soft full-bleed backdrop (uses landscape cover or portrait poster softly tinted)
+            com.himeeve.app.ui.components.HimeEvePoster(
+                title = movie.title,
+                posterUrl = movie.cover.ifEmpty { movie.image },
+                year = movie.year,
+                category = movie.genres.firstOrNull()?.title.orEmpty(),
+                type = movie.type,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
             )
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.12f),
-                        0.36f to Color.Black.copy(alpha = 0.08f),
-                        1f to Color.Black.copy(alpha = 0.90f)
+                    Brush.horizontalGradient(
+                        0f to Color(0xFF111318).copy(alpha = 0.94f),
+                        0.55f to Color(0xFF111318).copy(alpha = 0.78f),
+                        1f to Color(0xFF111318).copy(alpha = 0.56f)
                     )
                 )
             )
+            // Framed sharp portrait poster on the right so aspect ratio is always true 2:3
+            androidx.compose.material3.Surface(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 18.dp, top = 46.dp, bottom = 26.dp)
+                    .width(126.dp)
+                    .height(189.dp),
+                shape = RoundedCornerShape(14.dp),
+                shadowElevation = 10.dp,
+                color = Color(0xFF22262E)
+            ) {
+                com.himeeve.app.ui.components.HimeEvePoster(
+                    title = movie.title,
+                    posterUrl = movie.image.ifEmpty { movie.cover },
+                    year = movie.year,
+                    category = movie.genres.firstOrNull()?.title.orEmpty(),
+                    type = movie.type,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+            }
             Surface(
                 modifier = Modifier.align(Alignment.TopStart).padding(15.dp),
                 color = HimeEveAccent,
@@ -589,19 +618,19 @@ private fun FeaturedMovieCard(
                 Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Remove from Watchlist" else "Add to Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White)
             }
             Column(
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 19.dp, vertical = 18.dp),
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 19.dp, end = 156.dp, top = 18.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(if (movie.type == "serie") "SERIES" else "FEATURED FILM", color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text(if (movie.type == "serie") "SERIAL" else "FILM PILIHAN", color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     if (movie.imdb > 0.0) {
                         Icon(Icons.Rounded.Star, contentDescription = null, tint = HimeEveRating, modifier = Modifier.size(13.dp))
                         Text(String.format("%.1f", movie.imdb), color = Color.White, style = MaterialTheme.typography.labelMedium)
                     }
                     if (movie.year > 0) Text("· ${movie.year}", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium)
                 }
-                Text(movie.title, color = Color.White, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(movie.description.ifBlank { "A story worth discovering." }, color = Color.White.copy(alpha = 0.84f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(movie.title, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(movie.description.ifBlank { "Tontonan pilihan terverifikasi di HimeEve." }, color = Color.White.copy(alpha = 0.84f), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Button(
                     onClick = onOpen,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF202226)),
@@ -610,7 +639,7 @@ private fun FeaturedMovieCard(
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(7.dp))
-                    Text("View title", fontWeight = FontWeight.SemiBold)
+                    Text("Tonton", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -739,17 +768,25 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
     Column(
         modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = interactionSource, indication = null, onClick = onOpen)
     ) {
-        Box(Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(16.dp)).background(HimeEveSurfaceSoft)) {
-            AsyncImage(model = movie.image.ifEmpty { movie.cover }, contentDescription = movie.title, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)).background(HimeEveSurfaceSoft)) {
+            com.himeeve.app.ui.components.HimeEvePoster(
+                title = movie.title,
+                posterUrl = movie.image.ifEmpty { movie.cover },
+                year = movie.year,
+                category = movie.genres.firstOrNull()?.title.orEmpty(),
+                type = movie.type,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            )
             IconButton(
                 onClick = onWatchlist,
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f))
             ) {
-                Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Remove from Watchlist" else "Add to Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(17.dp))
+                Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Watchlist" else "Simpan ke Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(17.dp))
             }
             if (movie.type == "serie") {
                 Surface(modifier = Modifier.align(Alignment.BottomStart).padding(7.dp), color = Color.Black.copy(alpha = 0.60f), shape = RoundedCornerShape(7.dp)) {
-                    Text("SERIES", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                    Text("SERIAL", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                 }
             }
         }

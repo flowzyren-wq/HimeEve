@@ -338,9 +338,12 @@ private fun WatchlistPoster(movie: Movie, onOpen: () -> Unit, onRemove: () -> Un
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Box(modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(16.dp)).background(HimeEveSurfaceSoft)) {
-            AsyncImage(
-                model = movie.image.ifBlank { movie.cover },
-                contentDescription = movie.title,
+            com.himeeve.app.ui.components.HimeEvePoster(
+                title = movie.title,
+                posterUrl = movie.image.ifBlank { movie.cover },
+                year = movie.year,
+                category = movie.genres.firstOrNull()?.title.orEmpty(),
+                type = movie.type,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )

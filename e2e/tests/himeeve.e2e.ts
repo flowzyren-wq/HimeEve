@@ -11,7 +11,7 @@ async function passSplashAndOnboarding(app: { open: () => Promise<void> }, scree
   await screen.getByText('HIMEEVE').first().waitFor({ timeout: 15000 });
 }
 
-describe('HimeEve v1.1.0 Playable-Only E2E Suite', () => {
+describe('HimeEve v1.3.0 Modular Multi-Backend & Official Posters E2E Suite', () => {
   test('launches cleanly to Home with playable Anime, Film, and Tokusatsu catalog', async ({ app, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
