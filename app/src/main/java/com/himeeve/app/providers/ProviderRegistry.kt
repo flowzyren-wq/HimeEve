@@ -70,9 +70,9 @@ object ProviderRegistry {
     private const val DEFAULT_SYNC_INTERVAL_MS = 5L * 60 * 1000 // 5 menit (sinkron otomatis ke semua APK user)
 
     const val DEFAULT_REMOTE_MANIFEST_URL =
-        "https://raw.githubusercontent.com/flowzyren-wq/himeeve-providers/main/manifest.json"
+        "https://himeeve.kasha.my.id/manifest.json"
     const val DEFAULT_REMOTE_HEALTH_URL =
-        "https://raw.githubusercontent.com/flowzyren-wq/himeeve-providers/main/health-report.json"
+        "https://himeeve.kasha.my.id/health-report.json"
 
     private val gson = Gson()
     private val listType = TypeToken.getParameterized(List::class.java, ProviderConfig::class.java).type
