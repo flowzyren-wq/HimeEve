@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -46,10 +47,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import com.himeeve.app.ui.components.AppText as Text
@@ -62,7 +65,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -114,8 +119,20 @@ fun homescreen(
         movieViewModel.loadLastWatched(context)
     }
 
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    var visibleGridCount by remember(state.contentType, state.filterType, state.selectedGenreId) {
+        mutableIntStateOf(16)
+    }
+
     val distinctMovies = remember(state.movies) {
-        state.movies.filter { it.isAllowedCatalogueItem() }.distinctBy { "${it.type}_${it.id}" }
+        val seenKeys = mutableSetOf<String>()
+        val seenTitles = mutableSetOf<String>()
+        state.movies.filter { it.isAllowedCatalogueItem() }.filter { item ->
+            val key = "${item.type}_${item.id}"
+            val normTitle = item.title.trim().lowercase()
+            seenKeys.add(key) && (normTitle.isBlank() || seenTitles.add(normTitle))
+        }
     }
     val featuredPicks = remember(distinctMovies) {
         val withOfficialPoster = distinctMovies.filter {
@@ -144,20 +161,40 @@ fun homescreen(
         RecommendationEngine.recommend(
             lastWatched = state.lastWatchedMovie,
             candidates = recommendationCandidates,
-            limit = 14
+            limit = 12
         )
+    }
+
+    val animeSection = remember(distinctMovies) {
+        distinctMovies.filter { m ->
+            m.genres.any { it.id == 101 || it.title.equals("Anime", ignoreCase = true) || it.title.equals("Animasi", ignoreCase = true) }
+        }.take(12)
+    }
+    val filmSection = remember(distinctMovies) {
+        distinctMovies.filter { m ->
+            m.genres.any { it.id == 103 || it.title.equals("Film", ignoreCase = true) }
+        }.take(12)
+    }
+    val tokusatsuSection = remember(distinctMovies) {
+        distinctMovies.filter { m ->
+            m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", ignoreCase = true) }
+        }.take(12)
     }
 
     val topRated = remember(distinctMovies) {
         distinctMovies.filter { it.imdb in 7.0..9.9 }
             .sortedByDescending { it.imdb }
-            .take(14)
+            .take(12)
     }
+    val primaryCategoryIds = remember { setOf(101, 102, 103) }
     val genreRows = remember(distinctMovies, state.genres) {
-        state.genres.mapNotNull { genre ->
-            val matching = distinctMovies.filter { item -> item.genres.any { it.id == genre.id } }
-            if (matching.size >= 3) genre to matching.take(16) else null
-        }
+        state.genres
+            .filter { it.id !in primaryCategoryIds }
+            .mapNotNull { genre ->
+                val matching = distinctMovies.filter { item -> item.genres.any { it.id == genre.id } }
+                if (matching.size >= 3) genre to matching.take(12) else null
+            }
+            .take(3)
     }
 
     Scaffold(
@@ -169,9 +206,10 @@ fun homescreen(
         }
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(25.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             item(key = "content_type") {
                 ContentTypeSwitcher(
@@ -301,7 +339,7 @@ fun homescreen(
                     MovieSection(
                         title = "Baru ditambahkan",
                         subtitle = "Koleksi playable pilihan dengan poster resmi",
-                        movies = distinctMovies.take(16),
+                        movies = distinctMovies.take(12),
                         navController = navController,
                         movieViewModel = movieViewModel
                     )
@@ -315,6 +353,42 @@ fun homescreen(
                         navController = navController,
                         movieViewModel = movieViewModel
                     )
+                }
+
+                if (animeSection.isNotEmpty()) {
+                    item(key = "anime_section") {
+                        MovieSection(
+                            title = "Anime Pilihan",
+                            subtitle = "Anime, animasi, dan OVA kurasi dari provider aktif",
+                            movies = animeSection,
+                            navController = navController,
+                            movieViewModel = movieViewModel
+                        )
+                    }
+                }
+
+                if (filmSection.isNotEmpty()) {
+                    item(key = "film_section") {
+                        MovieSection(
+                            title = "Film & Bioskop",
+                            subtitle = "Film populer, klasik, dokumenter, dan kanal pilihan",
+                            movies = filmSection,
+                            navController = navController,
+                            movieViewModel = movieViewModel
+                        )
+                    }
+                }
+
+                if (tokusatsuSection.isNotEmpty()) {
+                    item(key = "tokusatsu_section") {
+                        MovieSection(
+                            title = "Tokusatsu & Kaiju",
+                            subtitle = "Kamen Rider, Super Sentai, Ultraman, dan Kaiju",
+                            movies = tokusatsuSection,
+                            navController = navController,
+                            movieViewModel = movieViewModel
+                        )
+                    }
                 }
 
                 if (topRated.size >= 3) {
@@ -341,18 +415,32 @@ fun homescreen(
                     }
                 }
 
+                val maxHomeGridItems = 32
+                val cappedGridItems = distinctMovies.take(visibleGridCount.coerceAtMost(maxHomeGridItems))
+                val hasMoreLocalItems = visibleGridCount < distinctMovies.size && visibleGridCount < maxHomeGridItems
+                val canLoadMoreFromApi = !state.isEndReached && distinctMovies.size < maxHomeGridItems
+
                 item(key = "catalog_heading") {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Jelajahi semua", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                        Text("Gulir terus untuk menemukan tontonan lainnya.", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Jelajahi Pilihan", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                            Text(
+                                "Menampilkan ${cappedGridItems.size} dari ${distinctMovies.size.coerceAtMost(maxHomeGridItems)} judul beranda.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = HimeEveMuted
+                            )
+                        }
                     }
                 }
 
-                val gridRows = distinctMovies.chunked(2)
+                val gridRows = cappedGridItems.chunked(2)
                 itemsIndexed(
                     items = gridRows,
                     key = { _, row -> "catalog_${row.firstOrNull()?.type}_${row.firstOrNull()?.id ?: 0}" }
-                ) { rowIndex, row ->
+                ) { _, row ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp),
                         horizontalArrangement = Arrangement.spacedBy(13.dp)
@@ -368,9 +456,6 @@ fun homescreen(
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
-                    if (rowIndex >= gridRows.size - 2 && !state.isEndReached && !state.isLoading) {
-                        movieViewModel.loadNextItems()
-                    }
                 }
 
                 if (state.isLoading) {
@@ -379,13 +464,49 @@ fun homescreen(
                             CircularProgressIndicator(color = HimeEveAccent, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
                         }
                     }
-                }
-                state.error?.let { message ->
-                    item(key = "pagination_error") {
-                        TextButton(onClick = movieViewModel::loadNextItems, modifier = Modifier.fillMaxWidth()) {
-                            Text("Couldn't load more · Tap to retry", color = HimeEveAccent)
+                } else if (hasMoreLocalItems || canLoadMoreFromApi) {
+                    item(key = "load_more_control") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (hasMoreLocalItems) {
+                                        visibleGridCount = (visibleGridCount + 16).coerceAtMost(maxHomeGridItems)
+                                    } else if (canLoadMoreFromApi) {
+                                        visibleGridCount = (visibleGridCount + 16).coerceAtMost(maxHomeGridItems)
+                                        movieViewModel.loadNextItems()
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine),
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Text("Muat lebih banyak", color = HimeEveInk, style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
+                }
+
+                state.error?.let {
+                    item(key = "pagination_error") {
+                        TextButton(onClick = movieViewModel::loadNextItems, modifier = Modifier.fillMaxWidth()) {
+                            Text("Gagal memuat · Ketuk untuk coba lagi", color = HimeEveAccent)
+                        }
+                    }
+                }
+
+                item(key = "home_end_footer") {
+                    HomeEndFooter(
+                        totalShown = cappedGridItems.size,
+                        onScrollToTop = {
+                            coroutineScope.launch { listState.animateScrollToItem(0) }
+                        },
+                        onOpenSearch = {
+                            navController.navigate("Search screen")
+                        }
+                    )
                 }
             }
         }
@@ -850,6 +971,78 @@ private fun himeEveFilterChipColors() = FilterChipDefaults.filterChipColors(
     labelColor = HimeEveMuted,
     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
 )
+
+@Composable
+private fun HomeEndFooter(
+    totalShown: Int,
+    onScrollToTop: () -> Unit,
+    onOpenSearch: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        HorizontalDivider(color = HimeEveLine.copy(alpha = 0.65f))
+        Surface(
+            color = HimeEveSurfaceSoft,
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.65f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = HimeEveAccent,
+                    modifier = Modifier.size(26.dp)
+                )
+                Text(
+                    "Sudah sampai di akhir Beranda",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = HimeEveInk,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Menampilkan $totalShown pilihan terkurasi dari Anime, Film, dan Tokusatsu.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HimeEveMuted
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onScrollToTop,
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) {
+                        Icon(Icons.Rounded.ArrowUpward, contentDescription = null, tint = HimeEveInk, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Ke atas", color = HimeEveInk, style = MaterialTheme.typography.labelLarge)
+                    }
+                    Button(
+                        onClick = onOpenSearch,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = MaterialTheme.colorScheme.onPrimary),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Cari Judul", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
 
 fun openDetails(navController: NavController, type: String, id: Int) {
     navController.navigate("Details screen/$type/$id")

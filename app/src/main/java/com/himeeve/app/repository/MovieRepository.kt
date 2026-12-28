@@ -90,6 +90,7 @@ class MovieRepository : BaseRepository() {
         }
 
     private suspend fun fetchBalancedHomeCatalog(page: Int): List<Movie> = coroutineScope {
+        if (page >= 2) return@coroutineScope emptyList()
         if (page == 0) {
             val curated = CuratedCatalogAdapter.getBalancedHome()
             val locDef = async {
@@ -124,7 +125,26 @@ class MovieRepository : BaseRepository() {
                     runCatching { openVideo.fetchBlenderOpenMovies(12) }.getOrDefault(emptyList())
                 } else emptyList()
             }
-            val liveExtras = interleave(listOf(blenderDef.await(), locDef.await(), wikiDef.await(), liveDef.await()))
+            val dynamicAnimeDef = async {
+                fetchCategorySample("anime", Genre(101, "Anime"), maxConfigs = 3, perConfigLimit = 5)
+            }
+            val dynamicFilmDef = async {
+                fetchCategorySample("film", Genre(103, "Film"), maxConfigs = 3, perConfigLimit = 5)
+            }
+            val dynamicTokuDef = async {
+                fetchCategorySample("tokusatsu", Genre(102, "Tokusatsu"), maxConfigs = 3, perConfigLimit = 6)
+            }
+            val liveExtras = interleave(
+                listOf(
+                    dynamicAnimeDef.await(),
+                    dynamicFilmDef.await(),
+                    dynamicTokuDef.await(),
+                    blenderDef.await(),
+                    locDef.await(),
+                    wikiDef.await(),
+                    liveDef.await()
+                )
+            )
             return@coroutineScope if (curated.isNotEmpty()) curated + liveExtras else liveExtras
         }
 
@@ -134,7 +154,7 @@ class MovieRepository : BaseRepository() {
                     ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
                     page = page,
                     category = "film"
-                ).take(10)
+                ).take(8)
             }.getOrDefault(emptyList())
         }
         val iptvDef = async {
@@ -143,10 +163,35 @@ class MovieRepository : BaseRepository() {
                     ProviderConfig("IPTV", "iptv", type = "film", sourceType = "iptv_org"),
                     page = page,
                     category = "all"
-                ).take(10)
+                ).take(8)
             }.getOrDefault(emptyList())
         }
         interleave(listOf(locDef.await(), iptvDef.await()))
+    }
+
+    private suspend fun fetchCategorySample(
+        category: String,
+        badge: Genre,
+        maxConfigs: Int,
+        perConfigLimit: Int
+    ): List<Movie> = coroutineScope {
+        val configs = ProviderRegistry.getCachedActiveByCategory(category)
+            .filter { it.sourceType == "custom_json" }
+            .take(maxConfigs)
+        if (configs.isEmpty()) return@coroutineScope emptyList()
+        val lists = configs.map { cfg ->
+            async {
+                runCatching {
+                    ProviderManager.fetchFromConfig(
+                        config = cfg,
+                        page = 0,
+                        category = category,
+                        badge = badge
+                    ).take(perConfigLimit)
+                }.getOrDefault(emptyList())
+            }
+        }.map { it.await() }
+        interleave(lists)
     }
 
     private suspend fun fetchCategoryCatalog(

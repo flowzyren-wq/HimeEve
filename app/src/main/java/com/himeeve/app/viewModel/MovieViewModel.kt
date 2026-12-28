@@ -59,7 +59,9 @@ class MovieViewModel : ViewModel() {
     private var syncedCloudUid: String? = null
     private var contentRequestVersion = 0
     private var consecutiveFilteredPages = 0
-    private val maxConsecutiveFilteredPages = 8
+    private val maxConsecutiveFilteredPages = 4
+    private val maxHomePages = 2
+    private val maxHomeItems = 80
 
     init {
         loadGenres()
@@ -121,6 +123,10 @@ class MovieViewModel : ViewModel() {
 
     fun loadNextItems() {
         if (state.isLoading || state.isEndReached) return
+        if (state.page >= maxHomePages || state.movies.size >= maxHomeItems) {
+            state = state.copy(isEndReached = true, isLoading = false)
+            return
+        }
 
         val requestVersion = contentRequestVersion
         val requestedPage = state.page
@@ -149,26 +155,35 @@ class MovieViewModel : ViewModel() {
 
                 val safeItems = newItems.filter { it.isAllowedCatalogueItem() }
                 val knownKeys = state.movies.mapTo(mutableSetOf()) { "${it.type}_${it.id}" }
-                val uniqueItems = safeItems.filter { "${it.type}_${it.id}" !in knownKeys }
+                val knownTitles = state.movies.mapTo(mutableSetOf()) { it.title.trim().lowercase() }
+                val uniqueItems = mutableListOf<Movie>()
+                for (item in safeItems) {
+                    val key = "${item.type}_${item.id}"
+                    val normTitle = item.title.trim().lowercase()
+                    if (key !in knownKeys && (normTitle.isBlank() || normTitle !in knownTitles)) {
+                        knownKeys.add(key)
+                        if (normTitle.isNotBlank()) knownTitles.add(normTitle)
+                        uniqueItems.add(item)
+                    }
+                }
 
-                if (uniqueItems.isEmpty() && newItems.isNotEmpty() && consecutiveFilteredPages < maxConsecutiveFilteredPages) {
+                if (uniqueItems.isEmpty() && newItems.isNotEmpty() && consecutiveFilteredPages < maxConsecutiveFilteredPages && requestedPage + 1 < maxHomePages) {
                     consecutiveFilteredPages++
                     state = state.copy(page = requestedPage + 1, isLoading = false, error = null)
                     loadNextItems()
                     return@launch
                 }
 
-                if (uniqueItems.isEmpty()) {
-                    state = state.copy(isEndReached = true, isLoading = false)
-                } else {
-                    consecutiveFilteredPages = 0
-                    state = state.copy(
-                        movies = state.movies + uniqueItems,
-                        page = requestedPage + 1,
-                        isLoading = false,
-                        isEndReached = false
-                    )
-                }
+                val combined = (state.movies + uniqueItems).take(maxHomeItems)
+                val nextPage = requestedPage + 1
+                val reachedEnd = uniqueItems.isEmpty() || nextPage >= maxHomePages || combined.size >= maxHomeItems
+                consecutiveFilteredPages = 0
+                state = state.copy(
+                    movies = combined,
+                    page = nextPage,
+                    isLoading = false,
+                    isEndReached = reachedEnd
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
