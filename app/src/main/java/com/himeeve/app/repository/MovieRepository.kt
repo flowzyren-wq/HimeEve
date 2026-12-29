@@ -3,12 +3,15 @@ package com.himeeve.app.repository
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
+import com.himeeve.app.providers.CinemetaCatalogAdapter
 import com.himeeve.app.providers.CuratedCatalogAdapter
 import com.himeeve.app.providers.IptvOrgAdapter
+import com.himeeve.app.providers.JikanAnimeAdapter
 import com.himeeve.app.providers.LocScreeningRoomAdapter
 import com.himeeve.app.providers.ProviderConfig
 import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.providers.ProviderRegistry
+import com.himeeve.app.providers.TvMazeTokusatsuAdapter
 import com.himeeve.app.providers.WikimediaCommonsAdapter
 import com.himeeve.app.utils.ContentDeduplicator
 import kotlinx.coroutines.CancellationException
@@ -24,7 +27,7 @@ import kotlinx.coroutines.withContext
  * - [CuratedCatalogAdapter] (Blender Open Movies HD/4K + Wikimedia Commons PD Anime/Films)
  * - [LocScreeningRoomAdapter] (Library of Congress National Screening Room HD MP4)
  * - [WikimediaCommonsAdapter] (Wikimedia Commons WebM cinema)
- * - [OpenVideoRepository] (Blender PeerTube + NASA Video Library)
+ * - [OpenVideoRepository] (Blender PeerTube)
  * - [IptvOrgAdapter] (free-to-air live TV `.m3u8` channels)
  * - [CustomJsonProviderAdapter] (pluggable remote JSON feeds)
  */
@@ -42,7 +45,6 @@ class MovieRepository : BaseRepository() {
                 101 -> fetchCategoryCatalog("anime", Genre(101, "Anime"), page)
                 102 -> fetchCategoryCatalog("tokusatsu", Genre(102, "Tokusatsu"), page)
                 103 -> fetchCategoryCatalog("film", Genre(103, "Film"), page)
-                104 -> openVideo.fetchNasaVideos(pageSize = 20)
                 105 -> fetchCuratedByGenre("noir") + fetchCuratedByGenre("misteri")
                 106 -> fetchCuratedByGenre("western")
                 107 -> fetchCuratedByGenre("horor")
@@ -65,7 +67,7 @@ class MovieRepository : BaseRepository() {
                 )
                 3 -> fetchCategoryCatalog("anime", Genre(3, "Animasi"), page)
                 4 -> fetchCuratedByGenre("komedi")
-                7 -> fetchCuratedByGenre("sci-fi") + openVideo.fetchNasaVideos("space science", pageSize = 10)
+                7 -> fetchCuratedByGenre("sci-fi")
                 8 -> fetchCuratedByGenre("misteri")
                 else -> fetchBalancedHomeCatalog(page)
             }
@@ -126,19 +128,31 @@ class MovieRepository : BaseRepository() {
                 } else emptyList()
             }
             val dynamicAnimeDef = async {
-                fetchCategorySample("anime", Genre(101, "Anime"), maxConfigs = 3, perConfigLimit = 5)
+                fetchCategorySample("anime", Genre(101, "Anime"), maxConfigs = 6, perConfigLimit = 5)
             }
             val dynamicFilmDef = async {
-                fetchCategorySample("film", Genre(103, "Film"), maxConfigs = 3, perConfigLimit = 5)
+                fetchCategorySample("film", Genre(103, "Film"), maxConfigs = 6, perConfigLimit = 5)
             }
             val dynamicTokuDef = async {
-                fetchCategorySample("tokusatsu", Genre(102, "Tokusatsu"), maxConfigs = 3, perConfigLimit = 6)
+                fetchCategorySample("tokusatsu", Genre(102, "Tokusatsu"), maxConfigs = 4, perConfigLimit = 6)
+            }
+            val trendingAnimeDef = async {
+                runCatching { JikanAnimeAdapter.fetchTrending(limit = 10) }.getOrDefault(emptyList())
+            }
+            val trendingFilmDef = async {
+                runCatching { CinemetaCatalogAdapter.fetchTopMovies(0).take(10) }.getOrDefault(emptyList())
+            }
+            val trendingTokuDef = async {
+                runCatching { TvMazeTokusatsuAdapter.fetchTokusatsuCatalog(0).take(10) }.getOrDefault(emptyList())
             }
             val liveExtras = interleave(
                 listOf(
                     dynamicAnimeDef.await(),
                     dynamicFilmDef.await(),
                     dynamicTokuDef.await(),
+                    trendingAnimeDef.await(),
+                    trendingFilmDef.await(),
+                    trendingTokuDef.await(),
                     blenderDef.await(),
                     locDef.await(),
                     wikiDef.await(),
@@ -203,21 +217,32 @@ class MovieRepository : BaseRepository() {
         val dynamicConfigs = ProviderRegistry.getCachedActiveByCategory(category)
             .filter { it.sourceType != "curated_catalog" && it.sourceType != "archive_org" }
 
-        val liveItems: List<Movie> = if (dynamicConfigs.isNotEmpty()) {
-            val lists = dynamicConfigs.take(10).map { cfg ->
-                async {
-                    ProviderManager.fetchFromConfig(
-                        config = cfg,
-                        page = page,
-                        category = category,
-                        badge = badge
-                    )
-                }
-            }.map { it.await() }
-            interleave(lists)
-        } else emptyList()
+        val liveDef = async {
+            if (dynamicConfigs.isNotEmpty()) {
+                val lists = dynamicConfigs.map { cfg ->
+                    async {
+                        ProviderManager.fetchFromConfig(
+                            config = cfg,
+                            page = page,
+                            category = category,
+                            badge = badge
+                        )
+                    }
+                }.map { it.await() }
+                interleave(lists)
+            } else emptyList()
+        }
 
-        curated + liveItems
+        val metadataDef = async {
+            when (category.lowercase()) {
+                "anime" -> runCatching { JikanAnimeAdapter.fetchPopular(page, limit = 15) }.getOrDefault(emptyList())
+                "tokusatsu" -> runCatching { TvMazeTokusatsuAdapter.fetchTokusatsuCatalog(page) }.getOrDefault(emptyList())
+                "film" -> runCatching { CinemetaCatalogAdapter.fetchTopMovies(page).take(15) }.getOrDefault(emptyList())
+                else -> emptyList()
+            }
+        }
+
+        curated + liveDef.await() + metadataDef.await()
     }
 
     private fun <T> interleave(lists: List<List<T>>): List<T> {

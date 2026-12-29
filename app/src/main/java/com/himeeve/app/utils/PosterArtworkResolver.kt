@@ -81,7 +81,7 @@ object PosterArtworkResolver {
 
         val cat = category.lowercase()
         val resolved: ResolvedArtwork? =
-            (if (cat.contains("anime") || cat.contains("animasi")) resolveFromKitsu(cleanTitle, year) else null)
+            (if (cat.contains("anime") || cat.contains("animasi")) resolveFromKitsu(cleanTitle, year) ?: resolveFromJikan(cleanTitle, year) else null)
                 ?: (if (type == "serie" || cat.contains("tokusatsu")) resolveFromTvMaze(cleanTitle, year) else null)
                 ?: resolveFromCinemeta(cleanTitle, year)
                 ?: resolveFromWikipedia(cleanTitle)
@@ -99,11 +99,44 @@ object PosterArtworkResolver {
         return raw
             .replace(Regex("\\(\\s*(18|19|20)\\d{2}\\s*\\)"), "")
             .replace(Regex("\\[.*?\\]"), "")
-            .replace(Regex("\\b(HD|4K|1080p|720p|Public Domain|Restored|Full Movie|Remastered|Episode\\s*\\d+)\\b", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\b(HD|4K|1080p|720p|Public Domain|Restored|Full Movie|Remastered|OVA|Live|Episode\\s*\\d+)\\b", RegexOption.IGNORE_CASE), "")
             .replace(Regex("[-_|]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
     }
+
+    private fun titlesMatch(want: String, candidate: String): Boolean {
+        if (want.isBlank() || candidate.isBlank()) return false
+        if (want == candidate) return true
+        val wantTokens = want.split(" ").filter { it.length >= 2 }.toSet()
+        val candTokens = candidate.split(" ").filter { it.length >= 2 }.toSet()
+        if (wantTokens.isEmpty() || candTokens.isEmpty()) return false
+        val overlap = wantTokens.intersect(candTokens).size.toDouble() / minOf(wantTokens.size, candTokens.size)
+        return overlap >= 0.70
+    }
+
+    private fun resolveFromJikan(title: String, year: Int): ResolvedArtwork? = runCatching {
+        val enc = encode(title)
+        val raw = getJson("https://api.jikan.moe/v4/anime?q=$enc&limit=5") ?: return null
+        val data = JSONObject(raw).optJSONArray("data") ?: return null
+        val want = normalize(title)
+        for (i in 0 until data.length()) {
+            val item = data.optJSONObject(i) ?: continue
+            val tMain = normalize(item.optString("title"))
+            val tEn = normalize(item.optString("title_english"))
+            if (!titlesMatch(want, tMain) && !titlesMatch(want, tEn)) continue
+            val y = item.optInt("year", 0)
+            if (year > 0 && y > 0 && abs(y - year) > 3) continue
+            val img = item.optJSONObject("images")?.optJSONObject("jpg")?.let {
+                it.optString("large_image_url").ifBlank { it.optString("image_url") }
+            }.orEmpty()
+            if (img.startsWith("https://") && !isLowQualityVideoThumbnail(img)) {
+                val score = item.optDouble("score", 0.0).let { if (it.isNaN() || it >= 10.0) 0.0 else it }
+                return ResolvedArtwork(posterUrl = img, imdbRating = score)
+            }
+        }
+        null
+    }.getOrNull()
 
     private fun resolveFromKitsu(title: String, year: Int): ResolvedArtwork? = runCatching {
         val enc = encode(title)
@@ -116,7 +149,7 @@ object PosterArtworkResolver {
             val titlesObj = attr.optJSONObject("titles")
             val tEn = normalize(titlesObj?.optString("en").orEmpty())
             val tEnJp = normalize(titlesObj?.optString("en_jp").orEmpty())
-            val matchTitle = tCanon == want || tEn == want || tEnJp == want
+            val matchTitle = titlesMatch(want, tCanon) || titlesMatch(want, tEn) || titlesMatch(want, tEnJp)
             val y = parseYear(attr.optString("startDate"))
             if (!matchTitle) continue
             if (year > 0 && y > 0 && abs(y - year) > 3) continue

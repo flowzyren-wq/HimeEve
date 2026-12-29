@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 /**
  * 100% playable-only modular search across all verified non-Archive backends via [ProviderManager]:
  * Curated Flagship Catalog, Blender Open Movies, Library of Congress National Screening Room,
- * Wikimedia Commons, iptv-org Live TV, NASA Video Library, and any configured custom JSON plugins.
+ * Wikimedia Commons, iptv-org Live TV, Jikan, Cinemeta, TVMaze, and any configured custom JSON plugins.
  */
 class SearchRepository : BaseRepository() {
 
@@ -39,6 +39,12 @@ class SearchRepository : BaseRepository() {
         image = image,
         cover = cover,
         genres = genres,
-        sources = sources
+        sources = sources,
+        country = country,
+        originalTitle = originalTitle,
+        status = status,
+        episodeCount = episodeCount,
+        hasPlayableStream = hasPlayableStream,
+        streamHealth = streamHealth
     )
 }

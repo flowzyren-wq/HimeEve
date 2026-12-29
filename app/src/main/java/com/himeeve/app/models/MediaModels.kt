@@ -42,7 +42,12 @@ data class Movie(
     val cover: String = "",
     val genres: List<Genre> = emptyList(),
     val sources: List<Source> = emptyList(),
-    val country: List<Country> = emptyList()
+    val country: List<Country> = emptyList(),
+    val originalTitle: String = "",
+    val status: String = "",
+    val episodeCount: Int = 0,
+    val hasPlayableStream: Boolean = true,
+    val streamHealth: String = "active"
 )
 
 data class Series(
@@ -57,7 +62,12 @@ data class Series(
     val image: String = "",
     val cover: String = "",
     val genres: List<Genre> = emptyList(),
-    val country: List<Country> = emptyList()
+    val country: List<Country> = emptyList(),
+    val originalTitle: String = "",
+    val status: String = "",
+    val episodeCount: Int = 0,
+    val hasPlayableStream: Boolean = true,
+    val streamHealth: String = "active"
 ) {
     fun toMovie(): Movie {
         return Movie(
@@ -73,7 +83,12 @@ data class Series(
             cover = cover,
             genres = genres,
             sources = emptyList(),
-            country = country
+            country = country,
+            originalTitle = originalTitle,
+            status = status,
+            episodeCount = episodeCount,
+            hasPlayableStream = hasPlayableStream,
+            streamHealth = streamHealth
         )
     }
 }
@@ -106,7 +121,12 @@ data class Poster(
     val cover: String = "",
     val genres: List<Genre> = emptyList(),
     val sources: List<Source> = emptyList(),
-    val country: List<Country> = emptyList()
+    val country: List<Country> = emptyList(),
+    val originalTitle: String = "",
+    val status: String = "",
+    val episodeCount: Int = 0,
+    val hasPlayableStream: Boolean = true,
+    val streamHealth: String = "active"
 ) {
     fun toMovie(): Movie {
         return Movie(
@@ -122,7 +142,12 @@ data class Poster(
             cover = cover,
             genres = genres,
             sources = sources,
-            country = country
+            country = country,
+            originalTitle = originalTitle,
+            status = status,
+            episodeCount = episodeCount,
+            hasPlayableStream = hasPlayableStream,
+            streamHealth = streamHealth
         )
     }
 

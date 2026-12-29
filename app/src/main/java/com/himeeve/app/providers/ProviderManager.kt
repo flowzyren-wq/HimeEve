@@ -13,7 +13,7 @@ import kotlinx.coroutines.coroutineScope
  *
  * Active backends:
  * - [CuratedCatalogAdapter] (`video.blender.org` + `commons.wikimedia.org` curated flagship)
- * - [OpenVideoRepository] (`video.blender.org` PeerTube HLS + `images-api.nasa.gov` HD MP4)
+ * - [OpenVideoRepository] (`video.blender.org` PeerTube HLS)
  * - [LocScreeningRoomAdapter] (`www.loc.gov` National Screening Room HD MP4)
  * - [WikimediaCommonsAdapter] (`commons.wikimedia.org` PD WebM cinema)
  * - [IptvOrgAdapter] (`iptv-org.github.io` free-to-air live HTTPS HLS TV)
@@ -30,7 +30,10 @@ object ProviderManager {
         LocScreeningRoomAdapter,
         WikimediaCommonsAdapter,
         IptvOrgAdapter,
-        CustomJsonProviderAdapter
+        CustomJsonProviderAdapter,
+        JikanAnimeAdapter,
+        CinemetaCatalogAdapter,
+        TvMazeTokusatsuAdapter
     )
 
     fun ownsId(numericId: Int): Boolean =
@@ -63,9 +66,6 @@ object ProviderManager {
         when (config.sourceType) {
             "peertube_channel" -> if (config.origin.isNotBlank() && config.channel.isNotBlank() && page == 0) {
                 openVideo.fetchPeerTubeChannel(config.origin, config.channel, count = 16)
-            } else emptyList()
-            "nasa_video" -> if (page == 0) {
-                openVideo.fetchNasaVideos(config.query.ifBlank { "earth space" }, pageSize = 12)
             } else emptyList()
             else -> emptyList()
         }
@@ -116,24 +116,33 @@ object ProviderManager {
                 )
             }.getOrDefault(emptyList())
         }
-        val nasaDef = async {
-            runCatching { openVideo.fetchNasaVideos(clean, pageSize = 8) }.getOrDefault(emptyList())
+        val jikanDef = async {
+            runCatching { JikanAnimeAdapter.search(clean, limit = 15) }.getOrDefault(emptyList())
         }
-        val customConfigs = ProviderRegistry.getCachedBySourceType("custom_json").take(12)
+        val cinemetaDef = async {
+            runCatching { CinemetaCatalogAdapter.search(clean) }.getOrDefault(emptyList())
+        }
+        val tvmazeDef = async {
+            runCatching { TvMazeTokusatsuAdapter.search(clean) }.getOrDefault(emptyList())
+        }
+        val customConfigs = ProviderRegistry.getCachedBySourceType("custom_json")
         val customDefs = customConfigs.map { cfg ->
             async {
                 runCatching { CustomJsonProviderAdapter.search(cfg, clean) }.getOrDefault(emptyList())
             }
         }
 
-        val combined = curatedDef.await() +
+        val playableFirst = curatedDef.await() +
             blenderDef.await() +
+            customDefs.flatMap { it.await() } +
             locDef.await() +
             wikiDef.await() +
-            iptvDef.await() +
-            nasaDef.await() +
-            customDefs.flatMap { it.await() }
+            iptvDef.await()
 
-        ContentDeduplicator.deduplicate(combined)
+        val metadataCatalog = jikanDef.await() +
+            cinemetaDef.await() +
+            tvmazeDef.await()
+
+        ContentDeduplicator.deduplicate(playableFirst + metadataCatalog)
     }
 }

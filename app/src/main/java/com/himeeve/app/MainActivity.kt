@@ -33,15 +33,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        runCatching {
+            CuratedCatalogAdapter.warmFromLocal(applicationContext)
+            IptvOrgAdapter.warmFromLocal(applicationContext)
+            ProviderRegistry.warmCache(applicationContext)
+        }
 
         setContent {
             var availableUpdate by remember { mutableStateOf<AppReleaseInfo?>(null) }
 
             LaunchedEffect(Unit) {
                 runCatching {
-                    CuratedCatalogAdapter.warmFromLocal(applicationContext)
-                    IptvOrgAdapter.warmFromLocal(applicationContext)
-                    ProviderRegistry.warmCache(applicationContext)
                     CuratedCatalogAdapter.syncRemoteIfStale(applicationContext)
                     IptvOrgAdapter.syncRemoteIfStale(applicationContext)
                     ProviderRegistry.autoSyncIfStale(applicationContext)

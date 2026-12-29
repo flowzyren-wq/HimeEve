@@ -867,6 +867,15 @@ private fun DetailHero(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            if (movie.originalTitle.isNotBlank() && !movie.originalTitle.equals(movie.title, ignoreCase = true)) {
+                Text(
+                    movie.originalTitle,
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (movie.description.orEmpty().isNotBlank()) {
                 Text(
                     movie.description.orEmpty().trim(),
@@ -884,8 +893,10 @@ private fun DetailHero(
             ) {
                 if (movie.year > 0) HeroMeta(movie.year.toString(), Icons.Rounded.DateRange)
                 movie.duration?.takeIf { it.isNotBlank() }?.let { HeroMeta(it, Icons.Rounded.Schedule) }
+                if (movie.episodeCount > 0) HeroMeta("${movie.episodeCount} Ep", Icons.Rounded.Tv)
                 if (movie.imdb > 0.0 && movie.imdb < 10.0) HeroMeta(String.format("%.1f", movie.imdb), Icons.Rounded.Star, HimeEveRating)
-                HeroMeta(detailMeta, null)
+                val statusText = movie.status.takeIf { it.isNotBlank() } ?: detailMeta
+                HeroMeta(statusText, null)
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(13.dp),
@@ -900,13 +911,17 @@ private fun DetailHero(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = HimeEveAccent,
                         contentColor = Color.White,
-                        disabledContainerColor = HimeEveAccent.copy(alpha = 0.48f),
-                        disabledContentColor = Color.White.copy(alpha = 0.8f)
+                        disabledContainerColor = Color(0xFF334155).copy(alpha = 0.72f),
+                        disabledContentColor = Color.White.copy(alpha = 0.88f)
                     )
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(
+                        if (playEnabled) Icons.Rounded.PlayArrow else Icons.Rounded.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
                     Spacer(Modifier.width(8.dp))
-                    Text(if (playEnabled) "Siap Tonton" else "Info / Trailer", fontWeight = FontWeight.SemiBold)
+                    Text(if (playEnabled) "Putar Sekarang" else "Belum Ada Stream", fontWeight = FontWeight.SemiBold)
                 }
                 IconButton(
                     onClick = onDownload,
@@ -958,8 +973,13 @@ private fun MovieSourcesSection(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Daftar Stream", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
-        Text("Pilih kualitas untuk mulai menonton atau simpan offline.", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+        Text("Ketersediaan & Stream", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
+        Text(
+            if (sources.isNotEmpty()) "Sumber streaming aktif siap diputar atau diunduh."
+            else "Hanya metadata yang tersedia. Sumber streaming langsung belum tersedia.",
+            style = MaterialTheme.typography.bodySmall,
+            color = HimeEveMuted
+        )
         if (isResolving && sources.isEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
@@ -967,12 +987,12 @@ private fun MovieSourcesSection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = HimeEveAccent)
-                Text("Memuat sumber video siap putar…", style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted)
+                Text("Memeriksa ketersediaan stream…", style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted)
             }
         } else if (sources.isEmpty()) {
             DetailEmptyState(
-                "Stream langsung belum tersedia",
-                "Judul ini belum memiliki stream langsung di player HimeEve. Gunakan pilihan Tonton Resmi di bawah."
+                "Sumber streaming belum tersedia",
+                "Judul ini baru memiliki informasi metadata (sinopsis, rating, dan detail rilis). Cek platform Tonton Resmi di bawah jika tersedia."
             )
         } else {
             sources.forEach { source ->

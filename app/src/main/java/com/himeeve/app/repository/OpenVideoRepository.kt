@@ -68,96 +68,17 @@ class OpenVideoRepository : BaseRepository() {
         }.getOrDefault(emptyList())
     }
 
-    suspend fun fetchNasaVideos(query: String = "earth space", pageSize: Int = 16): List<Movie> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val q = URLEncoder.encode(query.trim().ifBlank { "earth space" }, StandardCharsets.UTF_8.toString())
-                    .replace("+", "%20")
-                val raw = executeRequest("https://images-api.nasa.gov/search?q=$q&media_type=video&page_size=$pageSize")
-                val items = JSONObject(raw).optJSONObject("collection")?.optJSONArray("items")
-                    ?: return@runCatching emptyList()
-                val list = mutableListOf<Movie>()
-                for (i in 0 until items.length()) {
-                    val it = items.optJSONObject(i) ?: continue
-                    val data = it.optJSONArray("data")?.optJSONObject(0) ?: continue
-                    val nasaId = data.optString("nasa_id", "").ifBlank { continue }
-                    val title = data.optString("title", "NASA Video").trim()
-                    val desc = data.optString("description", "").trim()
-                    val year = data.optString("date_created").take(4).toIntOrNull() ?: 0
-                    val thumb = it.optJSONArray("links")?.optJSONObject(0)?.optString("href").orEmpty()
-                        .replace("http://", "https://", ignoreCase = true)
-                        .replace(" ", "%20")
-                    val assetHref = it.optString("href", "")
-                        .replace("http://", "https://", ignoreCase = true)
-                        .replace(" ", "%20")
-                    val numericId = NASA_ID_BASE + (abs(nasaId.hashCode()) % 400_000)
-                    if (assetHref.startsWith("https://")) {
-                        nasaAssetCache[numericId] = assetHref
-                    }
-                    list.add(
-                        Movie(
-                            id = numericId,
-                            type = "movie",
-                            title = title,
-                            description = desc,
-                            year = year,
-                            image = thumb,
-                            cover = thumb,
-                            genres = listOf(Genre(104, "Sains & NASA"), Genre(7, "Sci-Fi"))
-                        )
-                    )
-                }
-                list
-            }.getOrDefault(emptyList())
-        }
-
     suspend fun fetchAllOpenCatalog(): List<Movie> = withContext(Dispatchers.IO) {
-        val blender = fetchBlenderOpenMovies()
-        val nasa = fetchNasaVideos()
-        (blender + nasa).distinctBy { it.id }
+        fetchBlenderOpenMovies().distinctBy { it.id }
     }
 
     suspend fun resolvePlayableSources(numericId: Int): List<Source> = withContext(Dispatchers.IO) {
         sourcesCache[numericId]?.let { return@withContext it }
-        nasaAssetCache[numericId]?.let { assetUrl ->
-            return@withContext resolveNasaAsset(assetUrl)
-        }
         peertubeCache[numericId]?.let { (origin, uuid) ->
             return@withContext resolvePeerTubeSources(origin, uuid)
         }
         emptyList()
     }
-
-    private suspend fun resolveNasaAsset(assetUrl: String): List<Source> = runCatching {
-        val raw = executeRequest(assetUrl)
-        val arr = JSONArray(raw)
-        val urls = mutableListOf<String>()
-        for (i in 0 until arr.length()) {
-            val u = arr.optString(i, "")
-                .replace("http://", "https://", ignoreCase = true)
-                .replace(" ", "%20")
-            if (u.endsWith(".mp4", ignoreCase = true) && SeasonsRepository.isDirectPlayableVideoUrl(u)) {
-                urls.add(u)
-            }
-        }
-        val preferred = urls.sortedBy { u ->
-            when {
-                u.contains("~medium") -> 0
-                u.contains("~mobile") -> 1
-                u.contains("~orig") -> 2
-                else -> 3
-            }
-        }
-        preferred.take(3).mapIndexed { idx, url ->
-            val label = when {
-                url.contains("~medium") -> "HD MP4"
-                url.contains("~mobile") -> "SD MP4"
-                url.contains("~orig") -> "Original MP4"
-                else -> "MP4"
-            }
-            Source(id = idx + 1, quality = label, type = "mp4", url = url)
-        }
-    }.getOrDefault(emptyList())
 
     private suspend fun resolvePeerTubeSources(origin: String, uuid: String): List<Source> = runCatching {
         val encoded = URLEncoder.encode(uuid, StandardCharsets.UTF_8.toString()).replace("+", "%20")
@@ -202,11 +123,9 @@ class OpenVideoRepository : BaseRepository() {
     companion object {
         const val OPEN_ID_BASE = 9_000_000
         const val OPEN_ID_MAX = 9_999_999
-        private const val NASA_ID_BASE = 9_100_000
         private const val BLENDER_ID_BASE = 9_500_000
 
         private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
-        private val nasaAssetCache = ConcurrentHashMap<Int, String>()
         private val peertubeCache = ConcurrentHashMap<Int, Pair<String, String>>()
 
         fun isOpenVideoId(id: Int): Boolean = id in OPEN_ID_BASE..OPEN_ID_MAX

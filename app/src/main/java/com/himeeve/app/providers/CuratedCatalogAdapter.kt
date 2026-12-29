@@ -192,7 +192,6 @@ object CuratedCatalogAdapter : BaseRepository(), ProviderAdapter {
         "anime", "klasik jepang" -> 101
         "tokusatsu", "kaiju", "monster", "hero" -> 102
         "film", "klasik" -> 103
-        "sains & nasa" -> 104
         "film noir", "kriminal" -> 105
         "western" -> 106
         "horor" -> 107

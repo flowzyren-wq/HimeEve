@@ -358,8 +358,8 @@ fun homescreen(
                 if (animeSection.isNotEmpty()) {
                     item(key = "anime_section") {
                         MovieSection(
-                            title = "Anime Pilihan",
-                            subtitle = "Anime, animasi, dan OVA kurasi dari provider aktif",
+                            title = "Anime Trending & Pilihan",
+                            subtitle = "Anime airing populer dan koleksi siap tonton",
                             movies = animeSection,
                             navController = navController,
                             movieViewModel = movieViewModel
@@ -370,8 +370,8 @@ fun homescreen(
                 if (filmSection.isNotEmpty()) {
                     item(key = "film_section") {
                         MovieSection(
-                            title = "Film & Bioskop",
-                            subtitle = "Film populer, klasik, dokumenter, dan kanal pilihan",
+                            title = "Film Populer & Bioskop",
+                            subtitle = "Film trending, klasik, dokumenter, dan kanal pilihan",
                             movies = filmSection,
                             navController = navController,
                             movieViewModel = movieViewModel
@@ -382,8 +382,8 @@ fun homescreen(
                 if (tokusatsuSection.isNotEmpty()) {
                     item(key = "tokusatsu_section") {
                         MovieSection(
-                            title = "Tokusatsu & Kaiju",
-                            subtitle = "Kamen Rider, Super Sentai, Ultraman, dan Kaiju",
+                            title = "Tokusatsu Populer & Kaiju",
+                            subtitle = "Kamen Rider, Super Sentai, Ultraman, Garo, dan Kaiju",
                             movies = tokusatsuSection,
                             navController = navController,
                             movieViewModel = movieViewModel
@@ -904,6 +904,19 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f))
             ) {
                 Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Watchlist" else "Simpan ke Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(17.dp))
+            }
+            Surface(
+                modifier = Modifier.align(Alignment.TopStart).padding(7.dp),
+                color = if (movie.hasPlayableStream) HimeEveAccent else Color(0xFF334155).copy(alpha = 0.88f),
+                shape = RoundedCornerShape(7.dp)
+            ) {
+                Text(
+                    if (movie.hasPlayableStream) "SIAP TONTON" else "INFO",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                )
             }
             if (movie.type == "serie") {
                 Surface(modifier = Modifier.align(Alignment.BottomStart).padding(7.dp), color = Color.Black.copy(alpha = 0.60f), shape = RoundedCornerShape(7.dp)) {

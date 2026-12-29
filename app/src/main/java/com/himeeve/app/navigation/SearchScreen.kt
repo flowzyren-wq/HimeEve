@@ -354,12 +354,13 @@ private fun SearchPosterCard(poster: Poster, isInWatchlist: Boolean, onClick: ()
                 Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
                     shape = RoundedCornerShape(7.dp),
-                    color = Color.Black.copy(alpha = 0.60f)
+                    color = if (poster.hasPlayableStream) HimeEveAccent else Color(0xFF334155).copy(alpha = 0.88f)
                 ) {
                     Text(
-                        if (poster.isSeries()) "SERIES" else "MOVIE",
+                        if (poster.hasPlayableStream) "SIAP TONTON" else "INFO",
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                     )
                 }

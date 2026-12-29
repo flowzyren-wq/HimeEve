@@ -11,7 +11,6 @@ class GenreRepository : BaseRepository() {
             Genre(101, "Anime"),
             Genre(103, "Film"),
             Genre(102, "Tokusatsu"),
-            Genre(104, "Sains & NASA"),
             Genre(105, "Film Noir"),
             Genre(7, "Sci-Fi"),
             Genre(107, "Horor"),
