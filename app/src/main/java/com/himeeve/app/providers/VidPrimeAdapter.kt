@@ -58,12 +58,10 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
     private const val IMG_BASE = "https://image.tmdb.org/t/p/w500"
 
     /**
-     * Source keys, raced in parallel. `p9fx` is the most complete when it answers (DASH),
-     * `vjej`/`w7dn` cover tokusatsu and older TV that `p9fx` refuses (signed HLS).
-     * `vjej`/`w7dn` are put first for tokusatsu because `p9fx` hangs ~8s before failing.
+     * Source keys, raced in parallel. `p9fx`/`x9pv` answer with DASH for most films and
+     * anime; `vjej`/`w7dn` cover tokusatsu and older TV that `p9fx` refuses (signed HLS).
      */
     private val SOURCE_KEYS = listOf("p9fx", "x9pv", "vjej", "w7dn")
-    private val TOKUSATSU_SOURCE_KEYS = listOf("vjej", "w7dn", "p9fx", "x9pv")
 
     private val movieCache = ConcurrentHashMap<Int, Movie>()
     private val tmdbIdCache = ConcurrentHashMap<Int, Int>()          // numericId -> tmdb id
