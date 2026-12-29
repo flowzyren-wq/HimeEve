@@ -1,79 +1,90 @@
 package com.himeeve.app.navigation
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import com.himeeve.app.providers.OfficialWatchPlatforms
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.CollectionsBookmark
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.LinearProgressIndicator
-import com.himeeve.app.ui.components.AppText as Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.HimeEvePoster
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,40 +92,44 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
+import com.himeeve.app.auth.FirebaseAuthRepository
+import com.himeeve.app.data.CommentItem
+import com.himeeve.app.data.SocialRepository
 import com.himeeve.app.downloads.HimeEveDownloadManager
 import com.himeeve.app.models.Episode
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Season
 import com.himeeve.app.models.Source
+import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.repository.SeasonsRepository
-import com.himeeve.app.utils.EpisodeProgress
-import com.himeeve.app.utils.EpisodeReminderManager
-import com.himeeve.app.utils.EpisodeTrackerManager
-import com.himeeve.app.utils.EpisodeTrackerRules
-import com.himeeve.app.utils.CustomCollectionManager
-import com.himeeve.app.utils.CustomCollection
-import com.himeeve.app.utils.EpisodeTrackingLaunch
 import com.himeeve.app.ui.theme.HimeEveAccent
 import com.himeeve.app.ui.theme.HimeEveAccentSoft
 import com.himeeve.app.ui.theme.HimeEveBackground
 import com.himeeve.app.ui.theme.HimeEveInk
+import com.himeeve.app.ui.theme.HimeEveLine
 import com.himeeve.app.ui.theme.HimeEveMuted
 import com.himeeve.app.ui.theme.HimeEveRating
 import com.himeeve.app.ui.theme.HimeEveSurface
 import com.himeeve.app.ui.theme.HimeEveSurfaceSoft
+import com.himeeve.app.utils.CustomCollection
+import com.himeeve.app.utils.CustomCollectionManager
+import com.himeeve.app.utils.EpisodeProgress
+import com.himeeve.app.utils.EpisodeReminderManager
+import com.himeeve.app.utils.EpisodeTrackerManager
+import com.himeeve.app.utils.EpisodeTrackerRules
+import com.himeeve.app.utils.EpisodeTrackingLaunch
 import com.himeeve.app.viewModel.MovieViewModel
+import kotlinx.coroutines.launch
 
 private data class PendingDownloadSelection(
     val title: String,
@@ -129,12 +144,7 @@ private data class LocatedEpisode(
     val episode: Episode
 )
 
-private data class EpisodeQueueItem(
-    val tracking: EpisodeTrackingLaunch,
-    val episode: Episode,
-    val progress: EpisodeProgress?
-)
-
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun DetailsScreen(
@@ -146,9 +156,13 @@ fun DetailsScreen(
     fallbackPoster: String = ""
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val state = movieViewModel.state
     val isSeries = type == "serie"
-    val currentMovie = remember(state.movies, state.resolvedMovies, state.watchlistMovies, state.searchResults, state.recommendationPool, id, type, fallbackTitle, fallbackPoster) {
+
+    val currentMovie = remember(
+        state.movies, state.resolvedMovies, state.watchlistMovies, state.searchResults, state.recommendationPool, id, type, fallbackTitle, fallbackPoster
+    ) {
         state.movies.firstOrNull { it.id == id && it.type == type }
             ?: state.resolvedMovies.firstOrNull { it.id == id && it.type == type }
             ?: state.watchlistMovies.firstOrNull { it.id == id && it.type == type }
@@ -162,26 +176,7 @@ fun DetailsScreen(
                 cover = fallbackPoster
             )
     }
-    val isInWatchlist = movieViewModel.isInWatchlist(id, type)
-    var resolvedArchiveSources by remember(id) { mutableStateOf<List<Source>>(emptyList()) }
-    val needsResolve = remember(id, currentMovie.sources) {
-        currentMovie.sources.isNullOrEmpty() && com.himeeve.app.providers.ProviderManager.ownsId(id)
-    }
-    var isResolvingStreams by remember(id) { mutableStateOf(needsResolve) }
-    LaunchedEffect(id, needsResolve) {
-        if (!needsResolve) {
-            isResolvingStreams = false
-            return@LaunchedEffect
-        }
-        isResolvingStreams = true
-        resolvedArchiveSources = com.himeeve.app.providers.ProviderManager.resolveSources(id)
-        isResolvingStreams = false
-    }
-    val movieSources = remember(currentMovie.sources, resolvedArchiveSources) {
-        (resolvedArchiveSources + currentMovie.sources.orEmpty())
-            .distinctBy { it.url }
-            .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-    }
+
     val officialCategory = remember(currentMovie.genres) {
         when {
             currentMovie.genres.any { it.id == 102 || it.title.contains("tokusatsu", ignoreCase = true) } -> "tokusatsu"
@@ -189,12 +184,35 @@ fun DetailsScreen(
             else -> "film"
         }
     }
+
+    val isInWatchlist = movieViewModel.isInWatchlist(id, type)
+    var resolvedSources by remember(id) { mutableStateOf<List<Source>>(emptyList()) }
+    val needsResolve = remember(id, currentMovie.sources) {
+        currentMovie.sources.isEmpty() && ProviderManager.ownsId(id)
+    }
+    var isResolvingStreams by remember(id) { mutableStateOf(needsResolve) }
+
+    LaunchedEffect(id, needsResolve) {
+        if (!needsResolve) {
+            isResolvingStreams = false
+            return@LaunchedEffect
+        }
+        isResolvingStreams = true
+        resolvedSources = ProviderManager.resolveSources(id)
+        isResolvingStreams = false
+    }
+
+    val movieSources = remember(currentMovie.sources, resolvedSources) {
+        (resolvedSources + currentMovie.sources)
+            .distinctBy { it.url }
+            .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+    }
+
     val primaryEpisodeLocation = remember(
         id, isSeries, currentMovie.title, currentMovie.cover, currentMovie.image, state.seasons, state.episodeProgress
     ) {
-        if (!isSeries) {
-            null
-        } else {
+        if (!isSeries) null
+        else {
             val locations = state.seasons.flatMapIndexed { seasonIndex, season ->
                 season.episodes.mapIndexed { episodeIndex, episode ->
                     LocatedEpisode(seasonIndex, episodeIndex, season, episode)
@@ -210,19 +228,16 @@ fun DetailsScreen(
                 episodeNumber = location.episodeIndex + 1
             )
             val selectedIndex = EpisodeTrackerRules.chooseNextEpisodeIndex(
-                playable = locations.map { location ->
-                    location.episode.sources.orEmpty().any { source ->
-                        SeasonsRepository.isDirectPlayableVideoUrl(source.url)
-                    }
-                },
-                watched = locations.map { location -> state.episodeProgress[trackingFor(location).progressKey]?.watched == true },
-                positionsMs = locations.map { location -> state.episodeProgress[trackingFor(location).progressKey]?.positionMs ?: 0L },
-                updatedAtMs = locations.map { location -> state.episodeProgress[trackingFor(location).progressKey]?.updatedAt ?: 0L },
+                playable = locations.map { loc -> loc.episode.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) } },
+                watched = locations.map { loc -> state.episodeProgress[trackingFor(loc).progressKey]?.watched == true },
+                positionsMs = locations.map { loc -> state.episodeProgress[trackingFor(loc).progressKey]?.positionMs ?: 0L },
+                updatedAtMs = locations.map { loc -> state.episodeProgress[trackingFor(loc).progressKey]?.updatedAt ?: 0L },
                 allowReplay = true
             )
             selectedIndex?.let(locations::getOrNull)
         }
     }
+
     val firstPlayableEpisode = primaryEpisodeLocation?.episode
     val primaryEpisodeTracking = remember(id, currentMovie.title, currentMovie.cover, currentMovie.image, primaryEpisodeLocation) {
         primaryEpisodeLocation?.let { located ->
@@ -237,41 +252,75 @@ fun DetailsScreen(
             )
         }
     }
+
     val primarySources = if (isSeries) {
-        firstPlayableEpisode?.sources.orEmpty().filter { source ->
-            SeasonsRepository.isDirectPlayableVideoUrl(source.url)
-        }
+        firstPlayableEpisode?.sources.orEmpty().filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
     } else movieSources
     val primaryPlayTitle = if (isSeries) firstPlayableEpisode?.title ?: currentMovie.title else currentMovie.title
-    val detailMeta = if (isSeries && state.seasons.isNotEmpty()) {
-        val episodeCount = state.seasons.sumOf { it.episodes.size }
-        "${state.seasons.size} Seasons · $episodeCount Episodes"
-    } else {
-        currentMovie.genres.take(2).joinToString(" · ") { it.title }.ifBlank { if (isSeries) "TV Series" else "Feature Film" }
-    }
 
-    var selectedTab by rememberSaveable(id, type, "detail-tabs-v2") { mutableIntStateOf(0) }
+    // UI states
+    var selectedTab by rememberSaveable(id, type, "loklok-detail-tab") { mutableIntStateOf(0) } // 0 = Video, 1 = Komentar
+    var selectedSeasonIndex by remember(state.seasons) { mutableIntStateOf(0) }
+    var showSeasonDropdown by remember { mutableStateOf(false) }
+    var showSynopsisSheet by remember { mutableStateOf(false) }
+    var showAllEpisodesSheet by remember { mutableStateOf(false) }
+    var showReportDialog by remember { mutableStateOf(false) }
+    var reportReason by remember { mutableStateOf("") }
+    var reportTargetComment by remember { mutableStateOf<CommentItem?>(null) }
+
     var showQualityDialog by remember { mutableStateOf(false) }
     var pendingSources by remember { mutableStateOf<List<Source>>(emptyList()) }
     var pendingTitle by remember { mutableStateOf("") }
     var pendingEpisodeTracking by remember { mutableStateOf<EpisodeTrackingLaunch?>(null) }
+
     var showDownloadQualityDialog by remember { mutableStateOf(false) }
     var downloadPendingSources by remember { mutableStateOf<List<Source>>(emptyList()) }
     var downloadPendingTitle by remember { mutableStateOf("") }
     var downloadPendingPoster by remember { mutableStateOf("") }
     var pendingDownloadPermission by remember { mutableStateOf<PendingDownloadSelection?>(null) }
+
     var showCollectionDialog by remember { mutableStateOf(false) }
     var showShareCardDialog by remember { mutableStateOf(false) }
     var showCreateCollectionDialog by remember { mutableStateOf(false) }
     var collectionName by remember { mutableStateOf("") }
     var collectionNameError by remember { mutableStateOf<String?>(null) }
     var collections by remember(id, type) { mutableStateOf(emptyList<CustomCollection>()) }
+
     var episodeRemindersEnabled by rememberSaveable(id, type) {
         mutableStateOf(EpisodeReminderManager.isFollowing(context, id))
     }
 
+    // Comments state
+    var comments by remember(id, type) { mutableStateOf<List<CommentItem>>(emptyList()) }
+    var commentsLoading by remember(id, type) { mutableStateOf(true) }
+    var commentDraft by remember { mutableStateOf("") }
+    var replyTarget by remember { mutableStateOf<CommentItem?>(null) }
+    var isPostingComment by remember { mutableStateOf(false) }
+
     fun refreshCollections() {
         collections = CustomCollectionManager.getCollections(context)
+    }
+
+    fun reloadComments() {
+        scope.launch {
+            commentsLoading = true
+            comments = SocialRepository.fetchComments(context, type, id)
+            commentsLoading = false
+        }
+    }
+
+    LaunchedEffect(id, type) {
+        episodeRemindersEnabled = EpisodeReminderManager.isFollowing(context, id)
+        movieViewModel.loadWatchlist(context)
+        movieViewModel.loadMovieDetails(id, isSeries)
+        refreshCollections()
+        reloadComments()
+    }
+
+    LaunchedEffect(id, isSeries, state.seasons) {
+        if (isSeries && state.seasons.isNotEmpty()) {
+            movieViewModel.refreshEpisodeProgress(context, id)
+        }
     }
 
     val startDownloadNow: (PendingDownloadSelection) -> Unit = { selection ->
@@ -283,13 +332,9 @@ fun DetailsScreen(
                 posterUrl = selection.posterUrl
             )
         }.onSuccess {
-            android.widget.Toast.makeText(context, "Download added to HimeEve", android.widget.Toast.LENGTH_SHORT).show()
-        }.onFailure { error ->
-            android.widget.Toast.makeText(
-                context,
-                error.message ?: "Could not start download",
-                android.widget.Toast.LENGTH_LONG
-            ).show()
+            Toast.makeText(context, "Unduhan ditambahkan", Toast.LENGTH_SHORT).show()
+        }.onFailure { err ->
+            Toast.makeText(context, err.message ?: "Gagal memulai unduhan", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -299,11 +344,7 @@ fun DetailsScreen(
         val selection = pendingDownloadPermission
         pendingDownloadPermission = null
         if (!granted) {
-            android.widget.Toast.makeText(
-                context,
-                "Notification permission is off. The download can continue, but progress notifications may be hidden.",
-                android.widget.Toast.LENGTH_LONG
-            ).show()
+            Toast.makeText(context, "Izin notifikasi mati; unduhan tetap berjalan di latar.", Toast.LENGTH_SHORT).show()
         }
         selection?.let(startDownloadNow)
     }
@@ -313,21 +354,22 @@ fun DetailsScreen(
     ) { granted ->
         if (granted) {
             episodeRemindersEnabled = EpisodeReminderManager.follow(
-                context, id, currentMovie.title,
-                currentMovie.cover.ifBlank { currentMovie.image }, state.seasons
+                context, id, currentMovie.title, currentMovie.cover.ifBlank { currentMovie.image }, state.seasons
             )
-            if (!episodeRemindersEnabled) {
-                android.widget.Toast.makeText(context, "Could not enable reminders. Check HimeEve notification settings and try again.", android.widget.Toast.LENGTH_LONG).show()
-            }
         } else {
-            android.widget.Toast.makeText(context, "Notification permission is required for new episode reminders.", android.widget.Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Izin notifikasi diperlukan untuk pengingat episode.", Toast.LENGTH_SHORT).show()
         }
     }
 
     fun toggleEpisodeReminders() {
+        if (!isSeries) {
+            Toast.makeText(context, "Pengingat episode tersedia khusus konten serial.", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (episodeRemindersEnabled) {
             EpisodeReminderManager.unfollow(context, id)
             episodeRemindersEnabled = false
+            Toast.makeText(context, "Pengingat dimatikan", Toast.LENGTH_SHORT).show()
             return
         }
         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -336,12 +378,9 @@ fun DetailsScreen(
             episodeReminderPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             episodeRemindersEnabled = EpisodeReminderManager.follow(
-                context, id, currentMovie.title,
-                currentMovie.cover.ifBlank { currentMovie.image }, state.seasons
+                context, id, currentMovie.title, currentMovie.cover.ifBlank { currentMovie.image }, state.seasons
             )
-            if (!episodeRemindersEnabled) {
-                android.widget.Toast.makeText(context, "Could not enable reminders. Check HimeEve notification settings and try again.", android.widget.Toast.LENGTH_LONG).show()
-            }
+            if (episodeRemindersEnabled) Toast.makeText(context, "Pengingat episode diaktifkan", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -356,36 +395,34 @@ fun DetailsScreen(
         }
     }
 
-    LaunchedEffect(id, type) {
-        // Reconcile the saved reminder subscription on every series route entry. Saved
-        // Compose state can survive process recreation, while notification settings or
-        // the user's subscription may have changed outside this screen.
-        episodeRemindersEnabled = EpisodeReminderManager.isFollowing(context, id)
-        movieViewModel.loadWatchlist(context)
-        movieViewModel.loadMovieDetails(id, isSeries)
-        refreshCollections()
-    }
-
-    LaunchedEffect(id, isSeries, state.seasons) {
-        if (isSeries && state.seasons.isNotEmpty()) {
-            movieViewModel.refreshEpisodeProgress(context, id)
-        }
-    }
-
     fun playSources(
         title: String,
         sources: List<Source>,
         episodeTracking: EpisodeTrackingLaunch? = null
     ) {
-        val valid = sources.orEmpty().filter {
-            val url = it.url.orEmpty().trim()
+        val valid = sources.filter {
+            val url = it.url.trim()
             url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
         }
         when (valid.size) {
-            0 -> Unit
+            0 -> Toast.makeText(context, "Sumber video belum tersedia.", Toast.LENGTH_SHORT).show()
             1 -> {
-                movieViewModel.recordLastWatched(context, currentMovie)
-                navigateToPlayer(navController, title, valid.first(), valid, episodeTracking)
+                movieViewModel.recordLastWatched(
+                    context = context,
+                    movie = currentMovie,
+                    seasonNumber = episodeTracking?.seasonNumber ?: 0,
+                    episodeNumber = episodeTracking?.episodeNumber ?: 0,
+                    episodeTitle = episodeTracking?.episodeTitle.orEmpty()
+                )
+                navigateToPlayer(
+                    navController = navController,
+                    title = title,
+                    source = valid.first(),
+                    sources = valid,
+                    episodeTracking = episodeTracking,
+                    movie = currentMovie,
+                    officialCategory = officialCategory
+                )
             }
             else -> {
                 pendingTitle = title
@@ -396,216 +433,711 @@ fun DetailsScreen(
         }
     }
 
-    fun downloadSources(title: String, sources: List<Source>, posterUrl: String = currentMovie.image.orEmpty()) {
-        val valid = sources.orEmpty().filter { source ->
-            val url = source.url.orEmpty().trim()
+    fun downloadSources(title: String, sources: List<Source>, posterUrl: String = currentMovie.image) {
+        val valid = sources.filter { source ->
+            val url = source.url.trim()
             url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
-        }.distinctBy { it.url.orEmpty().trim() }
+        }.distinctBy { it.url.trim() }
         if (valid.isNotEmpty()) {
             downloadPendingTitle = title
             downloadPendingSources = valid
             downloadPendingPoster = posterUrl
             showDownloadQualityDialog = true
-        }
-    }
-
-    fun openExternalUrl(url: String) {
-        val clean = url.trim()
-        if (!clean.startsWith("https://", ignoreCase = true) && !clean.startsWith("http://", ignoreCase = true)) return
-        runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(clean)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
+        } else {
+            Toast.makeText(context, "Sumber unduhan belum tersedia.", Toast.LENGTH_SHORT).show()
         }
     }
 
     val suggestedMovies = remember(state.movies, currentMovie.id, currentMovie.type, currentMovie.genres) {
-        val sameType = state.movies.filter { it.id != currentMovie.id && it.type == currentMovie.type }
-        val genreIds = currentMovie.genres.orEmpty().mapTo(mutableSetOf()) { it.id }
+        val sameType = state.movies.filter { it.id != currentMovie.id && it.type == currentMovie.type && it.hasPlayableStream }
+        val genreIds = currentMovie.genres.mapTo(mutableSetOf()) { it.id }
         val matching = if (genreIds.isEmpty()) emptyList() else sameType.filter { movie ->
-            movie.genres.orEmpty().any { it.id in genreIds }
+            movie.genres.any { it.id in genreIds }
         }
         (matching + sameType.filterNot { it in matching }).distinctBy { it.id }.take(12)
     }
 
+    val isLoadingTopPlayer = isResolvingStreams || (isSeries && state.isDetailsLoading)
+
     Scaffold(containerColor = HimeEveBackground) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+            contentPadding = PaddingValues(bottom = 32.dp)
         ) {
-            item(key = "detail_hero") {
-                AnimatedVisibility(visible = true, enter = fadeIn() + slideInVertically { it / 18 }) {
-                    DetailHero(
-                        movie = currentMovie,
-                        isInWatchlist = isInWatchlist,
-                        detailMeta = detailMeta,
-                        playEnabled = primarySources.isNotEmpty(),
-                        onBack = { navController.popBackStack() },
-                        onWatchlist = { movieViewModel.toggleWatchlist(context, currentMovie) },
-                        onCollections = { refreshCollections(); showCollectionDialog = true },
-                        onShare = { showShareCardDialog = true },
-                        onPlay = {
-                            if (primarySources.isNotEmpty()) {
-                                playSources(primaryPlayTitle, primarySources, primaryEpisodeTracking)
-                            }
-                        },
-                        onDownload = {
-                            downloadSources(primaryPlayTitle, primarySources, currentMovie.cover.ifBlank { currentMovie.image })
-                        }
-                    )
-                }
-            }
-
-            item(key = "detail_tabs") {
-                val tabTitles = if (isSeries) listOf("Episode", "Rekomendasi", "Tentang") else listOf("Tonton", "Rekomendasi", "Tentang")
-                // Three fixed-width tabs keep every label on a single line on compact
-                // phones. A scrollable Material tab can still allocate too little width
-                // to a long label and wrap it, which breaks this detail layout.
-                Column(
+            // 1. Top Video / Player Box (Black Canvas, Back left, Controls right, NO VIP)
+            item(key = "loklok_top_player") {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(HimeEveBackground)
+                        .height(228.dp)
+                        .background(Color.Black)
+                        .clickable(enabled = !isLoadingTopPlayer && primarySources.isNotEmpty()) {
+                            playSources(primaryPlayTitle, primarySources, primaryEpisodeTracking)
+                        }
                 ) {
+                    HimeEvePoster(
+                        title = currentMovie.title,
+                        posterUrl = currentMovie.cover.ifBlank { currentMovie.image },
+                        year = currentMovie.year,
+                        category = officialCategory,
+                        type = currentMovie.type,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.58f),
+                                0.5f to Color.Black.copy(alpha = 0.42f),
+                                1f to Color.Black.copy(alpha = 0.78f)
+                            )
+                        )
+                    )
+
+                    // Top overlay controls (Back left, Quality/Play right)
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        tabTitles.forEachIndexed { index, title ->
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .selectable(
-                                        selected = selectedTab == index,
-                                        role = Role.Tab,
-                                        onClick = { selectedTab = index }
-                                    )
-                                    .padding(horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        title,
-                                        color = if (selectedTab == index) HimeEveAccent else HimeEveMuted,
-                                        fontWeight = if (selectedTab == index) FontWeight.SemiBold else FontWeight.Normal,
-                                        fontSize = 11.sp,
-                                        letterSpacing = (-0.15).sp,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (primarySources.isNotEmpty()) {
+                                IconButton(onClick = {
+                                    pendingTitle = primaryPlayTitle
+                                    pendingSources = primarySources
+                                    pendingEpisodeTracking = primaryEpisodeTracking
+                                    showQualityDialog = true
+                                }) {
+                                    Icon(Icons.Rounded.Tune, contentDescription = "Pilih Kualitas", tint = Color.White)
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(2.dp)
-                                        .background(if (selectedTab == index) HimeEveAccent else Color.Transparent)
-                                )
+                            }
+                            IconButton(onClick = {
+                                Toast.makeText(context, "PiP tersedia saat video diputar.", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Icon(Icons.Rounded.Cast, contentDescription = "Mode Putar", tint = Color.White)
                             }
                         }
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(HimeEveMuted.copy(alpha = 0.18f))
-                    )
+
+                    // Center status: Loading / Play CTA
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (isLoadingTopPlayer) {
+                            CircularProgressIndicator(color = HimeEveAccent, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
+                            Text("Memuat", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        } else if (primarySources.isNotEmpty()) {
+                            Surface(
+                                shape = CircleShape,
+                                color = HimeEveAccent.copy(alpha = 0.94f),
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = "Putar Video", tint = Color.White, modifier = Modifier.size(32.dp))
+                                }
+                            }
+                            Text(
+                                if (isSeries && firstPlayableEpisode != null) "Putar ${firstPlayableEpisode.title}" else "Putar Sekarang",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            Text("Stream belum tersedia", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                        }
+                    }
                 }
             }
 
-            when (selectedTab) {
-                0 -> {
-                    if (isSeries) {
-                        when {
-                            state.isDetailsLoading -> item(key = "episodes_loading") {
-                                Box(Modifier.fillMaxWidth().padding(42.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(color = HimeEveAccent, strokeWidth = 2.5.dp)
+            // 2. Tab Bar: Video | Komentar <count> + Bell icon right
+            item(key = "loklok_tab_bar") {
+                Column(modifier = Modifier.fillMaxWidth().background(HimeEveBackground)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LokLokDetailTab(
+                            title = "Video",
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 }
+                        )
+                        Spacer(Modifier.width(24.dp))
+                        Row(
+                            modifier = Modifier.clickable { selectedTab = 1 },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            LokLokDetailTab(
+                                title = "Komentar",
+                                selected = selectedTab == 1,
+                                onClick = { selectedTab = 1 }
+                            )
+                            Text(
+                                text = comments.size.toString(),
+                                color = HimeEveAccent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = ::toggleEpisodeReminders) {
+                            Icon(
+                                if (episodeRemindersEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                                contentDescription = "Pengingat rilis",
+                                tint = if (episodeRemindersEnabled) HimeEveAccent else HimeEveMuted
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = HimeEveLine.copy(alpha = 0.6f))
+                }
+            }
+
+            if (selectedTab == 0) {
+                // 3. Title & Compact Metadata Pills + Sinopsis > + Sumber / Laporkan
+                item(key = "loklok_title_meta") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = currentMovie.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = HimeEveInk,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LazyRow(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (currentMovie.imdb > 0.0 && currentMovie.imdb < 10.0) {
+                                    item {
+                                        MetaPillBadge(
+                                            text = "★ ${String.format("%.1f", currentMovie.imdb)}",
+                                            textColor = HimeEveRating,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                if (currentMovie.year > 0) {
+                                    item { MetaPillBadge(text = currentMovie.year.toString()) }
+                                }
+                                item {
+                                    MetaPillBadge(
+                                        text = when (officialCategory) {
+                                            "tokusatsu" -> "Tokusatsu"
+                                            "anime" -> "Anime"
+                                            else -> "Film"
+                                        }
+                                    )
+                                }
+                                items(currentMovie.genres.filter { it.id !in setOf(101, 102, 103) }.take(2), key = { it.id }) { g ->
+                                    MetaPillBadge(text = g.title)
                                 }
                             }
-                            state.seasons.isNotEmpty() -> item(key = "series_episodes") {
-                                SeasonsSection(
-                                    seriesId = id,
-                                    seriesTitle = currentMovie.title,
-                                    seriesPoster = currentMovie.cover.ifBlank { currentMovie.image },
-                                    seasons = state.seasons,
-                                    progress = state.episodeProgress,
-                                    remindersEnabled = episodeRemindersEnabled,
-                                    onReminderToggle = ::toggleEpisodeReminders,
-                                    onEpisodePlayClick = { tracking, sources ->
-                                        playSources(tracking.episodeTitle, sources, tracking)
-                                    },
-                                    onEpisodeMarked = { tracking, watched ->
-                                        movieViewModel.setEpisodeWatched(context, tracking, watched)
-                                    },
-                                    onEpisodeDownloadClick = { title, sources, poster ->
-                                        downloadSources(title, sources, poster.ifBlank { currentMovie.cover.ifBlank { currentMovie.image } })
-                                    }
-                                )
+                            Spacer(Modifier.width(8.dp))
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showSynopsisSheet = true }
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Sinopsis", color = HimeEveInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = HimeEveMuted, modifier = Modifier.size(16.dp))
                             }
-                            else -> item(key = "series_empty") {
-                                Column {
-                                    DetailEmptyState(
-                                        title = "Belum ada episode langsung",
-                                        message = state.detailsError ?: "Episode langsung belum tersedia. Kamu bisa menonton melalui platform resmi di bawah."
-                                    )
-                                    OfficialWatchPlatformsSection(
-                                        category = officialCategory,
-                                        onOpenUrl = ::openExternalUrl
+                        }
+
+                        // Creator / Source + Laporkan
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val sourceLabel = currentMovie.status.ifBlank {
+                                if (isSeries) "Serial Terverifikasi" else "Stream HD Terverifikasi"
+                            }
+                            Surface(shape = CircleShape, color = HimeEveAccentSoft, modifier = Modifier.size(22.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(sourceLabel.take(1).uppercase(), color = HimeEveAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Text(
+                                sourceLabel,
+                                color = HimeEveInk,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        reportTargetComment = null
+                                        reportReason = ""
+                                        showReportDialog = true
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.Flag, contentDescription = null, tint = HimeEveMuted, modifier = Modifier.size(14.dp))
+                                Text("Laporkan", color = HimeEveMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+
+                // 4. Symmetric 3-Column Action Row: Unduh · Koleksi Saya · Bagikan
+                item(key = "loklok_action_row") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LokLokActionButton(
+                            icon = Icons.Rounded.Download,
+                            label = "Unduh",
+                            enabled = primarySources.isNotEmpty(),
+                            onClick = { downloadSources(primaryPlayTitle, primarySources, currentMovie.cover.ifBlank { currentMovie.image }) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        LokLokActionButton(
+                            icon = if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            label = if (isInWatchlist) "Tersimpan" else "Koleksi Saya",
+                            tint = if (isInWatchlist) HimeEveAccent else HimeEveInk,
+                            onClick = {
+                                movieViewModel.toggleWatchlist(context, currentMovie)
+                                refreshCollections()
+                                showCollectionDialog = true
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        LokLokActionButton(
+                            icon = Icons.Rounded.Share,
+                            label = "Bagikan",
+                            onClick = { showShareCardDialog = true },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // 5. Series-Only Season Dropdown + Horizontal Episode Squares (NEVER shown for films)
+                if (isSeries) {
+                    item(key = "loklok_episodes_selector") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            val seasons = state.seasons
+                            val currentSeason = seasons.getOrNull(selectedSeasonIndex)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable(enabled = seasons.isNotEmpty()) { showSeasonDropdown = true }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            currentSeason?.title?.ifBlank { "Musim ${selectedSeasonIndex + 1}" } ?: "Musim 1",
+                                            color = HimeEveInk,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp
+                                        )
+                                        if (seasons.size > 1) {
+                                            Spacer(Modifier.width(4.dp))
+                                            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = HimeEveInk, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                    DropdownMenu(expanded = showSeasonDropdown, onDismissRequest = { showSeasonDropdown = false }) {
+                                        seasons.forEachIndexed { idx, s ->
+                                            DropdownMenuItem(
+                                                text = { Text(s.title.ifBlank { "Musim ${idx + 1}" }) },
+                                                onClick = { selectedSeasonIndex = idx; showSeasonDropdown = false }
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (currentSeason != null && currentSeason.episodes.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showAllEpisodesSheet = true }
+                                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val statusLabel = currentMovie.status.ifBlank { "${currentSeason.episodes.size} Ep" }
+                                        Text(statusLabel, color = HimeEveMuted, fontSize = 13.sp)
+                                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Lihat semua episode", tint = HimeEveMuted, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+
+                            when {
+                                state.isDetailsLoading -> {
+                                    Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(color = HimeEveAccent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                                    }
+                                }
+                                currentSeason != null && currentSeason.episodes.isNotEmpty() -> {
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 18.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        itemsIndexed(currentSeason.episodes, key = { idx, ep -> "${ep.id}_$idx" }) { index, ep ->
+                                            val tracking = EpisodeTrackerManager.trackingFor(
+                                                seriesId = id,
+                                                seriesTitle = currentMovie.title,
+                                                seriesPoster = currentMovie.cover.ifBlank { currentMovie.image },
+                                                season = currentSeason,
+                                                seasonNumber = selectedSeasonIndex + 1,
+                                                episode = ep,
+                                                episodeNumber = index + 1
+                                            )
+                                            val progress = state.episodeProgress[tracking.progressKey]
+                                            val isCurrentNext = primaryEpisodeTracking?.progressKey == tracking.progressKey
+                                            val isWatched = progress?.watched == true
+                                            val playable = ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+
+                                            Surface(
+                                                modifier = Modifier
+                                                    .size(52.dp)
+                                                    .clickable(enabled = playable) {
+                                                        playSources("${currentMovie.title} · ${ep.title}", ep.sources, tracking)
+                                                    },
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = when {
+                                                    isCurrentNext -> HimeEveAccentSoft
+                                                    else -> HimeEveSurface
+                                                },
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (isCurrentNext) HimeEveAccent else HimeEveLine.copy(alpha = 0.7f)
+                                                )
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(
+                                                        text = (index + 1).toString(),
+                                                        color = when {
+                                                            !playable -> HimeEveMuted.copy(alpha = 0.45f)
+                                                            isCurrentNext -> HimeEveAccent
+                                                            isWatched -> HimeEveMuted
+                                                            else -> HimeEveInk
+                                                        },
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 15.sp
+                                                    )
+                                                    if (isWatched) {
+                                                        Box(
+                                                            Modifier
+                                                                .align(Alignment.TopEnd)
+                                                                .padding(5.dp)
+                                                                .size(6.dp)
+                                                                .clip(CircleShape)
+                                                                .background(HimeEveAccent)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    Text(
+                                        "Daftar episode langsung sedang tidak tersedia.",
+                                        color = HimeEveMuted,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                                     )
                                 }
                             }
                         }
-                    } else {
-                        item(key = "movie_sources") {
-                            MovieSourcesSection(
-                                sources = movieSources,
-                                officialCategory = officialCategory,
-                                isResolving = isResolvingStreams,
-                                onPlay = { source -> playSources(currentMovie.title, listOf(source)) },
-                                onDownload = { source -> downloadSources(currentMovie.title, listOf(source), currentMovie.cover.ifBlank { currentMovie.image }) },
-                                onOpenExternal = { url ->
-                                    movieViewModel.recordLastWatched(context, currentMovie)
-                                    openExternalUrl(url)
+                    }
+                }
+
+                // 6. Rekomendasi Serupa (Vertical list of horizontal landscape cards per LokLok screenshot)
+                if (suggestedMovies.isNotEmpty()) {
+                    item(key = "loklok_reco_heading") {
+                        Text(
+                            "Rekomendasi Serupa",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = HimeEveInk,
+                            modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp)
+                        )
+                    }
+                    items(suggestedMovies, key = { "rec_${it.type}_${it.id}" }) { rec ->
+                        LokLokRecommendationRow(
+                            movie = rec,
+                            onClick = { openDetails(navController, rec.type, rec.id) }
+                        )
+                    }
+                }
+            } else {
+                // Tab 1: Komentar & Sosial
+                item(key = "comment_composer") {
+                    CommentComposerCard(
+                        draft = commentDraft,
+                        replyTarget = replyTarget,
+                        isPosting = isPostingComment,
+                        isSignedIn = FirebaseAuthRepository.currentUser(context) != null,
+                        onDraftChange = { commentDraft = it },
+                        onCancelReply = { replyTarget = null },
+                        onLoginClick = { navController.navigate("Login screen") },
+                        onSend = {
+                            if (isPostingComment) return@CommentComposerCard
+                            scope.launch {
+                                isPostingComment = true
+                                val res = SocialRepository.postComment(
+                                    context = context,
+                                    mediaType = type,
+                                    mediaId = id,
+                                    mediaTitle = currentMovie.title,
+                                    rawBody = commentDraft,
+                                    parentComment = replyTarget
+                                )
+                                isPostingComment = false
+                                res.onSuccess { created ->
+                                    commentDraft = ""
+                                    replyTarget = null
+                                    comments = listOf(created) + comments
+                                }.onFailure { err ->
+                                    Toast.makeText(context, err.message ?: "Gagal mengirim komentar", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    )
+                }
+
+                when {
+                    commentsLoading -> item(key = "comments_loading") {
+                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = HimeEveAccent, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                    comments.isEmpty() -> item(key = "comments_empty") {
+                        DetailEmptyState(
+                            "Belum ada komentar",
+                            "Jadilah yang pertama berkomentar atau gunakan @username untuk menyebut pengguna lain."
+                        )
+                    }
+                    else -> {
+                        val currentUid = FirebaseAuthRepository.currentUser(context)?.uid
+                        items(comments, key = { it.id }) { comment ->
+                            CommentRowCard(
+                                comment = comment,
+                                isOwn = currentUid != null && comment.authorUid == currentUid,
+                                onLike = {
+                                    scope.launch {
+                                        SocialRepository.toggleCommentLike(context, comment).onSuccess { updated ->
+                                            comments = comments.map { if (it.id == updated.id) updated else it }
+                                        }.onFailure { err ->
+                                            Toast.makeText(context, err.message ?: "Gagal menyukai komentar", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                onReply = {
+                                    replyTarget = comment
+                                    if (!commentDraft.contains("@")) {
+                                        val cleanHandle = comment.authorName.lowercase().replace(Regex("[^a-z0-9_]+"), "")
+                                        if (cleanHandle.isNotBlank()) commentDraft = "@$cleanHandle "
+                                    }
+                                },
+                                onFollowAuthor = {
+                                    scope.launch {
+                                        SocialRepository.toggleFollowUser(context, comment.authorUid, comment.authorName)
+                                            .onSuccess { followed ->
+                                                Toast.makeText(
+                                                    context,
+                                                    if (followed) "Mengikuti ${comment.authorName}" else "Berhenti mengikuti ${comment.authorName}",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                            .onFailure { err ->
+                                                Toast.makeText(context, err.message ?: "Gagal mengikuti", Toast.LENGTH_SHORT).show()
+                                            }
+                                    }
+                                },
+                                onDelete = {
+                                    scope.launch {
+                                        SocialRepository.deleteComment(context, comment).onSuccess {
+                                            comments = comments.filterNot { it.id == comment.id }
+                                        }
+                                    }
+                                },
+                                onReport = {
+                                    reportTargetComment = comment
+                                    reportReason = ""
+                                    showReportDialog = true
                                 }
                             )
                         }
                     }
                 }
-                1 -> {
-                    if (suggestedMovies.isEmpty()) {
-                        item(key = "suggested_empty") {
-                            DetailEmptyState("No suggestions yet", "More titles will appear here as the catalogue loads.")
-                        }
-                    } else {
-                        item(key = "suggested_titles") {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-                                horizontalArrangement = Arrangement.spacedBy(13.dp)
-                            ) {
-                                items(suggestedMovies, key = { "suggested_${it.type}_${it.id}" }) { movie ->
-                                    SuggestedMovieCard(movie) {
-                                        openDetails(navController, movie.type, movie.id)
-                                    }
-                                }
-                            }
+            }
+        }
+    }
+
+    // Synopsis Sheet
+    if (showSynopsisSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showSynopsisSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = HimeEveSurface
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(currentMovie.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = HimeEveInk)
+                if (currentMovie.originalTitle.isNotBlank() && !currentMovie.originalTitle.equals(currentMovie.title, true)) {
+                    Text(currentMovie.originalTitle, color = HimeEveMuted, fontSize = 13.sp)
+                }
+                if (currentMovie.genres.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        currentMovie.genres.forEach { g ->
+                            MetaPillBadge(text = g.title)
                         }
                     }
                 }
-                else -> item(key = "about_content") {
-                    AboutSection(movie = currentMovie)
+                Text(
+                    currentMovie.description.ifBlank { "Sinopsis belum tersedia untuk judul ini." },
+                    color = HimeEveInk,
+                    style = MaterialTheme.typography.bodyMedium,
+                    lineHeight = 22.sp
+                )
+            }
+        }
+    }
+
+    // Full Episodes Sheet (for series when user clicks `Semua / Status >`)
+    if (showAllEpisodesSheet && isSeries) {
+        val currentSeason = state.seasons.getOrNull(selectedSeasonIndex)
+        ModalBottomSheet(
+            onDismissRequest = { showAllEpisodesSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = HimeEveSurface
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    currentSeason?.title?.ifBlank { "Musim ${selectedSeasonIndex + 1}" } ?: "Daftar Episode",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = HimeEveInk
+                )
+                val eps = currentSeason?.episodes.orEmpty()
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    itemsIndexed(eps, key = { idx, e -> "sheet_${e.id}_$idx" }) { index, ep ->
+                        val tracking = EpisodeTrackerManager.trackingFor(
+                            seriesId = id,
+                            seriesTitle = currentMovie.title,
+                            seriesPoster = currentMovie.cover.ifBlank { currentMovie.image },
+                            season = currentSeason!!,
+                            seasonNumber = selectedSeasonIndex + 1,
+                            episode = ep,
+                            episodeNumber = index + 1
+                        )
+                        val progress = state.episodeProgress[tracking.progressKey]
+                        val playable = ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                        EpisodeSheetRow(
+                            episode = ep,
+                            episodeNumber = index + 1,
+                            progress = progress,
+                            playable = playable,
+                            onPlay = {
+                                showAllEpisodesSheet = false
+                                playSources("${currentMovie.title} · ${ep.title}", ep.sources, tracking)
+                            },
+                            onToggleWatched = {
+                                movieViewModel.setEpisodeWatched(context, tracking, progress?.watched != true)
+                            },
+                            onDownload = {
+                                downloadSources("${currentMovie.title} · ${ep.title}", ep.sources, ep.image.ifBlank { currentMovie.cover.ifBlank { currentMovie.image } })
+                            }
+                        )
+                    }
                 }
             }
         }
+    }
+
+    // Report Dialog (Stream or Comment)
+    if (showReportDialog) {
+        val targetC = reportTargetComment
+        AlertDialog(
+            onDismissRequest = { showReportDialog = false },
+            title = { Text(if (targetC != null) "Laporkan Komentar" else "Laporkan Konten / Stream", color = HimeEveInk) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (targetC != null) "Komentar oleh ${targetC.authorName}" else "Jelaskan kendala stream atau metadata pada ${currentMovie.title}.",
+                        color = HimeEveMuted,
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = reportReason,
+                        onValueChange = { reportReason = it.take(300) },
+                        placeholder = { Text("mis. Video tidak bisa diputar / spam") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val reason = reportReason.ifBlank { "Kendala konten" }
+                        scope.launch {
+                            SocialRepository.submitReport(
+                                context = context,
+                                targetType = if (targetC != null) "comment" else "stream",
+                                mediaType = type,
+                                mediaId = id,
+                                mediaTitle = currentMovie.title,
+                                commentId = targetC?.id.orEmpty(),
+                                reason = reason
+                            ).onSuccess {
+                                Toast.makeText(context, "Laporan dikirim. Terima kasih!", Toast.LENGTH_SHORT).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Gagal mengirim laporan", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        showReportDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)
+                ) { Text("Kirim", color = Color.White) }
+            },
+            dismissButton = { TextButton(onClick = { showReportDialog = false }) { Text("Batal", color = HimeEveMuted) } },
+            containerColor = HimeEveSurface
+        )
     }
 
     if (showShareCardDialog) {
@@ -615,20 +1147,28 @@ fun DetailsScreen(
     if (showQualityDialog) {
         AlertDialog(
             onDismissRequest = { showQualityDialog = false },
-            title = { Text("Choose quality", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
+            title = { Text("Pilih Kualitas", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     pendingSources.forEach { source ->
                         Surface(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 showQualityDialog = false
-                                movieViewModel.recordLastWatched(context, currentMovie)
+                                movieViewModel.recordLastWatched(
+                                    context = context,
+                                    movie = currentMovie,
+                                    seasonNumber = pendingEpisodeTracking?.seasonNumber ?: 0,
+                                    episodeNumber = pendingEpisodeTracking?.episodeNumber ?: 0,
+                                    episodeTitle = pendingEpisodeTracking?.episodeTitle.orEmpty()
+                                )
                                 navigateToPlayer(
-                                    navController,
-                                    "$pendingTitle (${source.quality.orEmpty().ifBlank { "Standard" }})",
-                                    source,
-                                    pendingSources,
-                                    pendingEpisodeTracking
+                                    navController = navController,
+                                    title = "$pendingTitle (${source.quality.ifBlank { "HD" }})",
+                                    source = source,
+                                    sources = pendingSources,
+                                    episodeTracking = pendingEpisodeTracking,
+                                    movie = currentMovie,
+                                    officialCategory = officialCategory
                                 )
                                 pendingEpisodeTracking = null
                             },
@@ -637,8 +1177,8 @@ fun DetailsScreen(
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(source.quality.orEmpty().ifBlank { "Standard" }, color = HimeEveInk, style = MaterialTheme.typography.titleSmall)
-                                    Text(source.type.orEmpty().uppercase(), color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+                                    Text(source.quality.ifBlank { "Standard" }, color = HimeEveInk, style = MaterialTheme.typography.titleSmall)
+                                    Text(source.type.uppercase(), color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
                                 }
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = HimeEveAccent)
                             }
@@ -647,7 +1187,7 @@ fun DetailsScreen(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showQualityDialog = false }) { Text("Cancel", color = HimeEveMuted) } },
+            dismissButton = { TextButton(onClick = { showQualityDialog = false }) { Text("Batal", color = HimeEveMuted) } },
             containerColor = HimeEveSurface
         )
     }
@@ -655,10 +1195,10 @@ fun DetailsScreen(
     if (showDownloadQualityDialog) {
         AlertDialog(
             onDismissRequest = { showDownloadQualityDialog = false },
-            title = { Text("Download quality", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
+            title = { Text("Kualitas Unduhan", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Choose a source to save for offline viewing.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Pilih kualitas untuk disimpan ke tontonan offline.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
                     downloadPendingSources.forEach { source ->
                         Surface(
                             modifier = Modifier.fillMaxWidth().clickable {
@@ -676,17 +1216,17 @@ fun DetailsScreen(
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(source.quality.orEmpty().ifBlank { "Auto" }, color = HimeEveInk, style = MaterialTheme.typography.titleSmall)
-                                    Text(source.type.orEmpty().ifBlank { "Auto-detected format" }.uppercase(), color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+                                    Text(source.quality.ifBlank { "Auto" }, color = HimeEveInk, style = MaterialTheme.typography.titleSmall)
+                                    Text(source.type.ifBlank { "VIDEO" }.uppercase(), color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
                                 }
-                                Icon(Icons.Rounded.Download, contentDescription = "Download ${source.quality.orEmpty()}", tint = HimeEveAccent)
+                                Icon(Icons.Rounded.Download, contentDescription = "Download", tint = HimeEveAccent)
                             }
                         }
                     }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showDownloadQualityDialog = false }) { Text("Cancel", color = HimeEveMuted) } },
+            dismissButton = { TextButton(onClick = { showDownloadQualityDialog = false }) { Text("Batal", color = HimeEveMuted) } },
             containerColor = HimeEveSurface
         )
     }
@@ -694,15 +1234,15 @@ fun DetailsScreen(
     if (showCollectionDialog) {
         AlertDialog(
             onDismissRequest = { showCollectionDialog = false },
-            title = { Text("Add to collections", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
+            title = { Text("Koleksi Saya", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Text("Choose the lists this title belongs in.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Tambahkan ke daftar kustom milikmu (Watchlist sudah tersimpan).", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
                     if (collections.isEmpty()) {
-                        Text("You haven't created a collection yet.", color = HimeEveMuted, style = MaterialTheme.typography.bodyMedium)
+                        Text("Belum ada daftar kustom.", color = HimeEveMuted, style = MaterialTheme.typography.bodyMedium)
                     } else {
                         collections.forEach { collection ->
                             val containsMovie = collection.movies.any { it.id == currentMovie.id && it.type == currentMovie.type }
@@ -710,10 +1250,10 @@ fun DetailsScreen(
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     val nowAdded = CustomCollectionManager.toggleMovie(context, collection.id, currentMovie)
                                     refreshCollections()
-                                    android.widget.Toast.makeText(
+                                    Toast.makeText(
                                         context,
-                                        if (nowAdded) "Added to ${collection.name}" else "Removed from ${collection.name}",
-                                        android.widget.Toast.LENGTH_SHORT
+                                        if (nowAdded) "Ditambahkan ke ${collection.name}" else "Dihapus dari ${collection.name}",
+                                        Toast.LENGTH_SHORT
                                     ).show()
                                 },
                                 shape = RoundedCornerShape(13.dp),
@@ -725,11 +1265,11 @@ fun DetailsScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(collection.name, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${collection.movies.size} titles", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+                                        Text("${collection.movies.size} judul", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
                                     }
                                     Icon(
                                         if (containsMovie) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
-                                        contentDescription = if (containsMovie) "In collection" else "Add to collection",
+                                        contentDescription = null,
                                         tint = if (containsMovie) HimeEveAccent else HimeEveMuted
                                     )
                                 }
@@ -744,12 +1284,12 @@ fun DetailsScreen(
                     }) {
                         Icon(Icons.Rounded.Add, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Create new collection", color = HimeEveAccent)
+                        Text("Buat koleksi baru", color = HimeEveAccent)
                     }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showCollectionDialog = false }) { Text("Done", color = HimeEveMuted) } },
+            dismissButton = { TextButton(onClick = { showCollectionDialog = false }) { Text("Selesai", color = HimeEveMuted) } },
             containerColor = HimeEveSurface
         )
     }
@@ -757,15 +1297,14 @@ fun DetailsScreen(
     if (showCreateCollectionDialog) {
         AlertDialog(
             onDismissRequest = { showCreateCollectionDialog = false },
-            title = { Text("New collection", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
+            title = { Text("Koleksi Baru", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Give this list a name.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
-                    androidx.compose.material3.OutlinedTextField(
+                    OutlinedTextField(
                         value = collectionName,
                         onValueChange = { collectionName = it.take(36); collectionNameError = null },
                         singleLine = true,
-                        placeholder = { Text("mis. Film akhir pekan", color = HimeEveMuted) },
+                        placeholder = { Text("mis. Anime Favorit", color = HimeEveMuted) },
                         isError = collectionNameError != null,
                         supportingText = { collectionNameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } }
                     )
@@ -775,364 +1314,341 @@ fun DetailsScreen(
                 Button(onClick = {
                     val created = CustomCollectionManager.createCollection(context, collectionName)
                     if (created == null) {
-                        collectionNameError = "Enter a unique collection name."
+                        collectionNameError = "Masukkan nama koleksi yang unik."
                     } else {
                         CustomCollectionManager.toggleMovie(context, created.id, currentMovie)
                         refreshCollections()
                         showCreateCollectionDialog = false
-                        android.widget.Toast.makeText(context, "Added to ${created.name}", android.widget.Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Ditambahkan ke ${created.name}", Toast.LENGTH_SHORT).show()
                     }
                 }, colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)) {
-                    Text("Create and add", color = Color.White)
+                    Text("Buat", color = Color.White)
                 }
             },
-            dismissButton = { TextButton(onClick = { showCreateCollectionDialog = false }) { Text("Cancel", color = HimeEveMuted) } },
+            dismissButton = { TextButton(onClick = { showCreateCollectionDialog = false }) { Text("Batal", color = HimeEveMuted) } },
             containerColor = HimeEveSurface
         )
     }
 }
 
 @Composable
-private fun DetailHero(
-    movie: Movie,
-    isInWatchlist: Boolean,
-    detailMeta: String,
-    playEnabled: Boolean,
-    onBack: () -> Unit,
-    onWatchlist: () -> Unit,
-    onCollections: () -> Unit,
-    onShare: () -> Unit,
-    onPlay: () -> Unit,
-    onDownload: () -> Unit
-) {
-    Box(Modifier.fillMaxWidth().height(438.dp).background(Color(0xFFEAECEF))) {
-        com.himeeve.app.ui.components.HimeEvePoster(
-            title = movie.title,
-            posterUrl = movie.cover.orEmpty().ifBlank { movie.image.orEmpty() },
-            year = movie.year,
-            category = movie.genres.firstOrNull()?.title.orEmpty(),
-            type = movie.type,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
+private fun LokLokDetailTab(title: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = title,
+            color = if (selected) HimeEveInk else HimeEveMuted,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 15.sp
         )
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.42f),
-                    0.34f to Color.Black.copy(alpha = 0.18f),
-                    0.62f to Color.Black.copy(alpha = 0.50f),
-                    1f to Color.Black.copy(alpha = 0.94f)
-                )
-            )
+            modifier = Modifier
+                .width(22.dp)
+                .height(3.dp)
+                .clip(CircleShape)
+                .background(if (selected) HimeEveAccent else Color.Transparent)
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    }
+}
+
+@Composable
+private fun MetaPillBadge(
+    text: String,
+    textColor: Color = HimeEveMuted,
+    fontWeight: FontWeight = FontWeight.Medium
+) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = HimeEveSurfaceSoft,
+        border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.55f))
+    ) {
+        Text(
+            text = text,
+            color = textColor,
+            fontSize = 11.sp,
+            fontWeight = fontWeight,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun LokLokActionButton(
+    icon: ImageVector,
+    label: String,
+    tint: Color = HimeEveInk,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (enabled) tint else HimeEveMuted.copy(alpha = 0.45f),
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = label,
+            color = if (enabled) HimeEveInk else HimeEveMuted.copy(alpha = 0.5f),
+            fontSize = 12.sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun LokLokRecommendationRow(movie: Movie, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(126.dp)
+                .height(74.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(HimeEveSurfaceSoft)
         ) {
-            HeroIconButton(
-                icon = { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) },
-                onClick = onBack
+            HimeEvePoster(
+                title = movie.title,
+                posterUrl = movie.cover.ifBlank { movie.image },
+                year = movie.year,
+                category = movie.genres.firstOrNull()?.title.orEmpty(),
+                type = movie.type,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                HeroIconButton(
-                    icon = { Icon(Icons.Rounded.CollectionsBookmark, contentDescription = "Add to collection", tint = Color.White) },
-                    onClick = onCollections
-                )
-                HeroIconButton(
-                    icon = { Icon(Icons.Rounded.Share, contentDescription = "Create share card", tint = Color.White) },
-                    onClick = onShare
-                )
-                HeroIconButton(
-                    icon = {
-                        Icon(
-                            if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                            contentDescription = if (isInWatchlist) "Remove from Watchlist" else "Add to Watchlist",
-                            tint = if (isInWatchlist) HimeEveAccent else Color.White
-                        )
-                    },
-                    onClick = onWatchlist
+            Surface(
+                modifier = Modifier.align(Alignment.BottomStart).padding(5.dp),
+                color = Color.Black.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(4.dp)
+            ) {
+                Text(
+                    text = if (movie.type == "serie") "Serial" else "HD",
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                 )
             }
         }
-        Column(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .padding(horizontal = 25.dp).padding(bottom = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
-                movie.title,
-                color = Color.White,
-                style = MaterialTheme.typography.headlineMedium,
+                text = movie.title,
+                color = HimeEveInk,
                 fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (movie.originalTitle.isNotBlank() && !movie.originalTitle.equals(movie.title, ignoreCase = true)) {
-                Text(
-                    movie.originalTitle,
-                    color = Color.White.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            val dotMeta = buildList {
+                movie.genres.take(3).forEach { add(it.title) }
+                if (movie.year > 0) add(movie.year.toString())
+            }.distinct().joinToString(" · ").ifBlank { "Siap Tonton" }
+            Text(
+                text = dotMeta,
+                color = HimeEveMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun EpisodeSheetRow(
+    episode: Episode,
+    episodeNumber: Int,
+    progress: EpisodeProgress?,
+    playable: Boolean,
+    onPlay: () -> Unit,
+    onToggleWatched: () -> Unit,
+    onDownload: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(HimeEveSurfaceSoft)
+            .clickable(enabled = playable, onClick = onPlay)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("EPISODE $episodeNumber", color = HimeEveAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(episode.title, color = HimeEveInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (progress != null && progress.durationMs > 0L) {
+                LinearProgressIndicator(
+                    progress = { progress.progressFraction },
+                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                    color = HimeEveAccent,
+                    trackColor = HimeEveLine
                 )
             }
-            if (movie.description.orEmpty().isNotBlank()) {
-                Text(
-                    movie.description.orEmpty().trim(),
-                    color = Color.White.copy(alpha = 0.80f),
-                    style = MaterialTheme.typography.bodySmall,
-                    lineHeight = 18.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (movie.year > 0) HeroMeta(movie.year.toString(), Icons.Rounded.DateRange)
-                movie.duration?.takeIf { it.isNotBlank() }?.let { HeroMeta(it, Icons.Rounded.Schedule) }
-                if (movie.episodeCount > 0) HeroMeta("${movie.episodeCount} Ep", Icons.Rounded.Tv)
-                if (movie.imdb > 0.0 && movie.imdb < 10.0) HeroMeta(String.format("%.1f", movie.imdb), Icons.Rounded.Star, HimeEveRating)
-                val statusText = movie.status.takeIf { it.isNotBlank() } ?: detailMeta
-                HeroMeta(statusText, null)
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(13.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = onPlay,
-                    enabled = playEnabled,
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(25.dp),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 0.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = HimeEveAccent,
-                        contentColor = Color.White,
-                        disabledContainerColor = Color(0xFF334155).copy(alpha = 0.72f),
-                        disabledContentColor = Color.White.copy(alpha = 0.88f)
-                    )
-                ) {
-                    Icon(
-                        if (playEnabled) Icons.Rounded.PlayArrow else Icons.Rounded.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (playEnabled) "Putar Sekarang" else "Belum Ada Stream", fontWeight = FontWeight.SemiBold)
-                }
-                IconButton(
-                    onClick = onDownload,
-                    enabled = playEnabled,
-                    modifier = Modifier.size(48.dp).clip(CircleShape).background(Color.White)
-                ) {
-                    Icon(
-                        Icons.Rounded.Download,
-                        contentDescription = "Download",
-                        tint = if (playEnabled) HimeEveAccent else HimeEveMuted,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
+        }
+        IconButton(onClick = onToggleWatched) {
+            Icon(
+                if (progress?.watched == true) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
+                contentDescription = "Tandai ditonton",
+                tint = if (progress?.watched == true) HimeEveAccent else HimeEveMuted
+            )
+        }
+        if (playable) {
+            IconButton(onClick = onDownload) {
+                Icon(Icons.Rounded.Download, contentDescription = "Unduh episode", tint = HimeEveInk)
             }
         }
     }
 }
 
 @Composable
-private fun HeroIconButton(icon: @Composable () -> Unit, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.38f))
-    ) { icon() }
-}
-
-@Composable
-private fun HeroMeta(value: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, tint: Color = Color.White) {
-    Row(
-        modifier = Modifier.padding(horizontal = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-        Text(value, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-    }
-}
-
-@Composable
-private fun MovieSourcesSection(
-    sources: List<Source>,
-    officialCategory: String = "film",
-    isResolving: Boolean = false,
-    onPlay: (Source) -> Unit,
-    onDownload: (Source) -> Unit,
-    onOpenExternal: (String) -> Unit = {}
+private fun CommentComposerCard(
+    draft: String,
+    replyTarget: CommentItem?,
+    isPosting: Boolean,
+    isSignedIn: Boolean,
+    onDraftChange: (String) -> Unit,
+    onCancelReply: () -> Unit,
+    onLoginClick: () -> Unit,
+    onSend: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = HimeEveSurface,
+        border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.7f))
     ) {
-        Text("Ketersediaan & Stream", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
-        Text(
-            if (sources.isNotEmpty()) "Sumber streaming aktif siap diputar atau diunduh."
-            else "Hanya metadata yang tersedia. Sumber streaming langsung belum tersedia.",
-            style = MaterialTheme.typography.bodySmall,
-            color = HimeEveMuted
-        )
-        if (isResolving && sources.isEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = HimeEveAccent)
-                Text("Memeriksa ketersediaan stream…", style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted)
-            }
-        } else if (sources.isEmpty()) {
-            DetailEmptyState(
-                "Sumber streaming belum tersedia",
-                "Judul ini baru memiliki informasi metadata (sinopsis, rating, dan detail rilis). Cek platform Tonton Resmi di bawah jika tersedia."
-            )
-        } else {
-            sources.forEach { source ->
-                Surface(
-                    color = HimeEveSurface,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!isSignedIn) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Masuk untuk ikut berkomentar & berinteraksi.", color = HimeEveMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onLoginClick) { Text("Masuk", color = HimeEveAccent, fontWeight = FontWeight.Bold) }
+                }
+            } else {
+                if (replyTarget != null) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 15.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(HimeEveAccentSoft).padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(source.quality.orEmpty().ifBlank { "Standard" }, color = HimeEveInk, style = MaterialTheme.typography.titleSmall)
-                            Text(source.type.orEmpty().ifBlank { "Video" }.uppercase(), color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
-                        }
-                        TextButton(onClick = { onPlay(source) }) { Text("Play", color = HimeEveAccent) }
-                        IconButton(onClick = { onDownload(source) }) {
-                            Icon(Icons.Rounded.Download, contentDescription = "Download ${source.quality.orEmpty()}", tint = HimeEveMuted)
+                        Text("Membalas ${replyTarget.authorName}", color = HimeEveAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        IconButton(onClick = onCancelReply, modifier = Modifier.size(20.dp)) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Batal balas", tint = HimeEveAccent, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        OfficialWatchPlatformsSection(category = officialCategory, onOpenUrl = onOpenExternal)
-    }
-}
-
-@Composable
-private fun OfficialWatchPlatformsSection(
-    category: String,
-    onOpenUrl: (String) -> Unit
-) {
-    val platforms = remember(category) { OfficialWatchPlatforms.byCategory(category) }
-    if (platforms.isEmpty()) return
-    val catLabel = when (category.lowercase()) {
-        "tokusatsu" -> "Tokusatsu"
-        "anime" -> "Anime"
-        else -> "Film"
-    }
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
-        Text("Tonton Resmi · $catLabel", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
-        Text("Tautan platform resmi yang tersedia untuk kategori ini.", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
-        platforms.take(8).forEach { platform ->
-            Surface(
-                color = HimeEveSurfaceSoft,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().clickable { onOpenUrl(platform.url) }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(platform.name, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${platform.region} · ${platform.note}", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(
-                        if (platform.freeTier) "Gratis" else "Buka",
-                        color = HimeEveAccent,
-                        style = MaterialTheme.typography.labelMedium
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { onDraftChange(it.take(500)) },
+                        placeholder = { Text("Tulis komentar... (gunakan @username)", fontSize = 13.sp) },
+                        modifier = Modifier.weight(1f),
+                        maxLines = 3
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AboutSection(movie: Movie) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(17.dp)
-    ) {
-        Text("Tentang", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-        if (movie.description.orEmpty().isNotBlank()) {
-            Text(movie.description.orEmpty().trim(), style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted, lineHeight = 23.sp)
-        }
-        if (movie.genres.orEmpty().isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Genres", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(movie.genres.orEmpty(), key = { it.id }) { genre ->
-                        Surface(color = HimeEveSurfaceSoft, shape = RoundedCornerShape(9.dp)) {
-                            Text(genre.title, color = HimeEveMuted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+                    IconButton(
+                        onClick = onSend,
+                        enabled = !isPosting && draft.isNotBlank()
+                    ) {
+                        if (isPosting) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = HimeEveAccent)
+                        } else {
+                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Kirim", tint = if (draft.isNotBlank()) HimeEveAccent else HimeEveMuted)
                         }
                     }
                 }
             }
         }
-        if (movie.country.orEmpty().isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Country", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
-                Text(movie.country.orEmpty().joinToString(" · ") { it.title }, style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (movie.year > 0) DetailFact("Release year", movie.year.toString(), Modifier.weight(1f))
-            movie.duration?.takeIf { it.isNotBlank() }?.let { DetailFact("Duration", it, Modifier.weight(1f)) }
-            if (movie.imdb > 0.0 && movie.imdb < 10.0) DetailFact("IMDb", String.format("%.1f / 10", movie.imdb), Modifier.weight(1f))
-        }
     }
 }
 
 @Composable
-private fun DetailFact(label: String, value: String, modifier: Modifier = Modifier) {
+private fun CommentRowCard(
+    comment: CommentItem,
+    isOwn: Boolean,
+    onLike: () -> Unit,
+    onReply: () -> Unit,
+    onFollowAuthor: () -> Unit,
+    onDelete: () -> Unit,
+    onReport: () -> Unit
+) {
     Surface(
-        modifier = modifier,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+        shape = RoundedCornerShape(14.dp),
         color = HimeEveSurface,
-        shape = RoundedCornerShape(13.dp)
+        border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.55f))
     ) {
-        Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(value, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(label, color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
-        }
-    }
-}
-
-@Composable
-private fun SuggestedMovieCard(movie: Movie, onClick: () -> Unit) {
-    Column(modifier = Modifier.width(132.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        com.himeeve.app.ui.components.HimeEvePoster(
-            title = movie.title,
-            posterUrl = movie.image.orEmpty().ifBlank { movie.cover.orEmpty() },
-            year = movie.year,
-            category = movie.genres.firstOrNull()?.title.orEmpty(),
-            type = movie.type,
-            modifier = Modifier.fillMaxWidth().height(198.dp).clip(RoundedCornerShape(13.dp)).background(HimeEveSurfaceSoft),
-            contentScale = ContentScale.Crop
-        )
-        Text(movie.title, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (movie.imdb > 0.0) Text("★ ${String.format("%.1f", movie.imdb)}", color = HimeEveRating, style = MaterialTheme.typography.labelSmall)
-            if (movie.year > 0) Text(movie.year.toString(), color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(30.dp).clip(CircleShape).background(HimeEveAccent), contentAlignment = Alignment.Center) {
+                    Text(comment.authorName.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(comment.authorName, color = HimeEveInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(formatRelativeTime(comment.createdAtMs), color = HimeEveMuted, fontSize = 11.sp)
+                }
+                if (!isOwn) {
+                    IconButton(onClick = onFollowAuthor, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.PersonAdd, contentDescription = "Ikuti", tint = HimeEveAccent, modifier = Modifier.size(17.dp))
+                    }
+                } else {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus", tint = HimeEveMuted, modifier = Modifier.size(17.dp))
+                    }
+                }
+            }
+            if (comment.replyToName.isNotBlank()) {
+                Text("Membalas @${comment.replyToName}", color = HimeEveAccent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            }
+            Text(comment.body, color = HimeEveInk, fontSize = 13.sp, lineHeight = 19.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(
+                    modifier = Modifier.clickable(onClick = onLike).padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        if (comment.likedByMe) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = "Like",
+                        tint = if (comment.likedByMe) Color(0xFFEF4444) else HimeEveMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(comment.likeCount.toString(), color = HimeEveMuted, fontSize = 12.sp)
+                }
+                Row(
+                    modifier = Modifier.clickable(onClick = onReply).padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = "Balas", tint = HimeEveMuted, modifier = Modifier.size(16.dp))
+                    Text("Balas", color = HimeEveMuted, fontSize = 12.sp)
+                }
+                if (!isOwn) {
+                    Row(
+                        modifier = Modifier.clickable(onClick = onReport).padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Rounded.Flag, contentDescription = "Laporkan", tint = HimeEveMuted, modifier = Modifier.size(14.dp))
+                        Text("Laporkan", color = HimeEveMuted, fontSize = 12.sp)
+                    }
+                }
+            }
         }
     }
 }
@@ -1149,290 +1665,19 @@ private fun DetailEmptyState(title: String, message: String) {
     }
 }
 
-@Composable
-private fun SeasonsSection(
-    seriesId: Int,
-    seriesTitle: String,
-    seriesPoster: String,
-    seasons: List<Season>,
-    progress: Map<String, EpisodeProgress>,
-    remindersEnabled: Boolean,
-    onReminderToggle: () -> Unit,
-    onEpisodePlayClick: (EpisodeTrackingLaunch, List<Source>) -> Unit,
-    onEpisodeMarked: (EpisodeTrackingLaunch, Boolean) -> Unit,
-    onEpisodeDownloadClick: (String, List<Source>, String) -> Unit
-) {
-    var selectedSeasonIndex by remember(seasons) { mutableIntStateOf(0) }
-    var expanded by remember { mutableStateOf(false) }
-    val currentSeason = seasons.getOrNull(selectedSeasonIndex)
-    val allEpisodes = remember(seriesId, seasons, seriesTitle, seriesPoster, progress) {
-        seasons.flatMapIndexed { seasonIndex, season ->
-            season.episodes.mapIndexed { episodeIndex, episode ->
-                val tracking = EpisodeTrackerManager.trackingFor(
-                    seriesId = seriesId,
-                    seriesTitle = seriesTitle,
-                    seriesPoster = seriesPoster,
-                    season = season,
-                    seasonNumber = seasonIndex + 1,
-                    episode = episode,
-                    episodeNumber = episodeIndex + 1
-                )
-                EpisodeQueueItem(tracking, episode, progress[tracking.progressKey])
-            }
-        }
-    }
-    val watchedCount = allEpisodes.count { it.progress?.watched == true }
-    val nextEpisodeIndex = EpisodeTrackerRules.chooseNextEpisodeIndex(
-        playable = allEpisodes.map { item -> item.episode.sources.orEmpty().any { source ->
-            source.url.orEmpty().startsWith("http://", true) || source.url.orEmpty().startsWith("https://", true)
-        } },
-        watched = allEpisodes.map { it.progress?.watched == true },
-        positionsMs = allEpisodes.map { it.progress?.positionMs ?: 0L },
-        updatedAtMs = allEpisodes.map { it.progress?.updatedAt ?: 0L },
-        allowReplay = false
-    )
-    val nextEpisode = nextEpisodeIndex?.let(allEpisodes::getOrNull)
-
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 15.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        // The tracker summary is derived from actual playback checkpoints, not from
-        // which episode card was last tapped.
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            color = HimeEveSurface,
-            shape = RoundedCornerShape(17.dp)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("EPISODE TRACKER", color = HimeEveAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (allEpisodes.isEmpty()) "No episodes yet" else "$watchedCount of ${allEpisodes.size} episodes watched",
-                            color = HimeEveInk,
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                    }
-                    if (allEpisodes.isNotEmpty()) {
-                        Text("${(watchedCount * 100 / allEpisodes.size).coerceIn(0, 100)}%", color = HimeEveAccent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                LinearProgressIndicator(
-                    progress = { if (allEpisodes.isEmpty()) 0f else (watchedCount.toFloat() / allEpisodes.size).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                    color = HimeEveAccent,
-                    trackColor = HimeEveSurfaceSoft
-                )
-                if (nextEpisode != null) {
-                    val tracking = nextEpisode.tracking
-                    val episode = nextEpisode.episode
-                    val saved = nextEpisode.progress
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            val canResume = saved != null && !saved.watched && saved.positionMs > 0L
-                            Text(if (canResume) "CONTINUE WATCHING" else "UP NEXT", color = HimeEveAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            Text(
-                                "S${tracking.seasonNumber} · E${tracking.episodeNumber}  ${episode.title}",
-                                color = HimeEveInk,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (saved != null && saved.durationMs > 0L) {
-                                Text("${(saved.progressFraction * 100).toInt()}% watched", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        Button(
-                            onClick = { onEpisodePlayClick(tracking, episode.sources.orEmpty()) },
-                            enabled = episode.sources.orEmpty().any { it.url.startsWith("http://", true) || it.url.startsWith("https://", true) },
-                            colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (saved != null && !saved.watched && saved.positionMs > 0L) "Resume" else "Play", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                } else if (allEpisodes.isNotEmpty()) {
-                    val hasPlayableEpisodes = allEpisodes.any { item -> item.episode.sources.orEmpty().any { source ->
-                        source.url.orEmpty().startsWith("http://", true) || source.url.orEmpty().startsWith("https://", true)
-                    } }
-                    Text(
-                        if (hasPlayableEpisodes) "You're all caught up. Every playable episode is marked as watched."
-                        else "No playable episode sources are available right now.",
-                        color = HimeEveMuted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            color = HimeEveSurface,
-            shape = RoundedCornerShape(15.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    if (remindersEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
-                    contentDescription = null,
-                    tint = if (remindersEnabled) HimeEveAccent else HimeEveMuted,
-                    modifier = Modifier.size(21.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("New episode reminders", color = HimeEveInk, style = MaterialTheme.typography.labelLarge)
-                    Text("Checks the catalogue for newly listed episodes and seasons about every 12 hours", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                }
-                Switch(checked = remindersEnabled, onCheckedChange = { onReminderToggle() })
-            }
-        }
-
-        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-            Surface(
-                color = HimeEveSurfaceSoft,
-                shape = RoundedCornerShape(13.dp),
-                modifier = Modifier.clickable { expanded = true }
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(currentSeason?.title?.ifBlank { "Season ${selectedSeasonIndex + 1}" } ?: "Season 1", color = HimeEveInk, style = MaterialTheme.typography.labelLarge)
-                    Text("⌄", color = HimeEveInk, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                seasons.forEachIndexed { index, season ->
-                    DropdownMenuItem(
-                        text = { Text(season.title.ifBlank { "Season ${index + 1}" }) },
-                        onClick = { selectedSeasonIndex = index; expanded = false }
-                    )
-                }
-            }
-        }
-
-        if (currentSeason != null && currentSeason.episodes.isNotEmpty()) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                currentSeason.episodes.forEachIndexed { index, episode ->
-                    val tracking = EpisodeTrackerManager.trackingFor(
-                        seriesId = seriesId,
-                        seriesTitle = seriesTitle,
-                        seriesPoster = seriesPoster,
-                        season = currentSeason,
-                        seasonNumber = selectedSeasonIndex + 1,
-                        episode = episode,
-                        episodeNumber = index + 1
-                    )
-                    val savedProgress = progress[tracking.progressKey]
-                    val isNext = nextEpisode?.tracking?.progressKey == tracking.progressKey
-                    EpisodeCard(
-                        episode = episode,
-                        episodeNumber = index + 1,
-                        progress = savedProgress,
-                        isNext = isNext,
-                        onPlayClick = { onEpisodePlayClick(tracking, episode.sources.orEmpty()) },
-                        onMarkWatched = { onEpisodeMarked(tracking, savedProgress?.watched != true) },
-                        onDownloadClick = { onEpisodeDownloadClick(episode.title, episode.sources.orEmpty(), episode.image.orEmpty()) }
-                    )
-                }
-            }
-        } else {
-            DetailEmptyState("No episodes in this season", "Choose another season or check again later.")
-        }
-    }
-}
-
-@Composable
-private fun EpisodeCard(
-    episode: Episode,
-    episodeNumber: Int,
-    progress: EpisodeProgress?,
-    isNext: Boolean,
-    onPlayClick: () -> Unit,
-    onMarkWatched: () -> Unit,
-    onDownloadClick: () -> Unit
-) {
-    val playableSources = episode.sources.orEmpty().filter { source ->
-        source.url.orEmpty().startsWith("http://", ignoreCase = true) || source.url.orEmpty().startsWith("https://", ignoreCase = true)
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(HimeEveSurface)
-            .clickable(enabled = playableSources.isNotEmpty(), onClick = onPlayClick)
-            .padding(9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(116.dp, 76.dp).clip(RoundedCornerShape(10.dp)).background(HimeEveSurfaceSoft),
-            contentAlignment = Alignment.Center
-        ) {
-            if (episode.image.orEmpty().isNotBlank()) {
-                AsyncImage(episode.image.orEmpty(), contentDescription = episode.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f)))
-            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("EPISODE $episodeNumber", color = HimeEveAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                if (isNext && progress?.watched != true) {
-                    Text("UP NEXT", color = HimeEveAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                }
-            }
-            Text(episode.title, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            episode.duration?.takeIf { it.isNotBlank() }?.let { Text(it, color = HimeEveMuted, style = MaterialTheme.typography.labelSmall) }
-            when {
-                progress?.watched == true -> Text("Watched", color = HimeEveAccent, style = MaterialTheme.typography.labelSmall)
-                progress != null && progress.positionMs > 0L -> {
-                    Text("Continue · ${(progress.progressFraction * 100).toInt()}%", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
-                    if (progress.durationMs > 0L) {
-                        LinearProgressIndicator(
-                            progress = { progress.progressFraction },
-                            modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
-                            color = HimeEveAccent,
-                            trackColor = HimeEveSurfaceSoft
-                        )
-                    }
-                }
-                playableSources.isEmpty() -> Text("Info / Trailer", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            IconButton(onClick = onMarkWatched) {
-                Icon(
-                    if (progress?.watched == true) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
-                    contentDescription = if (progress?.watched == true) "Mark as unwatched" else "Mark as watched",
-                    tint = if (progress?.watched == true) HimeEveAccent else HimeEveMuted
-                )
-            }
-            if (playableSources.isNotEmpty()) {
-                IconButton(onClick = onDownloadClick) {
-                    Icon(Icons.Rounded.Download, contentDescription = "Download episode", tint = HimeEveInk)
-                }
-            }
-        }
-    }
-}
-
 private fun navigateToPlayer(
     navController: NavController,
     title: String,
     source: Source,
     sources: List<Source> = listOf(source),
-    episodeTracking: EpisodeTrackingLaunch? = null
+    episodeTracking: EpisodeTrackingLaunch? = null,
+    movie: Movie? = null,
+    officialCategory: String = "film"
 ) {
-    val streamUrl = source.url.orEmpty().trim()
+    val streamUrl = source.url.trim()
     if (!streamUrl.startsWith("http://", ignoreCase = true) && !streamUrl.startsWith("https://", ignoreCase = true)) return
     val validSources = sources.filter {
-        it.url.orEmpty().startsWith("http://", ignoreCase = true) || it.url.orEmpty().startsWith("https://", ignoreCase = true)
+        it.url.startsWith("http://", ignoreCase = true) || it.url.startsWith("https://", ignoreCase = true)
     }
     val sourcesJson = org.json.JSONArray().apply {
         validSources.forEach { item ->
@@ -1444,6 +1689,18 @@ private fun navigateToPlayer(
             })
         }
     }.toString()
+    val historyJson = movie?.let { m ->
+        org.json.JSONObject().apply {
+            put("id", m.id)
+            put("type", m.type)
+            put("title", m.title)
+            put("poster", m.image)
+            put("cover", m.cover)
+            put("category", officialCategory)
+            put("seasonNumber", episodeTracking?.seasonNumber ?: 0)
+            put("episodeNumber", episodeTracking?.episodeNumber ?: 0)
+        }.toString()
+    }
     navController.currentBackStackEntry?.savedStateHandle?.apply {
         set("himeeve_player_title", title)
         set("himeeve_player_url", streamUrl)
@@ -1451,6 +1708,8 @@ private fun navigateToPlayer(
         set("himeeve_player_offline", false)
         if (episodeTracking == null) remove<String>("himeeve_episode_tracking")
         else set("himeeve_episode_tracking", episodeTracking.toJson())
+        if (historyJson == null) remove<String>("himeeve_history_movie_json")
+        else set("himeeve_history_movie_json", historyJson)
     }
     navController.navigate("Player screen")
 }

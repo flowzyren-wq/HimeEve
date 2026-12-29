@@ -121,6 +121,8 @@ import java.util.Locale
 import com.himeeve.app.utils.SubtitleFileSupport
 import com.himeeve.app.utils.EpisodeTrackingLaunch
 import com.himeeve.app.utils.EpisodeTrackerManager
+import com.himeeve.app.utils.WatchHistoryManager
+import com.himeeve.app.data.FirestoreSyncRepository
 import com.himeeve.app.viewModel.MovieViewModel
 
 private val PlaybackSpeeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
@@ -172,12 +174,18 @@ fun PlayerScreen(
     availableSourcesJson: String,
     isOfflinePlayback: Boolean = false,
     episodeTrackingJson: String = "",
+    historyMetadataJson: String = "",
     movieViewModel: MovieViewModel? = null
 ) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     val title = encodedTitle.ifBlank { "HimeEve" }
     val fallbackUrl = encodedUrl.trim()
+
+    val historyMeta = remember(historyMetadataJson) {
+        if (historyMetadataJson.isBlank()) null
+        else runCatching { org.json.JSONObject(historyMetadataJson) }.getOrNull()
+    }
 
     val availableSources = remember(availableSourcesJson, fallbackUrl) {
         val parsed = runCatching {
@@ -225,23 +233,37 @@ fun PlayerScreen(
     val episodeTracking = remember(episodeTrackingJson) {
         EpisodeTrackingLaunch.fromJson(episodeTrackingJson)
     }
-    var episodeProgressLoaded by remember(episodeTracking?.progressKey) {
-        mutableStateOf(episodeTracking == null)
+    var episodeProgressLoaded by remember(episodeTracking?.progressKey, historyMetadataJson) {
+        mutableStateOf(episodeTracking == null && historyMeta == null)
     }
-    var resumePosition by remember(episodeTracking?.progressKey) {
+    var resumePosition by remember(episodeTracking?.progressKey, historyMetadataJson) {
         mutableLongStateOf(0L)
     }
-    LaunchedEffect(episodeTracking?.progressKey) {
+    LaunchedEffect(episodeTracking?.progressKey, historyMetadataJson) {
         val tracking = episodeTracking
-        if (tracking == null) {
+        val hMeta = historyMeta
+        if (tracking == null && hMeta == null) {
             episodeProgressLoaded = true
             return@LaunchedEffect
         }
         episodeProgressLoaded = false
-        val saved = withContext(Dispatchers.IO) {
-            EpisodeTrackerManager.getProgress(context.applicationContext, tracking.progressKey)
+        val loadedPos = withContext(Dispatchers.IO) {
+            if (tracking != null) {
+                val saved = EpisodeTrackerManager.getProgress(context.applicationContext, tracking.progressKey)
+                val epPos = saved?.takeUnless { it.watched }?.positionMs ?: 0L
+                if (epPos > 0L) epPos
+                else WatchHistoryManager.getResumePositionMs(
+                    context.applicationContext, tracking.seriesId, "serie", tracking.seasonNumber, tracking.episodeNumber
+                )
+            } else if (hMeta != null) {
+                WatchHistoryManager.getResumePositionMs(
+                    context.applicationContext,
+                    hMeta.optInt("id", 0),
+                    hMeta.optString("type", "movie")
+                )
+            } else 0L
         }
-        resumePosition = saved?.takeUnless { it.watched }?.positionMs ?: 0L
+        resumePosition = loadedPos
         episodeProgressLoaded = true
     }
 
@@ -454,20 +476,69 @@ fun PlayerScreen(
         }
     }
 
+    fun persistHistorySnapshot(pos: Long, dur: Long, completed: Boolean, capturedAt: Long) {
+        val hMeta = historyMeta
+        val tracking = episodeTracking
+        val entry = when {
+            hMeta != null -> WatchHistoryManager.recordPlayback(
+                context = context.applicationContext,
+                id = hMeta.optInt("id", 0),
+                type = hMeta.optString("type", "movie"),
+                title = hMeta.optString("title", title),
+                posterUrl = hMeta.optString("poster", ""),
+                coverUrl = hMeta.optString("cover", ""),
+                category = hMeta.optString("category", "film"),
+                seasonNumber = tracking?.seasonNumber ?: hMeta.optInt("seasonNumber", 0),
+                episodeNumber = tracking?.episodeNumber ?: hMeta.optInt("episodeNumber", 0),
+                episodeTitle = tracking?.episodeTitle.orEmpty(),
+                positionMs = if (completed && dur > 0L) dur else pos,
+                durationMs = dur,
+                capturedAtMs = capturedAt
+            )
+            tracking != null -> WatchHistoryManager.recordPlayback(
+                context = context.applicationContext,
+                id = tracking.seriesId,
+                type = "serie",
+                title = tracking.seriesTitle,
+                posterUrl = tracking.seriesPoster,
+                coverUrl = tracking.seriesPoster,
+                category = "anime",
+                seasonNumber = tracking.seasonNumber,
+                episodeNumber = tracking.episodeNumber,
+                episodeTitle = tracking.episodeTitle,
+                positionMs = if (completed && dur > 0L) dur else pos,
+                durationMs = dur,
+                capturedAtMs = capturedAt
+            )
+            else -> null
+        }
+        if (entry != null) {
+            runCatching {
+                kotlinx.coroutines.runBlocking {
+                    FirestoreSyncRepository.syncWatchHistoryEntry(context.applicationContext, entry)
+                }
+            }
+        }
+    }
+
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
                 if (!playing) {
-                    episodeTracking?.let { tracking ->
-                        val checkpointPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
-                        val checkpointDuration = exoPlayer.duration.coerceAtLeast(0L)
-                        val capturedAt = System.currentTimeMillis()
-                        coroutineScope.launch(Dispatchers.IO) {
+                    val checkpointPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    val checkpointDuration = exoPlayer.duration.coerceAtLeast(0L)
+                    val capturedAt = System.currentTimeMillis()
+                    coroutineScope.launch(Dispatchers.IO) {
+                        episodeTracking?.let { tracking ->
                             EpisodeTrackerManager.recordPlayback(
                                 context.applicationContext, tracking, checkpointPosition, checkpointDuration,
                                 capturedAtMs = capturedAt
                             )
+                        }
+                        persistHistorySnapshot(checkpointPosition, checkpointDuration, completed = false, capturedAt = capturedAt)
+                        withContext(Dispatchers.Main) {
+                            movieViewModel?.loadWatchHistory(context)
                         }
                     }
                 }
@@ -517,18 +588,20 @@ fun PlayerScreen(
                 }
                 if (playbackState == Player.STATE_ENDED) {
                     isPlaying = false
-                    episodeTracking?.let { tracking ->
-                        val checkpointPosition = exoPlayer.duration.coerceAtLeast(exoPlayer.currentPosition).coerceAtLeast(0L)
-                        val checkpointDuration = exoPlayer.duration.coerceAtLeast(0L)
-                        val capturedAt = System.currentTimeMillis()
-                        coroutineScope.launch(Dispatchers.IO) {
+                    val checkpointPosition = exoPlayer.duration.coerceAtLeast(exoPlayer.currentPosition).coerceAtLeast(0L)
+                    val checkpointDuration = exoPlayer.duration.coerceAtLeast(0L)
+                    val capturedAt = System.currentTimeMillis()
+                    coroutineScope.launch(Dispatchers.IO) {
+                        episodeTracking?.let { tracking ->
                             EpisodeTrackerManager.recordPlayback(
                                 context.applicationContext, tracking, checkpointPosition, checkpointDuration,
                                 completed = true, capturedAtMs = capturedAt
                             )
-                            withContext(Dispatchers.Main) {
-                                movieViewModel?.refreshEpisodeProgress(context, tracking.seriesId)
-                            }
+                        }
+                        persistHistorySnapshot(checkpointPosition, checkpointDuration, completed = true, capturedAt = capturedAt)
+                        withContext(Dispatchers.Main) {
+                            episodeTracking?.let { movieViewModel?.refreshEpisodeProgress(context, it.seriesId) }
+                            movieViewModel?.loadWatchHistory(context)
                         }
                     }
                 }
@@ -570,23 +643,24 @@ fun PlayerScreen(
         }
         exoPlayer.addListener(listener)
         onDispose {
-            episodeTracking?.let { tracking ->
-                // Capture player values before release, then serialize the final checkpoint
-                // on IO. Do not JSON-encode the complete progress store on the UI thread.
-                val finalPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
-                val finalDuration = exoPlayer.duration.coerceAtLeast(0L)
-                val completed = exoPlayer.playbackState == Player.STATE_ENDED
-                val capturedAt = System.currentTimeMillis()
-                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val finalPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val finalDuration = exoPlayer.duration.coerceAtLeast(0L)
+            val completed = exoPlayer.playbackState == Player.STATE_ENDED
+            val capturedAt = System.currentTimeMillis()
+            val tracking = episodeTracking
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                if (tracking != null) {
                     EpisodeTrackerManager.recordPlayback(
                         context.applicationContext, tracking,
                         finalPosition, finalDuration,
                         completed = completed,
                         capturedAtMs = capturedAt
                     )
-                    withContext(Dispatchers.Main.immediate) {
-                        movieViewModel?.refreshEpisodeProgress(context, tracking.seriesId)
-                    }
+                }
+                persistHistorySnapshot(finalPosition, finalDuration, completed = completed, capturedAt = capturedAt)
+                withContext(Dispatchers.Main.immediate) {
+                    if (tracking != null) movieViewModel?.refreshEpisodeProgress(context, tracking.seriesId)
+                    movieViewModel?.loadWatchHistory(context)
                 }
             }
             exoPlayer.removeListener(listener)
@@ -691,7 +765,7 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(exoPlayer, episodeTracking) {
+    LaunchedEffect(exoPlayer, episodeTracking, historyMetadataJson) {
         var lastEpisodeCheckpointAt = 0L
         while (true) {
             currentPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
@@ -700,14 +774,17 @@ fun PlayerScreen(
 
             val tracking = episodeTracking
             val now = android.os.SystemClock.elapsedRealtime()
-            if (tracking != null && isPlaying && duration > 0L && now - lastEpisodeCheckpointAt >= 5_000L) {
-                // SharedPreferences JSON work is moved off the UI thread; a long series
-                // history must never cause a playback frame hitch during checkpoints.
+            if (isPlaying && duration > 0L && now - lastEpisodeCheckpointAt >= 5_000L) {
                 val capturedAt = System.currentTimeMillis()
+                val pos = currentPosition
+                val dur = duration
                 withContext(Dispatchers.IO) {
-                    EpisodeTrackerManager.recordPlayback(
-                        context.applicationContext, tracking, currentPosition, duration, capturedAtMs = capturedAt
-                    )
+                    if (tracking != null) {
+                        EpisodeTrackerManager.recordPlayback(
+                            context.applicationContext, tracking, pos, dur, capturedAtMs = capturedAt
+                        )
+                    }
+                    persistHistorySnapshot(pos, dur, completed = false, capturedAt = capturedAt)
                 }
                 lastEpisodeCheckpointAt = now
             }

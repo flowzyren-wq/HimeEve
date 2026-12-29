@@ -1,30 +1,114 @@
 rules_version = '2';
 
-// Assumed Data Model (database: "himeeve-db"):
-// - Collection /users/{userId} (ID: Firebase Auth UID)
-//   fields: uid: string (required, immutable, == userId),
-//           displayName: string (required, trimmed non-empty, <= 100),
-//           method: string (required, in ['email','phone','google']),
-//           updatedAtMs: int (required, 0..request.time.toMillis()+86400000)
-// - Subcollection /users/{userId}/watchlist/{itemKey} (ID: "(movie|serie)_<movieId>")
-//   fields: uid: string (required, immutable, == userId),
-//           movieId: int (required, immutable on update, 1..2147483647),
-//           type: string (required, immutable on update, in ['movie','serie']),
-//           title: string (required, trimmed non-empty, <= 200),
-//           description: string (optional, <= 5000),
-//           year: int (optional, 0..2100),
-//           imdb: number (optional, 0..10),
-//           image: string (optional, '' or https URL without whitespace, <= 2048),
-//           cover: string (optional, '' or https URL without whitespace, <= 2048),
-//           updatedAtMs: int (required, 0..request.time.toMillis()+86400000)
-// - Document /users/{userId}/history/last_watched
-//   fields: same strict schema as watchlist items above; movieId/type may update to latest watched title.
+// ===============================================================
+// Assumed Data Model (database: "himeeve-db")
+// ===============================================================
+//
+// 1. Collection /users/{userId} (Document ID: Firebase Auth UID)
+//    Public profile metadata only (no PII such as email or phone number):
+//    - uid: string (required, immutable, == userId, <= 128)
+//    - displayName: string (required, trimmed non-empty, <= 100)
+//    - username: string (required, "@<handle>", 2..101 chars, no whitespace)
+//    - handleLower: string (required, trimmed non-empty, lowercase, <= 100)
+//    - method: string (required, in ['email', 'phone', 'google'])
+//    - updatedAtMs: int (required, 0..request.time.toMillis()+86400000)
+//
+// 2. Subcollection /users/{userId}/watchlist/{itemKey} (ID: "(movie|serie)_<movieId>")
+//    - uid: string (required, immutable, == userId)
+//    - movieId: int (required, immutable on update, 1..2147483647)
+//    - type: string (required, immutable on update, in ['movie', 'serie'])
+//    - title: string (required, trimmed non-empty, <= 200)
+//    - description: string (optional, <= 5000)
+//    - year: int (optional, 0..2100)
+//    - imdb: number (optional, 0..10)
+//    - image: string (optional, '' or https URL without whitespace, <= 2048)
+//    - cover: string (optional, '' or https URL without whitespace, <= 2048)
+//    - updatedAtMs: int (required, 0..request.time.toMillis()+86400000)
+//
+// 3. Document /users/{userId}/history/last_watched
+//    - Same strict schema as watchlist items above; movieId/type may update to latest watched title.
+//
+// 4. Subcollection /users/{userId}/watch_history/{itemKey} (ID: "(movie|serie)_<movieId>")
+//    - uid: string (required, immutable, == userId)
+//    - movieId: int (required, immutable on update, 1..2147483647)
+//    - type: string (required, immutable on update, in ['movie', 'serie'])
+//    - title: string (required, trimmed non-empty, <= 200)
+//    - posterUrl: string (required, '' or https URL without whitespace, <= 2048)
+//    - coverUrl: string (required, '' or https URL without whitespace, <= 2048)
+//    - category: string (required, <= 32)
+//    - seasonNumber: int (required, 0..10000)
+//    - episodeNumber: int (required, 0..100000)
+//    - episodeTitle: string (required, <= 200)
+//    - positionMs: int (required, 0..86400000000)
+//    - durationMs: int (required, 0..86400000000)
+//    - updatedAtMs: int (required, 0..request.time.toMillis()+86400000)
+//
+// 5. Subcollection /users/{userId}/following/{targetUid} (ID: target Firebase Auth UID)
+//    - uid: string (required, == targetUid, != userId, <= 128)
+//    - displayName: string (required, trimmed non-empty, <= 100)
+//    - createdAtMs: int (required, 0..request.time.toMillis()+86400000)
+//
+// 6. Subcollection /users/{userId}/followers/{actorUid} (ID: follower Firebase Auth UID)
+//    - uid: string (required, == actorUid, != userId, <= 128)
+//    - displayName: string (required, trimmed non-empty, <= 100)
+//    - createdAtMs: int (required, 0..request.time.toMillis()+86400000)
+//
+// 7. Subcollection /users/{userId}/inbox/{notifId} (ID: UUID)
+//    - id: string (required, immutable, == notifId, 1..80)
+//    - type: string (required, immutable; client create in ['comment_like','comment_reply','mention','new_follower']; schema also allows 'announcement','account')
+//    - actorUid: string (required, immutable, == request.auth.uid on create, 1..128 on create / <= 128 on update)
+//    - actorName: string (required, immutable, <= 100)
+//    - actorAvatar: string (required, immutable, '' or https URL without whitespace, <= 2048)
+//    - message: string (required, immutable, trimmed non-empty, <= 240)
+//    - mediaType: string (required, immutable, in ['', 'movie', 'serie'])
+//    - mediaId: int (required, immutable, 0..2147483647)
+//    - mediaTitle: string (required, immutable, <= 180)
+//    - commentId: string (required, immutable, <= 80)
+//    - read: bool (required, false on create; only mutable field for owner on update)
+//    - createdAtMs: int (required, immutable, 0..request.time.toMillis()+86400000)
+//
+// 8. Subcollection /media_comments/{mediaKey}/comments/{commentId} (mediaKey: "(movie|serie)_<mediaId>")
+//    - id: string (required, immutable, == commentId, 1..80)
+//    - mediaKey: string (required, immutable, == mediaKey == mediaType + "_" + string(mediaId))
+//    - mediaType: string (required, immutable, in ['movie', 'serie'])
+//    - mediaId: int (required, immutable, 1..2147483647)
+//    - mediaTitle: string (required, immutable, <= 180)
+//    - authorUid: string (required, immutable, == request.auth.uid on create, <= 128)
+//    - authorName: string (required, immutable, trimmed non-empty, <= 100)
+//    - authorAvatar: string (required, immutable, '' or https URL without whitespace, <= 2048)
+//    - body: string (required, trimmed 1..600 chars; mutable only by author)
+//    - parentId: string (required, immutable, <= 80)
+//    - replyToName: string (required, immutable, <= 100)
+//    - likeCount: int (required, 0 on create; >= 0, mutable only by +1/-1 with atomic likes/{uid} state transition)
+//    - createdAtMs: int (required, immutable, 0..request.time.toMillis()+86400000)
+//
+// 9. Subcollection /media_comments/{mediaKey}/comments/{commentId}/likes/{uid} (ID: Firebase Auth UID)
+//    - uid: string (required, == uid == request.auth.uid, <= 128)
+//    - createdAtMs: int (required, 0..request.time.toMillis()+86400000)
+//
+// 10. Collection /content_reports/{reportId} (ID: UUID)
+//     - id: string (required, == reportId, 1..80)
+//     - reporterUid: string (required, == request.auth.uid, 1..128)
+//     - targetType: string (required, in ['stream', 'comment', 'user'])
+//     - mediaKey: string (required, matches '^(movie|serie)_[0-9]+$', <= 64)
+//     - mediaTitle: string (required, <= 180)
+//     - commentId: string (required, <= 80)
+//     - reason: string (required, trimmed 1..400 chars)
+//     - createdAtMs: int (required, 0..request.time.toMillis()+86400000)
 //
 // Access Matrix:
-// - /users/{userId}: get/delete: owner only; create/update: owner only + isValidUser + immutable uid
-// - /users/{userId}/watchlist/{itemKey}: get/list/delete: owner only; create/update: owner only + isValidMediaItem + itemKey binding (+ immutable uid/movieId/type on update)
-// - /users/{userId}/history/last_watched: get/delete: owner only; create/update: owner only + isValidMediaItem (+ immutable uid on update)
+// - /users/{userId}: get/list: authenticated users (handle lookup); delete: owner; create/update: owner + isValidUser
+// - /users/{userId}/watchlist/{itemKey}: owner only + isValidMediaItem + itemKey binding
+// - /users/{userId}/history/last_watched: owner only + isValidMediaItem
+// - /users/{userId}/watch_history/{itemKey}: owner only + isValidWatchHistoryEntry + itemKey binding
+// - /users/{userId}/following/{targetUid}: get/list: authenticated; create/delete: owner (targetUid != userId)
+// - /users/{userId}/followers/{actorUid}: get/list: authenticated; create: actor (actorUid == request.auth.uid, actorUid != userId); delete: actor or profile owner
+// - /users/{userId}/inbox/{notifId}: get/list/delete: owner; create: authenticated actor (userId != request.auth.uid, actorUid == request.auth.uid, read == false, social type + backing state verified); update: owner (only 'read' toggle)
+// - /media_comments/{mediaKey}/comments/{commentId}: get/list: public; create: authenticated author; update: author body edit OR authenticated +1/-1 likeCount with pre/post like state transition; delete: author
+// - /media_comments/{mediaKey}/comments/{commentId}/likes/{uid}: get/create/delete: owner (uid == request.auth.uid)
+// - /content_reports/{reportId}: create: authenticated (reporterUid == request.auth.uid); read/update/delete: denied
 // - All other paths: denied by default.
+// ===============================================================
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -49,7 +133,7 @@ service cloud.firestore {
     }
 
     function isOptionalHttpsUrl(value) {
-      return value is string && (value == '' || (value.size() <= 2048 && value.matches('^https://[^\\s]+')));
+      return value is string && (value == '' || (value.size() <= 2048 && value.matches('^https://[^\\s]+$')));
     }
 
     function isValidTimestampMs(value) {
@@ -61,13 +145,23 @@ service cloud.firestore {
     }
 
     function isValidUser(data, userId) {
-      return hasRequiredFields(data, ['uid', 'displayName', 'method', 'updatedAtMs'])
-        && hasOnlyAllowedFields(data, ['uid', 'displayName', 'method', 'updatedAtMs'])
+      return hasRequiredFields(data, ['uid', 'displayName', 'username', 'handleLower', 'method', 'updatedAtMs'])
+        && hasOnlyAllowedFields(data, ['uid', 'displayName', 'username', 'handleLower', 'method', 'updatedAtMs'])
         && data.uid is string
         && data.uid == userId
+        && data.uid.size() > 0
+        && data.uid.size() <= 128
         && data.displayName is string
         && data.displayName.trim().size() > 0
         && data.displayName.size() <= 100
+        && data.username is string
+        && data.username.size() >= 2
+        && data.username.size() <= 101
+        && data.username.matches('^@[^\\s]+$')
+        && data.handleLower is string
+        && data.handleLower.trim().size() > 0
+        && data.handleLower.size() <= 100
+        && data.handleLower == data.handleLower.lower()
         && data.method is string
         && data.method in ['email', 'phone', 'google']
         && isValidTimestampMs(data.updatedAtMs);
@@ -81,6 +175,7 @@ service cloud.firestore {
         ])
         && data.uid is string
         && data.uid == userId
+        && data.uid.size() <= 128
         && data.movieId is int
         && data.movieId > 0
         && data.movieId <= 2147483647
@@ -97,8 +192,222 @@ service cloud.firestore {
         && isValidTimestampMs(data.updatedAtMs);
     }
 
+    function isValidWatchHistoryEntry(data, userId) {
+      return hasRequiredFields(data, [
+          'uid', 'movieId', 'type', 'title', 'posterUrl', 'coverUrl',
+          'category', 'seasonNumber', 'episodeNumber', 'episodeTitle',
+          'positionMs', 'durationMs', 'updatedAtMs'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'uid', 'movieId', 'type', 'title', 'posterUrl', 'coverUrl',
+          'category', 'seasonNumber', 'episodeNumber', 'episodeTitle',
+          'positionMs', 'durationMs', 'updatedAtMs'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid.size() <= 128
+        && data.movieId is int
+        && data.movieId > 0
+        && data.movieId <= 2147483647
+        && data.type is string
+        && data.type in ['movie', 'serie']
+        && data.title is string
+        && data.title.trim().size() > 0
+        && data.title.size() <= 200
+        && isOptionalHttpsUrl(data.posterUrl)
+        && isOptionalHttpsUrl(data.coverUrl)
+        && data.category is string
+        && data.category.size() <= 32
+        && data.seasonNumber is int
+        && data.seasonNumber >= 0
+        && data.seasonNumber <= 10000
+        && data.episodeNumber is int
+        && data.episodeNumber >= 0
+        && data.episodeNumber <= 100000
+        && data.episodeTitle is string
+        && data.episodeTitle.size() <= 200
+        && data.positionMs is int
+        && data.positionMs >= 0
+        && data.positionMs <= 86400000000
+        && data.durationMs is int
+        && data.durationMs >= 0
+        && data.durationMs <= 86400000000
+        && isValidTimestampMs(data.updatedAtMs);
+    }
+
+    function isValidConnectionDoc(data, expectedUid) {
+      return hasRequiredFields(data, ['uid', 'displayName', 'createdAtMs'])
+        && hasOnlyAllowedFields(data, ['uid', 'displayName', 'createdAtMs'])
+        && data.uid is string
+        && data.uid == expectedUid
+        && data.uid.size() > 0
+        && data.uid.size() <= 128
+        && data.displayName is string
+        && data.displayName.trim().size() > 0
+        && data.displayName.size() <= 100
+        && isValidTimestampMs(data.createdAtMs);
+    }
+
+    function isValidInboxNotification(data, notifId) {
+      return hasRequiredFields(data, [
+          'id', 'type', 'actorUid', 'actorName', 'actorAvatar',
+          'message', 'mediaType', 'mediaId', 'mediaTitle',
+          'commentId', 'read', 'createdAtMs'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'id', 'type', 'actorUid', 'actorName', 'actorAvatar',
+          'message', 'mediaType', 'mediaId', 'mediaTitle',
+          'commentId', 'read', 'createdAtMs'
+        ])
+        && data.id is string
+        && data.id == notifId
+        && data.id.size() > 0
+        && data.id.size() <= 80
+        && data.type is string
+        && data.type in ['comment_like', 'comment_reply', 'mention', 'new_follower', 'announcement', 'account']
+        && data.actorUid is string
+        && data.actorUid.size() <= 128
+        && data.actorName is string
+        && data.actorName.size() <= 100
+        && isOptionalHttpsUrl(data.actorAvatar)
+        && data.message is string
+        && data.message.trim().size() > 0
+        && data.message.size() <= 240
+        && data.mediaType is string
+        && data.mediaType in ['', 'movie', 'serie']
+        && data.mediaId is int
+        && data.mediaId >= 0
+        && data.mediaId <= 2147483647
+        && data.mediaTitle is string
+        && data.mediaTitle.size() <= 180
+        && data.commentId is string
+        && data.commentId.size() <= 80
+        && data.read is bool
+        && isValidTimestampMs(data.createdAtMs);
+    }
+
+    function isValidComment(data, mediaKey, commentId) {
+      return hasRequiredFields(data, [
+          'id', 'mediaKey', 'mediaType', 'mediaId', 'mediaTitle',
+          'authorUid', 'authorName', 'authorAvatar', 'body',
+          'parentId', 'replyToName', 'likeCount', 'createdAtMs'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'id', 'mediaKey', 'mediaType', 'mediaId', 'mediaTitle',
+          'authorUid', 'authorName', 'authorAvatar', 'body',
+          'parentId', 'replyToName', 'likeCount', 'createdAtMs'
+        ])
+        && data.id is string
+        && data.id == commentId
+        && data.id.size() > 0
+        && data.id.size() <= 80
+        && data.mediaType is string
+        && data.mediaType in ['movie', 'serie']
+        && data.mediaId is int
+        && data.mediaId > 0
+        && data.mediaId <= 2147483647
+        && data.mediaKey is string
+        && data.mediaKey == mediaKey
+        && data.mediaKey == data.mediaType + '_' + string(data.mediaId)
+        && data.mediaTitle is string
+        && data.mediaTitle.size() <= 180
+        && data.authorUid is string
+        && data.authorUid.size() > 0
+        && data.authorUid.size() <= 128
+        && data.authorName is string
+        && data.authorName.trim().size() > 0
+        && data.authorName.size() <= 100
+        && isOptionalHttpsUrl(data.authorAvatar)
+        && data.body is string
+        && data.body.trim().size() > 0
+        && data.body.size() <= 600
+        && data.parentId is string
+        && data.parentId.size() <= 80
+        && data.replyToName is string
+        && data.replyToName.size() <= 100
+        && data.likeCount is int
+        && data.likeCount >= 0
+        && data.likeCount <= 2147483647
+        && isValidTimestampMs(data.createdAtMs);
+    }
+
+    function isValidCommentLikeUpdate(mediaKey, commentId) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
+        && request.resource.data.likeCount is int
+        && request.resource.data.likeCount >= 0
+        && (
+          (request.resource.data.likeCount == resource.data.likeCount + 1
+            && !exists(/databases/$(database)/documents/media_comments/$(mediaKey)/comments/$(commentId)/likes/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/media_comments/$(mediaKey)/comments/$(commentId)/likes/$(request.auth.uid)))
+          ||
+          (request.resource.data.likeCount == resource.data.likeCount - 1
+            && exists(/databases/$(database)/documents/media_comments/$(mediaKey)/comments/$(commentId)/likes/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/media_comments/$(mediaKey)/comments/$(commentId)/likes/$(request.auth.uid)))
+        );
+    }
+
+    function isValidInboxCreateBacking(userId, data) {
+      return (data.type == 'new_follower'
+          && exists(/databases/$(database)/documents/users/$(userId)/followers/$(request.auth.uid)))
+        || (data.type == 'comment_like'
+          && data.mediaType in ['movie', 'serie']
+          && data.mediaId > 0
+          && data.commentId.size() > 0
+          && exists(/databases/$(database)/documents/media_comments/$(data.mediaType + '_' + string(data.mediaId))/comments/$(data.commentId)/likes/$(request.auth.uid)))
+        || (data.type in ['comment_reply', 'mention']
+          && data.mediaType in ['movie', 'serie']
+          && data.mediaId > 0
+          && data.commentId.size() > 0
+          && exists(/databases/$(database)/documents/media_comments/$(data.mediaType + '_' + string(data.mediaId))/comments/$(data.commentId))
+          && get(/databases/$(database)/documents/media_comments/$(data.mediaType + '_' + string(data.mediaId))/comments/$(data.commentId)).data.authorUid == request.auth.uid);
+    }
+
+    function isValidCommentLike(data, uid) {
+      return hasRequiredFields(data, ['uid', 'createdAtMs'])
+        && hasOnlyAllowedFields(data, ['uid', 'createdAtMs'])
+        && data.uid is string
+        && data.uid == uid
+        && data.uid.size() > 0
+        && data.uid.size() <= 128
+        && isValidTimestampMs(data.createdAtMs);
+    }
+
+    function isValidContentReport(data, reportId) {
+      return hasRequiredFields(data, [
+          'id', 'reporterUid', 'targetType', 'mediaKey',
+          'mediaTitle', 'commentId', 'reason', 'createdAtMs'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'id', 'reporterUid', 'targetType', 'mediaKey',
+          'mediaTitle', 'commentId', 'reason', 'createdAtMs'
+        ])
+        && data.id is string
+        && data.id == reportId
+        && data.id.size() > 0
+        && data.id.size() <= 80
+        && data.reporterUid is string
+        && data.reporterUid == request.auth.uid
+        && data.reporterUid.size() > 0
+        && data.reporterUid.size() <= 128
+        && data.targetType is string
+        && data.targetType in ['stream', 'comment', 'user']
+        && data.mediaKey is string
+        && data.mediaKey.size() > 0
+        && data.mediaKey.size() <= 64
+        && data.mediaKey.matches('^(movie|serie)_[0-9]+$')
+        && data.mediaTitle is string
+        && data.mediaTitle.size() <= 180
+        && data.commentId is string
+        && data.commentId.size() <= 80
+        && data.reason is string
+        && data.reason.trim().size() > 0
+        && data.reason.size() <= 400
+        && isValidTimestampMs(data.createdAtMs);
+    }
+
     match /users/{userId} {
-      allow get, delete: if isOwner(userId);
+      allow get, list: if isAuthenticated();
+      allow delete: if isOwner(userId);
       allow create: if isOwner(userId) && isValidUser(request.resource.data, userId);
       allow update: if isOwner(userId)
         && isValidUser(request.resource.data, userId)
@@ -122,6 +431,76 @@ service cloud.firestore {
           && isValidMediaItem(request.resource.data, userId)
           && areImmutableFieldsUnchanged(['uid']);
       }
+
+      match /watch_history/{itemKey} {
+        allow get, list, delete: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidWatchHistoryEntry(request.resource.data, userId)
+          && isValidItemKey(itemKey, request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidWatchHistoryEntry(request.resource.data, userId)
+          && isValidItemKey(itemKey, request.resource.data)
+          && areImmutableFieldsUnchanged(['uid', 'movieId', 'type']);
+      }
+
+      match /following/{targetUid} {
+        allow get, list: if isAuthenticated();
+        allow create: if isOwner(userId)
+          && targetUid != userId
+          && isValidConnectionDoc(request.resource.data, targetUid);
+        allow delete: if isOwner(userId);
+      }
+
+      match /followers/{actorUid} {
+        allow get, list: if isAuthenticated();
+        allow create: if isOwner(actorUid)
+          && actorUid != userId
+          && isValidConnectionDoc(request.resource.data, actorUid);
+        allow delete: if isOwner(actorUid) || isOwner(userId);
+      }
+
+      match /inbox/{notifId} {
+        allow get, list, delete: if isOwner(userId);
+        allow create: if isAuthenticated()
+          && userId != request.auth.uid
+          && isValidInboxNotification(request.resource.data, notifId)
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.actorUid.size() > 0
+          && request.resource.data.read == false
+          && request.resource.data.type in ['comment_like', 'comment_reply', 'mention', 'new_follower']
+          && isValidInboxCreateBacking(userId, request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidInboxNotification(request.resource.data, notifId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read is bool;
+      }
+    }
+
+    match /media_comments/{mediaKey}/comments/{commentId} {
+      allow get, list: if true;
+      allow create: if isAuthenticated()
+        && isValidComment(request.resource.data, mediaKey, commentId)
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.likeCount == 0;
+      allow update: if isAuthenticated()
+        && isValidComment(request.resource.data, mediaKey, commentId)
+        && (
+          (resource.data.authorUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body']))
+          || isValidCommentLikeUpdate(mediaKey, commentId)
+        );
+      allow delete: if isAuthenticated() && resource.data.authorUid == request.auth.uid;
+
+      match /likes/{uid} {
+        allow get: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidCommentLike(request.resource.data, uid);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    match /content_reports/{reportId} {
+      allow read, update, delete: if false;
+      allow create: if isAuthenticated() && isValidContentReport(request.resource.data, reportId);
     }
 
     match /{document=**} {

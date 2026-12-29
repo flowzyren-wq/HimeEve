@@ -68,9 +68,12 @@ object FirestoreSyncRepository {
         if (cleanUid.isEmpty()) return null
         val cleanName = user.displayName.trim().ifBlank { "Member HimeEve" }.take(MAX_DISPLAY_NAME)
         val cleanMethod = user.method.trim().lowercase().takeIf { it in ALLOWED_AUTH_METHODS } ?: "email"
+        val handle = cleanName.lowercase().replace(Regex("[^a-z0-9_]+"), "").ifBlank { "user_${cleanUid.take(6)}" }
         return mapOf(
             "uid" to cleanUid,
             "displayName" to cleanName,
+            "username" to "@$handle",
+            "handleLower" to handle,
             "method" to cleanMethod,
             "updatedAtMs" to nowMs.coerceAtLeast(0L)
         )
@@ -202,6 +205,72 @@ object FirestoreSyncRepository {
                 image = doc.getString("image"),
                 cover = doc.getString("cover")
             )
+        }
+    }
+
+    suspend fun syncWatchHistoryEntry(context: Context, entry: com.himeeve.app.utils.WatchHistoryEntry): Result<Unit> {
+        val db = firestoreOrNull(context) ?: return Result.success(Unit)
+        val user = signedInUserOrNull(context) ?: return Result.success(Unit)
+        val docId = mediaItemDocId(entry.id, entry.type)
+            ?: return Result.failure(IllegalArgumentException("Entri riwayat tidak valid."))
+        val payload = mapOf(
+            "uid" to user.uid,
+            "movieId" to entry.id.toLong(),
+            "type" to entry.type,
+            "title" to entry.title.trim().take(MAX_TITLE),
+            "posterUrl" to sanitizeHttpsUrl(entry.posterUrl),
+            "coverUrl" to sanitizeHttpsUrl(entry.coverUrl),
+            "category" to entry.category.take(32),
+            "seasonNumber" to entry.seasonNumber.coerceAtLeast(0).toLong(),
+            "episodeNumber" to entry.episodeNumber.coerceAtLeast(0).toLong(),
+            "episodeTitle" to entry.episodeTitle.take(MAX_TITLE),
+            "positionMs" to entry.positionMs.coerceAtLeast(0L),
+            "durationMs" to entry.durationMs.coerceAtLeast(0L),
+            "updatedAtMs" to entry.updatedAtMs.coerceAtLeast(0L)
+        )
+        return runCatching {
+            db.collection(COLLECTION_USERS)
+                .document(user.uid)
+                .collection("watch_history")
+                .document(docId)
+                .set(payload)
+                .await()
+            Unit
+        }
+    }
+
+    suspend fun pullWatchHistory(context: Context): Result<List<com.himeeve.app.utils.WatchHistoryEntry>> {
+        val db = firestoreOrNull(context) ?: return Result.success(emptyList())
+        val user = signedInUserOrNull(context) ?: return Result.success(emptyList())
+        return runCatching {
+            val snap = db.collection(COLLECTION_USERS)
+                .document(user.uid)
+                .collection("watch_history")
+                .orderBy("updatedAtMs", Query.Direction.DESCENDING)
+                .limit(100)
+                .get()
+                .await()
+            snap.documents.mapNotNull { doc ->
+                val movieId = (doc.getLong("movieId") ?: 0L).toInt()
+                val type = doc.getString("type") ?: return@mapNotNull null
+                val title = doc.getString("title")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                if (movieId <= 0 || type !in ALLOWED_MEDIA_TYPES) return@mapNotNull null
+                com.himeeve.app.utils.WatchHistoryEntry(
+                    key = "${type}_$movieId",
+                    id = movieId,
+                    type = type,
+                    title = title,
+                    posterUrl = sanitizeHttpsUrl(doc.getString("posterUrl").orEmpty()),
+                    coverUrl = sanitizeHttpsUrl(doc.getString("coverUrl").orEmpty()),
+                    category = doc.getString("category") ?: "film",
+                    seasonNumber = (doc.getLong("seasonNumber") ?: 0L).toInt().coerceAtLeast(0),
+                    episodeNumber = (doc.getLong("episodeNumber") ?: 0L).toInt().coerceAtLeast(0),
+                    episodeTitle = doc.getString("episodeTitle").orEmpty(),
+                    positionMs = (doc.getLong("positionMs") ?: 0L).coerceAtLeast(0L),
+                    durationMs = (doc.getLong("durationMs") ?: 0L).coerceAtLeast(0L),
+                    updatedAtMs = (doc.getLong("updatedAtMs") ?: 0L).coerceAtLeast(0L)
+                )
+            }
         }
     }
 

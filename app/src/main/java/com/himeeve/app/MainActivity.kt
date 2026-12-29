@@ -41,13 +41,17 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var availableUpdate by remember { mutableStateOf<AppReleaseInfo?>(null) }
+            var manifestSyncEpoch by remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
             LaunchedEffect(Unit) {
                 runCatching {
                     CuratedCatalogAdapter.syncRemoteIfStale(applicationContext)
                     IptvOrgAdapter.syncRemoteIfStale(applicationContext)
-                    ProviderRegistry.autoSyncIfStale(applicationContext)
+                    val synced = ProviderRegistry.autoSyncIfStale(applicationContext)
                     ProviderRegistry.warmCache(applicationContext)
+                    if ((synced.getOrNull() ?: 0) > 0) {
+                        manifestSyncEpoch++
+                    }
                 }
                 val currentVersion = runCatching {
                     packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
@@ -99,7 +103,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    navigation()
+                    navigation(manifestSyncEpoch = manifestSyncEpoch)
                 }
             }
         }

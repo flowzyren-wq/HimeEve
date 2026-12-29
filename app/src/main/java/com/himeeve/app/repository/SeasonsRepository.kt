@@ -25,6 +25,8 @@ class SeasonsRepository : BaseRepository() {
             when {
                 com.himeeve.app.providers.SamehadakuAdapter.ownsId(seriesId) ->
                     com.himeeve.app.providers.SamehadakuAdapter.getSeasons(seriesId)
+                com.himeeve.app.providers.AnoboyAdapter.ownsId(seriesId) ->
+                    com.himeeve.app.providers.AnoboyAdapter.getSeasons(seriesId)
                 seriesId >= 3_000_000 && seriesId < 4_000_000 -> fetchTvMazeSeasons(seriesId - 3_000_000)
                 seriesId >= 2_000_000 && seriesId < 3_000_000 -> fetchAniListEpisodes(seriesId - 2_000_000)
                 seriesId >= 4_000_000 -> fetchKitsuEpisodes(seriesId - 4_000_000)

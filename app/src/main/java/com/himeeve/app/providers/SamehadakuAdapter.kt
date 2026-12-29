@@ -64,8 +64,39 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
-        val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-        fetchAnimeList("$BASE/search?q=$enc")
+        val queries = buildSearchQueries(clean)
+        val combined = coroutineScope {
+            queries.map { q ->
+                async {
+                    val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+                    fetchAnimeList("$BASE/search?q=$enc")
+                }
+            }.awaitAll().flatten()
+        }
+        combined.distinctBy { it.id }
+    }
+
+    private fun buildSearchQueries(query: String): List<String> {
+        val lower = query.lowercase().trim()
+        val aliases = mutableListOf(query)
+        val aliasMap = mapOf(
+            "kimi no nawa" to "your name",
+            "your name" to "kimi no na wa",
+            "shingeki no kyojin" to "attack on titan",
+            "attack on titan" to "shingeki no kyojin",
+            "kimetsu no yaiba" to "demon slayer",
+            "demon slayer" to "kimetsu no yaiba",
+            "jujutsu kaisen" to "jujutsu",
+            "boku no hero" to "my hero academia",
+            "my hero academia" to "boku no hero",
+            "tensei shitara slime" to "tensura",
+            "kage no jitsuryokusha" to "eminence in shadow",
+            "kusuriya no hitorigoto" to "apothecary diaries"
+        )
+        aliasMap.forEach { (k, v) ->
+            if (lower.contains(k)) aliases.add(v)
+        }
+        return aliases.distinct().take(3)
     }
 
     suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
@@ -132,13 +163,18 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         sources
     }
 
+    private fun isReachableHead(url: String): Boolean = runCatching {
+        val req = okhttp3.Request.Builder().url(url).head().build()
+        client.newCall(req).execute().use { it.code in 200..399 }
+    }.getOrDefault(false)
+
     private suspend fun fetchEpisodeStreamsBySlug(episodeSlug: String): List<Source> = runCatching {
         val raw = executeRequest("$BASE/episode/$episodeSlug")
         val root = JSONObject(raw)
         val data = root.optJSONObject("data") ?: root
         val sources = mutableListOf<Source>()
 
-        // 1. Pixeldrain direct video streams from download list
+        // 1. Pixeldrain direct video streams from download list (verified HTTP 200..399)
         val dlFormats = data.optJSONObject("downloadUrl")?.optJSONArray("formats")
             ?: data.optJSONArray("download")
         if (dlFormats != null) {
@@ -155,7 +191,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                         val match = Regex("pixeldrain\\.com/u/([a-zA-Z0-9]+)", RegexOption.IGNORE_CASE).find(href)
                         if (match != null) {
                             val directUrl = "https://pixeldrain.com/api/file/${match.groupValues[1]}"
-                            if (SeasonsRepository.isDirectPlayableVideoUrl(directUrl)) {
+                            if (SeasonsRepository.isDirectPlayableVideoUrl(directUrl) && isReachableHead(directUrl)) {
                                 sources.add(
                                     Source(
                                         id = sources.size + 1,
@@ -171,7 +207,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             }
         }
 
-        // 2. Blogspot -> Googlevideo direct MP4 stream
+        // 2. Blogspot -> Googlevideo direct MP4 stream (unescaped cleanly)
         val serverArr = data.optJSONObject("server")?.optJSONArray("qualities")
             ?: data.optJSONArray("server")
         if (serverArr != null) {
@@ -188,8 +224,13 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                                 val embedUrl = JSONObject(sRaw).optJSONObject("data")?.optString("url", "").orEmpty()
                                 if (embedUrl.contains("blogger.com")) {
                                     val html = executeRequest(embedUrl)
-                                    val gv = Regex("https://[^\"'\\s\\\\]*googlevideo\\.com/videoplayback[^\"'\\s\\\\]*")
-                                        .find(html)?.value?.replace("\\u0026", "&")
+                                        .replace("\\u003d", "=", ignoreCase = true)
+                                        .replace("\\u0026", "&", ignoreCase = true)
+                                        .replace("\\u002f", "/", ignoreCase = true)
+                                        .replace("&amp;", "&")
+                                        .replace("&quot;", "\"")
+                                    val gv = Regex("https://[a-z0-9-]+\\.googlevideo\\.com/videoplayback[^\"'<>\\s]+", RegexOption.IGNORE_CASE)
+                                        .find(html)?.value
                                     if (!gv.isNullOrBlank() && SeasonsRepository.isDirectPlayableVideoUrl(gv)) {
                                         sources.add(
                                             Source(

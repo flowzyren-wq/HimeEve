@@ -117,6 +117,7 @@ fun homescreen(
     LaunchedEffect(Unit) {
         movieViewModel.loadWatchlist(context)
         movieViewModel.loadLastWatched(context)
+        movieViewModel.refreshInboxUnreadCount(context)
     }
 
     val listState = rememberLazyListState()
@@ -201,7 +202,9 @@ fun homescreen(
         containerColor = HimeEveBackground,
         topBar = {
             HomeHeader(
-                onOpenProfile = { navController.navigate("Profile screen") }
+                inboxUnreadCount = state.inboxUnreadCount,
+                onOpenInbox = { navController.navigate("Inbox screen") },
+                onOpenSearch = { navController.navigate("Search screen") }
             )
         }
     ) { innerPadding ->
@@ -209,7 +212,7 @@ fun homescreen(
             state = listState,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             item(key = "content_type") {
                 ContentTypeSwitcher(
@@ -217,6 +220,23 @@ fun homescreen(
                     onSelect = movieViewModel::onContentTypeChanged,
                     modifier = Modifier.padding(horizontal = 20.dp)
                 )
+            }
+
+            item(key = "quick_categories") {
+                val quickCats = listOf(0 to "Semua", 101 to "Anime", 103 to "Film", 102 to "Tokusatsu")
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(quickCats, key = { it.first }) { (gid, label) ->
+                        FilterChip(
+                            selected = state.selectedGenreId == gid,
+                            onClick = { movieViewModel.onGenreSelected(gid) },
+                            label = { Text(label, fontWeight = if (state.selectedGenreId == gid) FontWeight.SemiBold else FontWeight.Normal) },
+                            colors = himeEveFilterChipColors()
+                        )
+                    }
+                }
             }
 
             item(key = "catalog_controls") {
@@ -329,6 +349,33 @@ fun homescreen(
                                                 .background(if (selected) HimeEveAccent else HimeEveLine)
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (state.watchHistory.isNotEmpty()) {
+                    item(key = "watch_history_home") {
+                        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Lanjutkan Menonton", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                                    Text("Otomatis lanjut dari posisi terakhirmu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                                }
+                            }
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 18.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(state.watchHistory.take(12), key = { "home_hist_${it.key}" }) { entry ->
+                                    WatchHistoryThumbnailCard(
+                                        entry = entry,
+                                        onClick = { openDetails(navController, entry.type, entry.id) }
+                                    )
                                 }
                             }
                         }
@@ -559,28 +606,61 @@ fun homescreen(
 
 @Composable
 private fun HomeHeader(
-    onOpenProfile: () -> Unit = {}
+    inboxUnreadCount: Int = 0,
+    onOpenInbox: () -> Unit = {},
+    onOpenSearch: () -> Unit = {}
 ) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .background(HimeEveBackground)
-            .padding(start = 15.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
+            .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
     ) {
         val compact = maxWidth < 430.dp
         val veryCompact = maxWidth < 340.dp
         val logoSize = when {
-            veryCompact -> 36.dp
-            compact -> 40.dp
-            else -> 46.dp
+            veryCompact -> 34.dp
+            compact -> 38.dp
+            else -> 44.dp
         }
-        val actionSize = 48.dp
+        val actionSize = 46.dp
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(actionSize)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onOpenInbox),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.BadgedBox(
+                    badge = {
+                        if (inboxUnreadCount > 0) {
+                            androidx.compose.material3.Badge(
+                                containerColor = HimeEveAccent,
+                                contentColor = Color.White
+                            ) {
+                                Text(
+                                    if (inboxUnreadCount > 99) "99+" else inboxUnreadCount.toString(),
+                                    color = Color.White,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    Icon(
+                        Icons.Rounded.MailOutline,
+                        contentDescription = "Inbox",
+                        tint = HimeEveInk,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
             AsyncImage(
                 model = R.drawable.himeeve_logo,
                 contentDescription = "HimeEve logo",
@@ -588,11 +668,11 @@ private fun HomeHeader(
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit
             )
             Column(
-                modifier = Modifier.weight(1f).padding(start = 7.dp, end = 3.dp),
+                modifier = Modifier.weight(1f).padding(start = 6.dp, end = 3.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
-                    if (compact) "HIMEEVE" else "HIMEEVE",
+                    "HIMEEVE",
                     style = MaterialTheme.typography.titleLarge,
                     color = HimeEveInk,
                     fontWeight = FontWeight.Bold,
@@ -604,7 +684,7 @@ private fun HomeHeader(
                 )
                 if (!compact) {
                     Text(
-                        "Temukan tontonan favoritmu",
+                        "Anime, Film & Tokusatsu",
                         style = MaterialTheme.typography.bodySmall,
                         color = HimeEveMuted,
                         maxLines = 1,
@@ -614,9 +694,9 @@ private fun HomeHeader(
                 }
             }
             HeaderAction(
-                Icons.Rounded.AccountCircle,
-                "Profil & Komunitas",
-                onOpenProfile,
+                Icons.Rounded.Search,
+                "Cari Judul",
+                onOpenSearch,
                 actionSize
             )
         }

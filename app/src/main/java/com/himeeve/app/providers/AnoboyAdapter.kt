@@ -1,0 +1,239 @@
+package com.himeeve.app.providers
+
+import com.himeeve.app.models.Episode
+import com.himeeve.app.models.Genre
+import com.himeeve.app.models.Movie
+import com.himeeve.app.models.Season
+import com.himeeve.app.models.Source
+import com.himeeve.app.repository.BaseRepository
+import com.himeeve.app.repository.SeasonsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+
+/**
+ * Playable Anoboy adapter (`https://www.sankavollerei.web.id/anime/anoboy`)
+ * providing Indonesian-subbed Anime with episode lists and verified playable
+ * Pixeldrain (`200 OK` HEAD check) / Blogger direct MP4 streams.
+ */
+object AnoboyAdapter : BaseRepository(), ProviderAdapter {
+
+    override val sourceType: String = "anoboy_api"
+
+    private const val ID_MIN = 17_000_000
+    private const val ID_MAX = 17_999_999
+    private const val BASE = "https://www.sankavollerei.web.id/anime/anoboy"
+
+    private val slugCache = ConcurrentHashMap<Int, String>()
+    private val episodeSlugCache = ConcurrentHashMap<Int, String>()
+    private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+
+    override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
+
+    override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> {
+        if (!category.equals("anime", ignoreCase = true) && category != "all" && category.isNotBlank()) {
+            return emptyList()
+        }
+        return fetchHome(page)
+    }
+
+    suspend fun fetchHome(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val url = if (page <= 0) "$BASE/home" else "$BASE/home?page=${page + 1}"
+        fetchList(url)
+    }
+
+    override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
+
+    suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
+        val clean = query.trim()
+        if (clean.length < 2) return@withContext emptyList()
+        val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+        fetchList("$BASE/search/$enc")
+    }
+
+    suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
+        val slug = slugCache[numericId] ?: return@withContext emptyList()
+        runCatching {
+            val raw = executeRequest("$BASE/anime/$slug")
+            val detail = JSONObject(raw).optJSONObject("detail") ?: return@runCatching emptyList()
+            val poster = detail.optString("poster", "").trim()
+            val epArr = detail.optJSONArray("episode_list") ?: return@runCatching emptyList()
+
+            val episodes = mutableListOf<Episode>()
+            for (i in 0 until epArr.length()) {
+                val ep = epArr.optJSONObject(i) ?: continue
+                val epSlug = ep.optString("slug", "").trim().ifBlank { continue }
+                val epNum = ep.optString("episode", "${i + 1}").trim()
+                val epTitle = ep.optString("title", "Episode $epNum")
+                    .replace(Regex("(Selesai|Tamat|Ongoing)$", RegexOption.IGNORE_CASE), "")
+                    .trim()
+                val epId = ID_MIN + 500_000 + (abs(epSlug.hashCode()) % 450_000)
+                episodeSlugCache[epId] = epSlug
+                episodes.add(
+                    Episode(
+                        id = epId,
+                        title = epTitle.ifBlank { "Episode $epNum" },
+                        image = poster,
+                        sources = emptyList()
+                    )
+                )
+            }
+
+            // Sort ascending by extracted episode number if available
+            val ordered = episodes.sortedBy {
+                Regex("\\d+").find(it.title)?.value?.toIntOrNull() ?: Int.MAX_VALUE
+            }
+
+            val enriched = coroutineScope {
+                ordered.take(12).map { ep ->
+                    async {
+                        val resolved = resolveEpisodeSources(ep.id)
+                        ep.copy(sources = resolved)
+                    }
+                }.awaitAll()
+            }.filter { it.sources.isNotEmpty() }
+
+            if (enriched.isEmpty()) emptyList()
+            else listOf(Season(id = 1, title = "Episode (Anoboy Sub Indo)", episodes = enriched))
+        }.getOrDefault(emptyList())
+    }
+
+    override suspend fun resolveSources(numericId: Int): List<Source> = withContext(Dispatchers.IO) {
+        sourcesCache[numericId]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
+        if (episodeSlugCache.containsKey(numericId)) {
+            return@withContext resolveEpisodeSources(numericId)
+        }
+        val slug = slugCache[numericId] ?: return@withContext emptyList()
+        if (slug.contains("-episode-", ignoreCase = true)) {
+            val s = fetchEpisodeStreamsBySlug(slug)
+            if (s.isNotEmpty()) sourcesCache[numericId] = s
+            return@withContext s
+        }
+        runCatching {
+            val raw = executeRequest("$BASE/anime/$slug")
+            val detail = JSONObject(raw).optJSONObject("detail") ?: return@runCatching emptyList()
+            val epArr = detail.optJSONArray("episode_list") ?: return@runCatching emptyList()
+            val firstEpSlug = epArr.optJSONObject(0)?.optString("slug", "")?.trim().orEmpty()
+            if (firstEpSlug.isBlank()) return@runCatching emptyList()
+            val s = fetchEpisodeStreamsBySlug(firstEpSlug)
+            if (s.isNotEmpty()) sourcesCache[numericId] = s
+            s
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun resolveEpisodeSources(epNumericId: Int): List<Source> = withContext(Dispatchers.IO) {
+        sourcesCache[epNumericId]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
+        val epSlug = episodeSlugCache[epNumericId] ?: return@withContext emptyList()
+        val s = fetchEpisodeStreamsBySlug(epSlug)
+        if (s.isNotEmpty()) sourcesCache[epNumericId] = s
+        s
+    }
+
+    private suspend fun fetchEpisodeStreamsBySlug(epSlug: String): List<Source> = runCatching {
+        val raw = executeRequest("$BASE/episode/$epSlug")
+        val root = JSONObject(raw)
+        val candidates = mutableListOf<Source>()
+
+        // 1. Pixeldrain direct MP4 links from downloads (verified via HEAD)
+        val downloads = root.optJSONArray("downloads")
+        if (downloads != null) {
+            for (di in 0 until downloads.length()) {
+                val dlObj = downloads.optJSONObject(di) ?: continue
+                val quality = dlObj.optString("quality", "720p").trim()
+                val links = dlObj.optJSONArray("links") ?: continue
+                for (li in 0 until links.length()) {
+                    val linkObj = links.optJSONObject(li) ?: continue
+                    val href = linkObj.optString("url", "").trim()
+                    val m = Regex("pixeldrain\\.com/u/([a-zA-Z0-9]+)", RegexOption.IGNORE_CASE).find(href)
+                    if (m != null) {
+                        val direct = "https://pixeldrain.com/api/file/${m.groupValues[1]}"
+                        if (SeasonsRepository.isDirectPlayableVideoUrl(direct) && isReachableHead(direct)) {
+                            candidates.add(Source(candidates.size + 1, "Pixeldrain $quality", "mp4", direct))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Blogger embed -> clean googlevideo direct MP4 stream
+        val streams = root.optJSONArray("streams")
+        if (streams != null) {
+            for (si in 0 until streams.length()) {
+                val sObj = streams.optJSONObject(si) ?: continue
+                val embedUrl = sObj.optString("url", "").trim()
+                if (embedUrl.contains("blogger.com/video.g", ignoreCase = true)) {
+                    runCatching {
+                        val html = executeRequest(embedUrl)
+                            .replace("\\u003d", "=", ignoreCase = true)
+                            .replace("\\u0026", "&", ignoreCase = true)
+                            .replace("\\u002f", "/", ignoreCase = true)
+                            .replace("&amp;", "&")
+                            .replace("&quot;", "\"")
+                        val gv = Regex("https://[a-z0-9-]+\\.googlevideo\\.com/videoplayback[^\"'<>\\s]+", RegexOption.IGNORE_CASE)
+                            .find(html)?.value
+                        if (!gv.isNullOrBlank() && SeasonsRepository.isDirectPlayableVideoUrl(gv)) {
+                            candidates.add(Source(candidates.size + 1, "Anoboy MP4", "mp4", gv))
+                        }
+                    }
+                    if (candidates.any { it.quality == "Anoboy MP4" }) break
+                }
+            }
+        }
+
+        candidates.distinctBy { it.url }
+    }.getOrDefault(emptyList())
+
+    private fun isReachableHead(url: String): Boolean = runCatching {
+        val req = Request.Builder().url(url).head().build()
+        client.newCall(req).execute().use { it.code in 200..399 }
+    }.getOrDefault(false)
+
+    private suspend fun fetchList(url: String): List<Movie> = runCatching {
+        val raw = executeRequest(url)
+        val arr = JSONObject(raw).optJSONArray("anime_list") ?: return@runCatching emptyList()
+        val out = mutableListOf<Movie>()
+        val seenTitles = mutableSetOf<String>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val rawTitle = obj.optString("title", "").trim().ifBlank { continue }
+            val cleanTitle = rawTitle
+                .replace(Regex("(Selesai|Tamat|Ongoing)$", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\s+Episode\\s+\\d+.*$", RegexOption.IGNORE_CASE), "")
+                .trim()
+                .ifBlank { rawTitle }
+            val slug = obj.optString("slug", "").trim().ifBlank { continue }
+            // Normalize series slug so DetailsScreen loads full series episode list
+            val seriesSlug = slug.replace(Regex("-episode-\\d+.*$", RegexOption.IGNORE_CASE), "")
+            if (!seenTitles.add(cleanTitle.lowercase())) continue
+
+            val poster = obj.optString("poster", "").trim()
+            val numericId = ID_MIN + (abs(seriesSlug.hashCode()) % 490_000)
+            slugCache[numericId] = seriesSlug
+
+            out.add(
+                Movie(
+                    id = numericId,
+                    type = "serie",
+                    title = cleanTitle,
+                    description = "$cleanTitle — Anime Subtitle Indonesia via Anoboy.",
+                    image = poster,
+                    cover = poster,
+                    genres = listOf(Genre(101, "Anime"), Genre(501, "Sub Indo")),
+                    sources = emptyList(),
+                    status = if (rawTitle.contains("Selesai", true)) "Tamat" else "Ongoing",
+                    hasPlayableStream = true,
+                    streamHealth = "active"
+                )
+            )
+        }
+        out
+    }.getOrDefault(emptyList())
+}

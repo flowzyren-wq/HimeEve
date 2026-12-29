@@ -31,7 +31,9 @@ object ProviderManager {
         WikimediaCommonsAdapter,
         IptvOrgAdapter,
         CustomJsonProviderAdapter,
-        SamehadakuAdapter
+        SamehadakuAdapter,
+        AnoboyAdapter,
+        BackendCatalogAdapter
     )
 
     fun ownsId(numericId: Int): Boolean =
@@ -80,8 +82,14 @@ object ProviderManager {
                 )
             }.getOrDefault(emptyList())
         }
+        val backendDef = async {
+            runCatching { BackendCatalogAdapter.search(clean) }.getOrDefault(emptyList())
+        }
         val samehadakuDef = async {
             runCatching { SamehadakuAdapter.search(clean) }.getOrDefault(emptyList())
+        }
+        val anoboyDef = async {
+            runCatching { AnoboyAdapter.search(clean) }.getOrDefault(emptyList())
         }
         val blenderDef = async {
             runCatching {
@@ -126,6 +134,8 @@ object ProviderManager {
 
         val combined = (
             samehadakuDef.await() +
+                anoboyDef.await() +
+                backendDef.await() +
                 curatedDef.await() +
                 blenderDef.await() +
                 customDefs.flatMap { it.await() } +

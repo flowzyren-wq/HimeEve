@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.himeeve.app.auth.FirebaseAuthRepository
 import com.himeeve.app.data.FirestoreSyncRepository
+import com.himeeve.app.data.SocialRepository
 import com.himeeve.app.models.ContentType
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
@@ -23,6 +24,8 @@ import com.himeeve.app.repository.SeasonsRepository
 import com.himeeve.app.repository.SeriesRepository
 import com.himeeve.app.utils.WatchlistManager
 import com.himeeve.app.utils.LastWatchedManager
+import com.himeeve.app.utils.WatchHistoryEntry
+import com.himeeve.app.utils.WatchHistoryManager
 import com.himeeve.app.utils.EpisodeProgress
 import com.himeeve.app.utils.EpisodeTrackingLaunch
 import com.himeeve.app.utils.EpisodeTrackerManager
@@ -271,6 +274,12 @@ class MovieViewModel : ViewModel() {
         state = state.copy(selectedSeries = series)
     }
 
+    fun refreshAfterManifestSync() {
+        if (state.movies.size < 20 && !state.isLoading) {
+            retryCatalog()
+        }
+    }
+
     fun loadWatchlist(context: Context) {
         val local = WatchlistManager.getWatchlist(context)
         state = state.copy(watchlistMovies = local)
@@ -279,19 +288,81 @@ class MovieViewModel : ViewModel() {
 
     fun loadLastWatched(context: Context) {
         val lastWatched = LastWatchedManager.load(context)
-        state = state.copy(lastWatchedMovie = lastWatched)
+        val history = WatchHistoryManager.getAll(context)
+        state = state.copy(lastWatchedMovie = lastWatched, watchHistory = history)
         if (lastWatched != null) loadRecommendationPool()
         syncCloudIfSignedIn(context)
     }
 
+    fun loadWatchHistory(context: Context) {
+        val history = WatchHistoryManager.getAll(context)
+        state = state.copy(watchHistory = history)
+    }
+
+    fun removeWatchHistoryEntry(context: Context, id: Int, type: String) {
+        WatchHistoryManager.removeEntry(context, id, type)
+        state = state.copy(watchHistory = WatchHistoryManager.getAll(context))
+    }
+
+    fun clearWatchHistory(context: Context) {
+        WatchHistoryManager.clearAll(context)
+        state = state.copy(watchHistory = emptyList())
+    }
+
+    fun refreshInboxUnreadCount(context: Context) {
+        val appContext = context.applicationContext
+        viewModelScope.launch(Dispatchers.IO) {
+            val count = runCatching {
+                SocialRepository.fetchInboxNotifications(appContext).count { !it.read }
+            }.getOrDefault(0)
+            withContext(Dispatchers.Main) {
+                state = state.copy(inboxUnreadCount = count)
+            }
+        }
+    }
+
     /** Called only when a valid stream is selected and playback is about to start. */
-    fun recordLastWatched(context: Context, movie: Movie) {
+    fun recordLastWatched(
+        context: Context,
+        movie: Movie,
+        seasonNumber: Int = 0,
+        episodeNumber: Int = 0,
+        episodeTitle: String = "",
+        positionMs: Long = 0L,
+        durationMs: Long = 0L
+    ) {
         if (LastWatchedManager.save(context, movie)) {
             state = state.copy(lastWatchedMovie = movie)
             loadRecommendationPool()
             val appContext = context.applicationContext
             viewModelScope.launch(Dispatchers.IO) {
                 FirestoreSyncRepository.syncLastWatched(appContext, movie)
+            }
+        }
+        val cat = when {
+            movie.genres.any { it.id == 102 || it.title.contains("tokusatsu", true) } -> "tokusatsu"
+            movie.genres.any { it.id == 101 || it.title.contains("anime", true) || it.title.contains("animasi", true) } -> "anime"
+            else -> "film"
+        }
+        val entry = WatchHistoryManager.recordPlayback(
+            context = context,
+            id = movie.id,
+            type = movie.type,
+            title = movie.title,
+            posterUrl = movie.image,
+            coverUrl = movie.cover,
+            category = cat,
+            seasonNumber = seasonNumber,
+            episodeNumber = episodeNumber,
+            episodeTitle = episodeTitle,
+            positionMs = positionMs,
+            durationMs = durationMs
+        )
+        if (entry != null) {
+            state = state.copy(watchHistory = WatchHistoryManager.getAll(context))
+            val appContext = context.applicationContext
+            viewModelScope.launch(Dispatchers.IO) {
+                FirestoreSyncRepository.syncWatchHistoryEntry(appContext, entry)
             }
         }
     }
@@ -317,7 +388,6 @@ class MovieViewModel : ViewModel() {
                     val localByKey = localWatchlist.associateBy { "${it.type}_${it.id}" }
                     val cloudKeys = cloudItems.mapTo(mutableSetOf()) { "${it.type}_${it.id}" }
                     val merged = buildList {
-                        // Prefer richer local copy (preserves genres/sources/country) when present in both.
                         cloudItems.forEach { add(localByKey["${it.type}_${it.id}"] ?: it) }
                         localWatchlist.forEach { item ->
                             if ("${item.type}_${item.id}" !in cloudKeys) {
@@ -330,6 +400,21 @@ class MovieViewModel : ViewModel() {
                     WatchlistManager.getWatchlist(appContext)
                 } else {
                     null
+                }
+
+                // Merge multi-item Watch History
+                val localHistory = WatchHistoryManager.getAll(appContext)
+                val cloudHistoryResult = FirestoreSyncRepository.pullWatchHistory(appContext)
+                if (cloudHistoryResult.isSuccess) {
+                    val cloudEntries = cloudHistoryResult.getOrDefault(emptyList())
+                    val mergedMap = linkedMapOf<String, WatchHistoryEntry>()
+                    (localHistory + cloudEntries).forEach { item ->
+                        val prev = mergedMap[item.key]
+                        if (prev == null || item.updatedAtMs > prev.updatedAtMs) {
+                            mergedMap[item.key] = item
+                        }
+                    }
+                    WatchHistoryManager.replaceAll(appContext, mergedMap.values.toList())
                 }
 
                 val localLast = LastWatchedManager.load(appContext)
@@ -355,6 +440,7 @@ class MovieViewModel : ViewModel() {
             }
 
             if (syncedCloudUid == user.uid) {
+                state = state.copy(watchHistory = WatchHistoryManager.getAll(appContext))
                 if (mergedWatchlist != null) {
                     state = state.copy(watchlistMovies = mergedWatchlist)
                 }
@@ -362,6 +448,7 @@ class MovieViewModel : ViewModel() {
                     state = state.copy(lastWatchedMovie = cloudLastWatched)
                     loadRecommendationPool()
                 }
+                refreshInboxUnreadCount(appContext)
             }
         }
     }
@@ -496,4 +583,6 @@ data class ScreenState(
     val isDetailsLoading: Boolean = false,
     val detailsError: String? = null,
     val episodeProgress: Map<String, EpisodeProgress> = emptyMap(),
+    val watchHistory: List<WatchHistoryEntry> = emptyList(),
+    val inboxUnreadCount: Int = 0
 )

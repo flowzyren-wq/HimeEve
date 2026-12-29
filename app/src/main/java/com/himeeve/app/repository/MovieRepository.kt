@@ -3,6 +3,8 @@ package com.himeeve.app.repository
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
+import com.himeeve.app.providers.AnoboyAdapter
+import com.himeeve.app.providers.BackendCatalogAdapter
 import com.himeeve.app.providers.CuratedCatalogAdapter
 import com.himeeve.app.providers.IptvOrgAdapter
 import com.himeeve.app.providers.LocScreeningRoomAdapter
@@ -19,15 +21,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
- * 100% ZERO-ARCHIVE.ORG modular catalog repository for HimeEve v1.4.
+ * Modular catalog repository for HimeEve.
  *
- * Interleaves verified playable content from:
- * - [CuratedCatalogAdapter] (Blender Open Movies HD/4K + Wikimedia Commons PD Anime/Films)
- * - [LocScreeningRoomAdapter] (Library of Congress National Screening Room HD MP4)
- * - [WikimediaCommonsAdapter] (Wikimedia Commons WebM cinema)
- * - [OpenVideoRepository] (Blender PeerTube)
- * - [IptvOrgAdapter] (free-to-air live TV `.m3u8` channels)
- * - [CustomJsonProviderAdapter] (pluggable remote JSON feeds)
+ * Combines live backend (/api/catalog), Samehadaku, Anoboy, Curated Catalog,
+ * Blender Open Movies, Library of Congress, Wikimedia Commons, IPTV-org,
+ * and dynamic custom_json manifests. Strictly enforces playable-only gating.
  */
 class MovieRepository : BaseRepository() {
 
@@ -43,34 +41,38 @@ class MovieRepository : BaseRepository() {
                 101 -> fetchCategoryCatalog("anime", Genre(101, "Anime"), page)
                 102 -> fetchCategoryCatalog("tokusatsu", Genre(102, "Tokusatsu"), page)
                 103 -> fetchCategoryCatalog("film", Genre(103, "Film"), page)
-                105 -> fetchCuratedByGenre("noir") + fetchCuratedByGenre("misteri")
-                106 -> fetchCuratedByGenre("western")
-                107 -> fetchCuratedByGenre("horor")
-                108 -> fetchCuratedByGenre("dokumenter") +
-                    LocScreeningRoomAdapter.fetchCatalog(
-                        ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
-                        page,
-                        "film"
-                    )
-                109 -> fetchCuratedByGenre("bisu") +
-                    WikimediaCommonsAdapter.fetchCatalog(
-                        ProviderConfig("WikiSilent", "wikiSilent", type = "film", sourceType = "wikimedia_commons", query = "Category:Silent_films"),
-                        page,
-                        "film"
-                    )
+                105 -> fetchByGenreKeyword("noir", "misteri", page = page)
+                106 -> fetchByGenreKeyword("western", page = page)
+                107 -> fetchByGenreKeyword("horor", "horror", page = page)
+                108 -> fetchByGenreKeyword("dokumenter", "documentary", page = page) +
+                    if (page == 0) runCatching {
+                        LocScreeningRoomAdapter.fetchCatalog(
+                            ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
+                            page,
+                            "film"
+                        )
+                    }.getOrDefault(emptyList()) else emptyList()
+                109 -> fetchByGenreKeyword("bisu", "silent", page = page) +
+                    if (page == 0) runCatching {
+                        WikimediaCommonsAdapter.fetchCatalog(
+                            ProviderConfig("WikiSilent", "wikiSilent", type = "film", sourceType = "wikimedia_commons", query = "Category:Silent_films"),
+                            page,
+                            "film"
+                        )
+                    }.getOrDefault(emptyList()) else emptyList()
                 110 -> IptvOrgAdapter.fetchCatalog(
                     ProviderConfig("IPTV", "iptv", type = "film", sourceType = "iptv_org"),
                     page,
                     "all"
-                )
+                ) + fetchByGenreKeyword("live", page = page)
                 3 -> fetchCategoryCatalog("anime", Genre(3, "Animasi"), page)
-                4 -> fetchCuratedByGenre("komedi")
-                7 -> fetchCuratedByGenre("sci-fi")
-                8 -> fetchCuratedByGenre("misteri")
+                4 -> fetchByGenreKeyword("komedi", "comedy", page = page)
+                7 -> fetchByGenreKeyword("sci-fi", "scifi", "cyberpunk", page = page)
+                8 -> fetchByGenreKeyword("misteri", "mystery", "thriller", page = page)
                 else -> fetchBalancedHomeCatalog(page)
             }
 
-            val deduped = ContentDeduplicator.deduplicate(items.filter { it.id > 0 && it.title.isNotBlank() })
+            val deduped = ContentDeduplicator.deduplicate(items.filter { it.id > 0 && it.title.isNotBlank() && it.hasPlayableStream })
 
             when (filterType) {
                 FilterType.BY_YEAR -> deduped.sortedByDescending { it.year }
@@ -84,28 +86,53 @@ class MovieRepository : BaseRepository() {
         }
     }
 
-    private fun fetchCuratedByGenre(keyword: String): List<Movie> =
-        CuratedCatalogAdapter.getAllCached().filter { movie ->
-            movie.genres.any { it.title.lowercase().contains(keyword) }
+    private suspend fun fetchByGenreKeyword(vararg keywords: String, page: Int): List<Movie> = coroutineScope {
+        if (page > 1) return@coroutineScope emptyList()
+        val lowered = keywords.map { it.lowercase() }
+        val curatedMatches = CuratedCatalogAdapter.getAllCached().filter { movie ->
+            lowered.any { kw ->
+                movie.genres.any { it.title.lowercase().contains(kw) } ||
+                    movie.title.lowercase().contains(kw) ||
+                    movie.description.lowercase().contains(kw)
+            }
         }
+        val backendDef = async {
+            runCatching {
+                BackendCatalogAdapter.fetchByCategory("all", limitPerProvider = 10).filter { movie ->
+                    lowered.any { kw ->
+                        movie.genres.any { it.title.lowercase().contains(kw) } ||
+                            movie.title.lowercase().contains(kw) ||
+                            movie.description.lowercase().contains(kw) ||
+                            movie.status.lowercase().contains(kw)
+                    }
+                }
+            }.getOrDefault(emptyList())
+        }
+        val animeSearchDef = async {
+            if (lowered.any { it in setOf("komedi", "comedy", "sci-fi", "horor", "horror", "misteri", "mystery") }) {
+                runCatching {
+                    SamehadakuAdapter.fetchPopular(page).filter { movie ->
+                        lowered.any { kw -> movie.genres.any { it.title.lowercase().contains(kw) } }
+                    }
+                }.getOrDefault(emptyList())
+            } else emptyList()
+        }
+        (curatedMatches + backendDef.await() + animeSearchDef.await()).filter { it.hasPlayableStream }
+    }
 
     private suspend fun fetchBalancedHomeCatalog(page: Int): List<Movie> = coroutineScope {
         if (page >= 2) return@coroutineScope emptyList()
         if (page == 0) {
             val curated = CuratedCatalogAdapter.getBalancedHome()
+            val backendAnimeDef = async { runCatching { BackendCatalogAdapter.fetchByCategory("anime", 8) }.getOrDefault(emptyList()) }
+            val backendFilmDef = async { runCatching { BackendCatalogAdapter.fetchByCategory("film", 8) }.getOrDefault(emptyList()) }
+            val backendTokuDef = async { runCatching { BackendCatalogAdapter.fetchByCategory("tokusatsu", 10) }.getOrDefault(emptyList()) }
+            val samehadakuDef = async { runCatching { SamehadakuAdapter.fetchPopular(0).take(14) }.getOrDefault(emptyList()) }
+            val anoboyDef = async { runCatching { AnoboyAdapter.fetchHome(0).take(12) }.getOrDefault(emptyList()) }
             val locDef = async {
                 runCatching {
                     LocScreeningRoomAdapter.fetchCatalog(
                         ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
-                        page = 0,
-                        category = "film"
-                    ).take(8)
-                }.getOrDefault(emptyList())
-            }
-            val wikiDef = async {
-                runCatching {
-                    WikimediaCommonsAdapter.fetchCatalog(
-                        ProviderConfig("Wikimedia", "wikimedia", type = "film", sourceType = "wikimedia_commons", query = "Category:Videos_of_films_in_the_public_domain"),
                         page = 0,
                         category = "film"
                     ).take(8)
@@ -125,33 +152,25 @@ class MovieRepository : BaseRepository() {
                     runCatching { openVideo.fetchBlenderOpenMovies(12) }.getOrDefault(emptyList())
                 } else emptyList()
             }
-            val dynamicAnimeDef = async {
-                fetchCategorySample("anime", Genre(101, "Anime"), maxConfigs = 8, perConfigLimit = 6)
-            }
-            val dynamicFilmDef = async {
-                fetchCategorySample("film", Genre(103, "Film"), maxConfigs = 8, perConfigLimit = 6)
-            }
-            val dynamicTokuDef = async {
-                fetchCategorySample("tokusatsu", Genre(102, "Tokusatsu"), maxConfigs = 4, perConfigLimit = 8)
-            }
-            val samehadakuDef = async {
-                runCatching { SamehadakuAdapter.fetchPopular(0).take(12) }.getOrDefault(emptyList())
-            }
+
             val liveExtras = interleave(
                 listOf(
                     samehadakuDef.await(),
-                    dynamicAnimeDef.await(),
-                    dynamicFilmDef.await(),
-                    dynamicTokuDef.await(),
+                    anoboyDef.await(),
+                    backendAnimeDef.await(),
+                    backendFilmDef.await(),
+                    backendTokuDef.await(),
                     blenderDef.await(),
                     locDef.await(),
-                    wikiDef.await(),
                     liveDef.await()
                 )
             ).filter { it.hasPlayableStream }
             return@coroutineScope if (curated.isNotEmpty()) curated + liveExtras else liveExtras
         }
 
+        val samehadakuRecentDef = async { runCatching { SamehadakuAdapter.fetchRecent(page).take(10) }.getOrDefault(emptyList()) }
+        val samehadakuMoviesDef = async { runCatching { SamehadakuAdapter.fetchMovies(0).take(10) }.getOrDefault(emptyList()) }
+        val anoboyPageDef = async { runCatching { AnoboyAdapter.fetchHome(page).take(10) }.getOrDefault(emptyList()) }
         val locDef = async {
             runCatching {
                 LocScreeningRoomAdapter.fetchCatalog(
@@ -170,36 +189,15 @@ class MovieRepository : BaseRepository() {
                 ).take(8)
             }.getOrDefault(emptyList())
         }
-        val samehadakuRecentDef = async {
-            runCatching { SamehadakuAdapter.fetchRecent(page).take(8) }.getOrDefault(emptyList())
-        }
-        interleave(listOf(samehadakuRecentDef.await(), locDef.await(), iptvDef.await()))
-            .filter { it.hasPlayableStream }
-    }
-
-    private suspend fun fetchCategorySample(
-        category: String,
-        badge: Genre,
-        maxConfigs: Int,
-        perConfigLimit: Int
-    ): List<Movie> = coroutineScope {
-        val configs = ProviderRegistry.getCachedActiveByCategory(category)
-            .filter { it.sourceType == "custom_json" }
-            .take(maxConfigs)
-        if (configs.isEmpty()) return@coroutineScope emptyList()
-        val lists = configs.map { cfg ->
-            async {
-                runCatching {
-                    ProviderManager.fetchFromConfig(
-                        config = cfg,
-                        page = 0,
-                        category = category,
-                        badge = badge
-                    ).take(perConfigLimit)
-                }.getOrDefault(emptyList())
-            }
-        }.map { it.await() }
-        interleave(lists)
+        interleave(
+            listOf(
+                samehadakuRecentDef.await(),
+                samehadakuMoviesDef.await(),
+                anoboyPageDef.await(),
+                locDef.await(),
+                iptvDef.await()
+            )
+        ).filter { it.hasPlayableStream }
     }
 
     private suspend fun fetchCategoryCatalog(
@@ -208,6 +206,11 @@ class MovieRepository : BaseRepository() {
         page: Int
     ): List<Movie> = coroutineScope {
         val curated = if (page == 0) CuratedCatalogAdapter.getByCategory(category) else emptyList()
+        val backendDef = async {
+            if (page == 0) {
+                runCatching { BackendCatalogAdapter.fetchByCategory(category, limitPerProvider = 15) }.getOrDefault(emptyList())
+            } else emptyList()
+        }
         val dynamicConfigs = ProviderRegistry.getCachedActiveByCategory(category)
             .filter { it.sourceType != "curated_catalog" && it.sourceType != "archive_org" }
 
@@ -227,16 +230,31 @@ class MovieRepository : BaseRepository() {
             } else emptyList()
         }
 
-        val samehadakuDef = async {
+        val animeExtrasDef = async {
             when (category.lowercase()) {
-                "anime" -> runCatching {
-                    if (page == 0) SamehadakuAdapter.fetchPopular(0) else SamehadakuAdapter.fetchRecent(page)
-                }.getOrDefault(emptyList())
+                "anime" -> {
+                    val sameha = runCatching {
+                        if (page == 0) SamehadakuAdapter.fetchPopular(0) + SamehadakuAdapter.fetchMovies(0)
+                        else SamehadakuAdapter.fetchRecent(page)
+                    }.getOrDefault(emptyList())
+                    val anoboy = runCatching { AnoboyAdapter.fetchHome(page) }.getOrDefault(emptyList())
+                    interleave(listOf(sameha, anoboy))
+                }
+                "tokusatsu" -> {
+                    if (page == 0) {
+                        val s1 = runCatching { SamehadakuAdapter.search("kamen rider") }.getOrDefault(emptyList())
+                        val s2 = runCatching { SamehadakuAdapter.search("ultraman") }.getOrDefault(emptyList())
+                        (s1 + s2).map { m ->
+                            m.copy(genres = (listOf(Genre(102, "Tokusatsu")) + m.genres).distinctBy { it.id })
+                        }
+                    } else emptyList()
+                }
                 else -> emptyList()
             }
         }
 
-        (curated + samehadakuDef.await() + liveDef.await()).filter { it.hasPlayableStream }
+        (animeExtrasDef.await() + backendDef.await() + curated + liveDef.await())
+            .filter { it.hasPlayableStream }
     }
 
     private fun <T> interleave(lists: List<List<T>>): List<T> {

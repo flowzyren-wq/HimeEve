@@ -99,14 +99,19 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
 
     androidx.compose.runtime.LaunchedEffect(Unit) { movieViewModel.loadWatchlist(context) }
 
-    val filteredResults = remember(state.searchResults, selectedType, selectedGenreId) {
+    val filteredResults = remember(state.searchResults, selectedType, selectedGenreId, state.genres) {
+        val selectedGenreTitle = state.genres.firstOrNull { it.id == selectedGenreId }?.title.orEmpty().lowercase()
         state.searchResults.filter { poster ->
             val matchesType = when (selectedType) {
                 "Movies" -> poster.isMovie()
                 "TV Series" -> poster.isSeries()
                 else -> true
             }
-            val matchesGenre = selectedGenreId == 0 || poster.genres.any { it.id == selectedGenreId }
+            val matchesGenre = selectedGenreId == 0 || poster.genres.any { g ->
+                g.id == selectedGenreId ||
+                    (selectedGenreTitle.isNotBlank() && g.title.lowercase().contains(selectedGenreTitle)) ||
+                    (selectedGenreId == 101 && g.title.equals("Animasi", ignoreCase = true))
+            }
             matchesType && matchesGenre
         }
     }

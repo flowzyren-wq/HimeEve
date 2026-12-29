@@ -16,7 +16,6 @@ import kotlin.math.abs
  * Verified legal, direct-playable open-video sources backed by real APIs:
  * - Blender Open Movies channel (`https://video.blender.org/api/v1/video-channels/blender_open_movies/videos`)
  *   — 20+ HD/4K CC-licensed animated movies via adaptive HLS `.m3u8` (teasers < 120s filtered out)
- * - NASA Video Library API (`https://images-api.nasa.gov/search`) — 1,800+ HD MP4 reels
  *
  * Every resolved URL is validated with [SeasonsRepository.isDirectPlayableVideoUrl] and HTTPS only.
  */
