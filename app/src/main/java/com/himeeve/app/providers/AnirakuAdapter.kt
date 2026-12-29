@@ -196,23 +196,21 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         val hasEpisode = Regex("""/(?:[a-z0-9-]+-episode-\d+)""", RegexOption.IGNORE_CASE).containsMatchIn(html)
         if (!hasEpisode) return@runCatching null
 
-        val rawTitle = Regex("""<h1[^>]*>([\s\S]*?)</h1>""", RegexOption.IGNORE_CASE)
-            .find(html)?.groupValues?.getOrNull(1)?.replace(Regex("<[^>]+>"), "")?.trim()
+        val h1Text = Regex("""<h1[^>]*>([\s\S]*?)</h1>""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.getOrNull(1)
+            ?.replace(Regex("<[^>]+>"), " ")
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            ?.takeIf { it.length >= 2 }
+        val rawTitle = h1Text
             ?: Regex("""<title>\s*(?:Watch\s+)?([^<]+?)(?:\s+Episodes)?\s*</title>""", RegexOption.IGNORE_CASE)
                 .find(html)?.groupValues?.getOrNull(1)?.trim()
+                ?.takeIf { it.length >= 2 }
             ?: cleanPath.removePrefix("/series/").replace("-", " ")
         val title = rawTitle.replace(Regex("\\s+"), " ").trim()
         if (title.length < 2) return@runCatching null
 
-        val rawPoster = Regex("""property="og:image"\s+content="([^"]+)"""", RegexOption.IGNORE_CASE)
-            .find(html)?.groupValues?.getOrNull(1)
-            ?: Regex("""<img[^>]+src="([^"]+(?:jpg|jpeg|png|webp)[^"]*)"[^>]*>""", RegexOption.IGNORE_CASE)
-                .find(html)?.groupValues?.getOrNull(1).orEmpty()
-        val poster = when {
-            rawPoster.startsWith("http") -> rawPoster
-            rawPoster.startsWith("/") -> "$ANIMEGG_BASE$rawPoster"
-            else -> ""
-        }
+        val poster = extractAnimeGGPoster(html)
         val desc = Regex("""<p[^>]*class="[^"]*ptext[^"]*"[^>]*>([\s\S]*?)</p>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.getOrNull(1)?.replace(Regex("<[^>]+>"), " ")?.replace(Regex("\\s+"), " ")?.trim()
             ?.takeIf { it.length >= 10 }
@@ -235,11 +233,34 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         )
     }.getOrNull()
 
+    private fun extractAnimeGGPoster(html: String): String {
+        val candidates = Regex("""<img[^>]+src="([^"]+)"[^>]*>""", RegexOption.IGNORE_CASE)
+            .findAll(html)
+            .map { it.groupValues[1].trim() }
+            .filter { src ->
+                src.isNotBlank() &&
+                    !src.contains("logo", ignoreCase = true) &&
+                    !src.contains("favicon", ignoreCase = true) &&
+                    !src.contains("avatar", ignoreCase = true)
+            }
+            .toList()
+        val chosen = candidates.firstOrNull { it.contains("vidcache", ignoreCase = true) || it.contains("/static/", ignoreCase = true) }
+            ?: candidates.firstOrNull()
+            ?: Regex("""property="og:image"\s+content="([^"]+)"""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.getOrNull(1)?.takeIf { !it.contains("logo", ignoreCase = true) }
+            ?: ""
+        return when {
+            chosen.startsWith("http") -> chosen
+            chosen.startsWith("/") -> "$ANIMEGG_BASE$chosen"
+            else -> ""
+        }
+    }
+
     private fun parseAnimeGGCards(html: String): List<Movie> {
         val seen = HashSet<String>()
         val out = mutableListOf<Movie>()
         val blockRegex = Regex("""<a[^>]+href="(/series/[^"]+)"[^>]*>([\s\S]*?)</a>""", RegexOption.IGNORE_CASE)
-        val imgRegex = Regex("""src="([^"]+(?:jpg|jpeg|png|webp)[^"]*)"""", RegexOption.IGNORE_CASE)
+        val imgRegex = Regex("""src="([^"]+)"""", RegexOption.IGNORE_CASE)
         val h2Regex = Regex("""<h[23][^>]*>([\s\S]*?)</h[23]>""", RegexOption.IGNORE_CASE)
         for (m in blockRegex.findAll(html)) {
             val path = m.groupValues[1].trim()
@@ -252,7 +273,10 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
                 .trim()
                 .ifBlank { path.removePrefix("/series/").replace("-", " ") }
             if (title.length < 2) continue
-            val rawPoster = imgRegex.find(inner)?.groupValues?.getOrNull(1).orEmpty()
+            val rawPoster = imgRegex.findAll(inner)
+                .map { it.groupValues[1].trim() }
+                .firstOrNull { !it.contains("logo", ignoreCase = true) && !it.contains("favicon", ignoreCase = true) }
+                .orEmpty()
             val poster = when {
                 rawPoster.startsWith("http") -> rawPoster
                 rawPoster.startsWith("/") -> "$ANIMEGG_BASE$rawPoster"
@@ -316,8 +340,7 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
             val path = key.removePrefix("gg:")
             return@withContext runCatching {
                 val html = executeAnimeGGGet("$ANIMEGG_BASE$path")
-                val poster = Regex("""<img[^>]+src="(https?://[^"]+(?:jpg|jpeg|png|webp)[^"]*)"""", RegexOption.IGNORE_CASE)
-                    .find(html)?.groupValues?.getOrNull(1).orEmpty()
+                val poster = extractAnimeGGPoster(html)
                 val epSeen = HashSet<String>()
                 val rawEps = mutableListOf<Episode>()
                 val epRegex = Regex("""href="(/(?:[a-z0-9-]+-episode-\d+[^"#]*))"""", RegexOption.IGNORE_CASE)
