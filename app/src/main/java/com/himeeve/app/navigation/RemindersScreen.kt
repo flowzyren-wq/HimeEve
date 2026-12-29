@@ -55,15 +55,15 @@ import com.himeeve.app.ui.theme.HimeEveLine
 import com.himeeve.app.ui.theme.HimeEveMuted
 import com.himeeve.app.ui.theme.HimeEveSurface
 import com.himeeve.app.utils.EpisodeReminderManager
-import com.himeeve.app.utils.FollowedSeriesReminder
+import com.himeeve.app.utils.FollowedSeries
 
 @Composable
 fun RemindersScreen(navController: NavController) {
     val context = LocalContext.current
-    var reminders by remember { mutableStateOf<List<FollowedSeriesReminder>>(emptyList()) }
+    var reminders by remember { mutableStateOf<List<FollowedSeries>>(emptyList()) }
 
     fun loadReminders() {
-        reminders = EpisodeReminderManager.getFollowedSeries(context)
+        reminders = EpisodeReminderManager.getFollowed(context)
     }
 
     LaunchedEffect(Unit) { loadReminders() }
@@ -127,7 +127,7 @@ fun RemindersScreen(navController: NavController) {
                         ) {
                             HimeEvePoster(
                                 title = item.title,
-                                posterUrl = item.posterUrl,
+                                posterUrl = item.poster,
                                 type = "serie",
                                 modifier = Modifier.size(width = 58.dp, height = 82.dp).clip(RoundedCornerShape(10.dp)),
                                 contentScale = ContentScale.Crop
@@ -135,7 +135,7 @@ fun RemindersScreen(navController: NavController) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(item.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = HimeEveInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    "Dipantau: ${item.knownSeasonCount} musim · ${item.knownEpisodeCount} episode",
+                                    "Dipantau: ${item.knownSeasonKeys.size} musim · ${item.knownEpisodeKeys.size} episode",
                                     fontSize = 12.sp,
                                     color = HimeEveMuted
                                 )
