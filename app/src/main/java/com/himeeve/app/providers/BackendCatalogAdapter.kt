@@ -87,8 +87,9 @@ object BackendCatalogAdapter : BaseRepository(), ProviderAdapter {
                     }
                 }
             }
-            val poster = obj.optString("image", obj.optString("poster", "")).trim()
-            val cover = obj.optString("cover", obj.optString("background", poster)).trim()
+            val coverRaw = obj.optString("cover", obj.optString("background", "")).trim()
+            val poster = obj.optString("image", obj.optString("poster", "")).trim().ifBlank { coverRaw }
+            val cover = coverRaw.ifBlank { poster }
             val rawType = obj.optString("type", "movie").lowercase()
             val mappedType = if (rawType == "serie" || rawType == "series") "serie" else "movie"
 

@@ -62,6 +62,7 @@ fun HimeEvePoster(
     val cleanInitial = remember(posterUrl) {
         posterUrl?.takeIf { !PosterArtworkResolver.isLowQualityVideoThumbnail(it) }.orEmpty()
     }
+    var loadFailed by remember(cleanInitial) { mutableStateOf(false) }
     var resolvedUrl by remember(title, year, cleanInitial) {
         mutableStateOf(
             cleanInitial.ifBlank {
@@ -70,16 +71,18 @@ fun HimeEvePoster(
         )
     }
 
-    LaunchedEffect(title, year, category, type, cleanInitial, resolveRemoteIfMissing) {
-        if (cleanInitial.isBlank() && resolvedUrl.isBlank() && resolveRemoteIfMissing) {
+    LaunchedEffect(title, year, category, type, cleanInitial, loadFailed, resolveRemoteIfMissing) {
+        val needsRemote = resolveRemoteIfMissing && (cleanInitial.isBlank() && resolvedUrl.isBlank() || loadFailed)
+        if (needsRemote) {
             val found = PosterArtworkResolver.resolveOfficialPoster(
                 title = title,
                 year = year,
                 category = category,
                 type = type
             )
-            if (found != null && found.posterUrl.isNotBlank()) {
+            if (found != null && found.posterUrl.isNotBlank() && found.posterUrl != resolvedUrl) {
                 resolvedUrl = found.posterUrl
+                loadFailed = false
             }
         }
     }
@@ -99,7 +102,12 @@ fun HimeEvePoster(
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
                 loading = { EditorialPosterFallback(title = title, year = year, category = category) },
-                error = { EditorialPosterFallback(title = title, year = year, category = category) }
+                error = {
+                    if (url == cleanInitial && !loadFailed) {
+                        loadFailed = true
+                    }
+                    EditorialPosterFallback(title = title, year = year, category = category)
+                }
             )
         }
     }

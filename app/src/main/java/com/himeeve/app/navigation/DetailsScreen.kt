@@ -186,13 +186,14 @@ fun DetailsScreen(
     }
 
     val isInWatchlist = movieViewModel.isInWatchlist(id, type)
+    var retryEpoch by remember(id) { mutableIntStateOf(0) }
     var resolvedSources by remember(id) { mutableStateOf<List<Source>>(emptyList()) }
     val needsResolve = remember(id, currentMovie.sources) {
         currentMovie.sources.isEmpty() && ProviderManager.ownsId(id)
     }
     var isResolvingStreams by remember(id) { mutableStateOf(needsResolve) }
 
-    LaunchedEffect(id, needsResolve) {
+    LaunchedEffect(id, needsResolve, retryEpoch) {
         if (!needsResolve) {
             isResolvingStreams = false
             return@LaunchedEffect
@@ -550,7 +551,23 @@ fun DetailsScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         } else {
-                            Text("Stream belum tersedia", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                            Text("Stream sedang tidak tersedia", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp)
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = HimeEveAccent.copy(alpha = 0.9f),
+                                modifier = Modifier.clickable {
+                                    retryEpoch++
+                                    if (isSeries) movieViewModel.loadMovieDetails(id, true)
+                                }
+                            ) {
+                                Text(
+                                    "Muat ulang stream",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }

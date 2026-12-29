@@ -242,9 +242,10 @@ class MovieRepository : BaseRepository() {
                 }
                 "tokusatsu" -> {
                     if (page == 0) {
-                        val s1 = runCatching { SamehadakuAdapter.search("kamen rider") }.getOrDefault(emptyList())
-                        val s2 = runCatching { SamehadakuAdapter.search("ultraman") }.getOrDefault(emptyList())
-                        (s1 + s2).map { m ->
+                        val s1 = async { runCatching { SamehadakuAdapter.search("kamen rider") }.getOrDefault(emptyList()) }
+                        val s2 = async { runCatching { SamehadakuAdapter.search("ultraman") }.getOrDefault(emptyList()) }
+                        val s3 = async { runCatching { AnoboyAdapter.search("kamen rider") }.getOrDefault(emptyList()) }
+                        (s1.await() + s2.await() + s3.await()).map { m ->
                             m.copy(genres = (listOf(Genre(102, "Tokusatsu")) + m.genres).distinctBy { it.id })
                         }
                     } else emptyList()

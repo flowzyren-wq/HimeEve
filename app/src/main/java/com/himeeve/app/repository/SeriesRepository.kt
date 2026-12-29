@@ -59,8 +59,17 @@ class SeriesRepository : BaseRepository() {
                             if (page == 0) runCatching { BackendCatalogAdapter.fetchByCategory("tokusatsu", 15) }.getOrDefault(emptyList())
                             else emptyList()
                         }
+                        val anoboyTokuDef = async {
+                            if (page == 0) runCatching { AnoboyAdapter.search("kamen rider") }.getOrDefault(emptyList())
+                            else emptyList()
+                        }
+                        val samehaTokuDef = async {
+                            if (page == 0) runCatching { SamehadakuAdapter.search("kamen rider") }.getOrDefault(emptyList())
+                            else emptyList()
+                        }
                         val dynamicToku = fetchCategoryDynamic("tokusatsu", Genre(102, "Tokusatsu"), page)
-                        backendTokuDef.await() + curated + dynamicToku
+                        (backendTokuDef.await() + anoboyTokuDef.await() + samehaTokuDef.await() + curated + dynamicToku)
+                            .map { m -> m.copy(genres = (listOf(Genre(102, "Tokusatsu")) + m.genres).distinctBy { it.id }) }
                     }
                     103 -> {
                         val backendFilmDef = async {

@@ -41,10 +41,15 @@ class OpenVideoAndUrlValidationTest {
         assertTrue(WikimediaCommonsAdapter.ownsId(11_000_001))
         assertTrue(CustomJsonProviderAdapter.ownsId(12_000_001))
         assertTrue(IptvOrgAdapter.ownsId(13_000_001))
+        assertTrue(com.himeeve.app.providers.SamehadakuAdapter.ownsId(16_000_001))
+        assertTrue(com.himeeve.app.providers.AnoboyAdapter.ownsId(17_000_001))
+        assertTrue(com.himeeve.app.providers.BackendCatalogAdapter.ownsId(18_000_001))
 
         assertFalse(OpenVideoRepository.isOpenVideoId(10_000_001))
         assertFalse(IptvOrgAdapter.ownsId(12_000_001))
         assertFalse(CuratedCatalogAdapter.ownsId(2_154_587))
+        assertFalse(com.himeeve.app.providers.SamehadakuAdapter.ownsId(17_000_001))
+        assertFalse(com.himeeve.app.providers.AnoboyAdapter.ownsId(18_000_001))
     }
 
     @Test

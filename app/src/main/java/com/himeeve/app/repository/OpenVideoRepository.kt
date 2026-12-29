@@ -57,7 +57,7 @@ class OpenVideoRepository : BaseRepository() {
                         description = desc,
                         year = year,
                         duration = durationLabel,
-                        image = "",
+                        image = thumb,
                         cover = thumb,
                         genres = listOf(Genre(101, "Anime"), Genre(3, "Animasi"))
                     )

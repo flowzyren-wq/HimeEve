@@ -101,19 +101,22 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
 
     val filteredResults = remember(state.searchResults, selectedType, selectedGenreId, state.genres) {
         val selectedGenreTitle = state.genres.firstOrNull { it.id == selectedGenreId }?.title.orEmpty().lowercase()
-        state.searchResults.filter { poster ->
-            val matchesType = when (selectedType) {
-                "Movies" -> poster.isMovie()
-                "TV Series" -> poster.isSeries()
-                else -> true
+        state.searchResults
+            .filter { it.hasPlayableStream }
+            .filter { poster ->
+                val matchesType = when (selectedType) {
+                    "Movies" -> poster.isMovie()
+                    "TV Series" -> poster.isSeries()
+                    else -> true
+                }
+                val matchesGenre = selectedGenreId == 0 || poster.genres.any { g ->
+                    g.id == selectedGenreId ||
+                        (selectedGenreTitle.isNotBlank() && g.title.lowercase().contains(selectedGenreTitle)) ||
+                        (selectedGenreId == 101 && g.title.equals("Animasi", ignoreCase = true)) ||
+                        (selectedGenreId == 102 && (g.title.contains("kaiju", true) || poster.title.contains("kamen rider", true) || poster.title.contains("ultraman", true) || poster.title.contains("sentai", true) || poster.title.contains("garo", true) || poster.title.contains("godzilla", true)))
+                }
+                matchesType && matchesGenre
             }
-            val matchesGenre = selectedGenreId == 0 || poster.genres.any { g ->
-                g.id == selectedGenreId ||
-                    (selectedGenreTitle.isNotBlank() && g.title.lowercase().contains(selectedGenreTitle)) ||
-                    (selectedGenreId == 101 && g.title.equals("Animasi", ignoreCase = true))
-            }
-            matchesType && matchesGenre
-        }
     }
     val activeFilterCount = (if (selectedType == "All") 0 else 1) + (if (selectedGenreId == 0) 0 else 1)
 
@@ -125,15 +128,15 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 .padding(horizontal = 20.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 18.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { navController.popBackStack() }, modifier = Modifier.size(42.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = HimeEveInk)
                 }
                 Column(modifier = Modifier.weight(1f).padding(start = 7.dp)) {
-                    Text("Discover", style = MaterialTheme.typography.headlineMedium, color = HimeEveInk)
-                    Text("Find a film or series to fall into", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                    Text("Cari & Temukan", style = MaterialTheme.typography.headlineMedium, color = HimeEveInk)
+                    Text("Hanya menampilkan konten playable yang siap ditonton", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                 }
             }
 
@@ -144,12 +147,12 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge,
                 visualTransformation = PersianScriptVisualTransformation,
-                placeholder = { Text("Cari film, anime, atau tokusatsu...", color = HimeEveMuted) },
+                placeholder = { Text("Cari anime, film, atau tokusatsu...", color = HimeEveMuted) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = HimeEveMuted) },
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { movieViewModel.onSearchQueryChanged("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = HimeEveMuted)
+                            Icon(Icons.Rounded.Close, contentDescription = "Hapus pencarian", tint = HimeEveMuted)
                         }
                     }
                 },
@@ -167,13 +170,29 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 )
             )
 
+            androidx.compose.foundation.lazy.LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val quickCats = listOf(0 to "Semua", 101 to "Anime", 103 to "Film", 102 to "Tokusatsu")
+                items(quickCats.size, key = { quickCats[it].first }) { idx ->
+                    val (gid, label) = quickCats[idx]
+                    FilterChip(
+                        selected = selectedGenreId == gid,
+                        onClick = { selectedGenreId = gid },
+                        label = { Text(label) },
+                        colors = searchFilterChipColors()
+                    )
+                }
+            }
+
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 13.dp, bottom = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (state.searchQuery.isBlank()) "Explore" else if (state.isSearchLoading) "Searching..." else "Search results",
+                    text = if (state.searchQuery.isBlank()) "Jelajahi" else if (state.isSearchLoading) "Mencari stream..." else "Hasil (${filteredResults.size})",
                     style = MaterialTheme.typography.titleMedium,
                     color = HimeEveInk
                 )
@@ -188,7 +207,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Icon(Icons.Rounded.FilterList, contentDescription = null, tint = HimeEveInk, modifier = Modifier.size(17.dp))
-                        Text(if (activeFilterCount > 0) "Filters ($activeFilterCount)" else "Filters", style = MaterialTheme.typography.labelLarge, color = HimeEveInk)
+                        Text(if (activeFilterCount > 0) "Filter ($activeFilterCount)" else "Filter", style = MaterialTheme.typography.labelLarge, color = HimeEveInk)
                     }
                 }
             }
@@ -359,10 +378,10 @@ private fun SearchPosterCard(poster: Poster, isInWatchlist: Boolean, onClick: ()
                 Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
                     shape = RoundedCornerShape(7.dp),
-                    color = if (poster.hasPlayableStream) HimeEveAccent else Color(0xFF334155).copy(alpha = 0.88f)
+                    color = HimeEveAccent
                 ) {
                     Text(
-                        if (poster.hasPlayableStream) "SIAP TONTON" else "INFO",
+                        "SIAP TONTON",
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,

@@ -72,16 +72,28 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     fetchAnimeList("$BASE/search?q=$enc")
                 }
             }.awaitAll().flatten()
+        }.distinctBy { it.id }
+
+        // Pre-verify top search candidates in parallel so metadata+poster NEVER appear if 0 streams are playable.
+        val verified = coroutineScope {
+            combined.take(10).map { candidate ->
+                async {
+                    val resolved = runCatching { resolveSources(candidate.id) }.getOrDefault(emptyList())
+                    if (resolved.isNotEmpty()) {
+                        candidate.copy(sources = resolved, hasPlayableStream = true, streamHealth = "active")
+                    } else null
+                }
+            }.awaitAll().filterNotNull()
         }
-        combined.distinctBy { it.id }
+        verified
     }
 
     private fun buildSearchQueries(query: String): List<String> {
         val lower = query.lowercase().trim()
         val aliases = mutableListOf(query)
         val aliasMap = mapOf(
-            "kimi no nawa" to "your name",
-            "your name" to "kimi no na wa",
+            "kimi no nawa" to "tenki no ko",
+            "your name" to "tenki no ko",
             "shingeki no kyojin" to "attack on titan",
             "attack on titan" to "shingeki no kyojin",
             "kimetsu no yaiba" to "demon slayer",
@@ -168,6 +180,15 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         client.newCall(req).execute().use { it.code in 200..399 }
     }.getOrDefault(false)
 
+    private fun unescapeBloggerHtml(raw: String): String = raw
+        .replace("\\u003d", "=", ignoreCase = true)
+        .replace("\\u0026", "&", ignoreCase = true)
+        .replace("\\u002f", "/", ignoreCase = true)
+        .replace("\\u0025", "%", ignoreCase = true)
+        .replace("\\/", "/")
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+
     private suspend fun fetchEpisodeStreamsBySlug(episodeSlug: String): List<Source> = runCatching {
         val raw = executeRequest("$BASE/episode/$episodeSlug")
         val root = JSONObject(raw)
@@ -207,7 +228,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             }
         }
 
-        // 2. Blogspot -> Googlevideo direct MP4 stream (unescaped cleanly)
+        // 2. Wibufile direct MP4, nakama Pixeldrain, & Blogspot -> Googlevideo MP4 (verified HEAD 200..399)
         val serverArr = data.optJSONObject("server")?.optJSONArray("qualities")
             ?: data.optJSONArray("server")
         if (serverArr != null) {
@@ -216,31 +237,56 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                 val srvList = qObj.optJSONArray("serverList") ?: continue
                 for (li in 0 until srvList.length()) {
                     val srv = srvList.optJSONObject(li) ?: continue
-                    if (srv.optString("title", "").contains("Blogspot", ignoreCase = true)) {
-                        val serverId = srv.optString("serverId", "").trim()
-                        if (serverId.isNotBlank()) {
-                            runCatching {
-                                val sRaw = executeRequest("$BASE/server/$serverId")
-                                val embedUrl = JSONObject(sRaw).optJSONObject("data")?.optString("url", "").orEmpty()
-                                if (embedUrl.contains("blogger.com")) {
-                                    val html = executeRequest(embedUrl)
-                                        .replace("\\u003d", "=", ignoreCase = true)
-                                        .replace("\\u0026", "&", ignoreCase = true)
-                                        .replace("\\u002f", "/", ignoreCase = true)
-                                        .replace("&amp;", "&")
-                                        .replace("&quot;", "\"")
-                                    val gv = Regex("https://[a-z0-9-]+\\.googlevideo\\.com/videoplayback[^\"'<>\\s]+", RegexOption.IGNORE_CASE)
-                                        .find(html)?.value
-                                    if (!gv.isNullOrBlank() && SeasonsRepository.isDirectPlayableVideoUrl(gv)) {
-                                        sources.add(
-                                            Source(
-                                                id = sources.size + 1,
-                                                quality = "Samehadaku MP4",
-                                                type = "mp4",
-                                                url = gv
-                                            )
-                                        )
+                    val srvTitle = srv.optString("title", "").trim()
+                    val serverId = srv.optString("serverId", "").trim()
+                    if (serverId.isBlank()) continue
+                    val isWibufile = srvTitle.contains("Wibufile", ignoreCase = true)
+                    val isNakama = srvTitle.contains("nakama", ignoreCase = true)
+                    val isBlogspot = srvTitle.contains("Blogspot", ignoreCase = true)
+                    if (!isWibufile && !isNakama && !isBlogspot) continue
+
+                    runCatching {
+                        val sRaw = executeRequest("$BASE/server/$serverId")
+                        val embedUrl = JSONObject(sRaw).optJSONObject("data")?.optString("url", "")?.trim().orEmpty()
+                        when {
+                            embedUrl.isBlank() -> Unit
+                            isWibufile && SeasonsRepository.isDirectPlayableVideoUrl(embedUrl) && isReachableHead(embedUrl) -> {
+                                sources.add(
+                                    Source(
+                                        id = sources.size + 1,
+                                        quality = srvTitle.ifBlank { "Wibufile MP4" },
+                                        type = "mp4",
+                                        url = embedUrl
+                                    )
+                                )
+                            }
+                            isNakama && SeasonsRepository.isDirectPlayableVideoUrl(embedUrl) && isReachableHead(embedUrl) -> {
+                                sources.add(
+                                    Source(
+                                        id = sources.size + 1,
+                                        quality = "Pixeldrain Mirror",
+                                        type = "mp4",
+                                        url = embedUrl
+                                    )
+                                )
+                            }
+                            embedUrl.contains("blogger.com") -> {
+                                val html = unescapeBloggerHtml(executeRequest(embedUrl))
+                                val gv = Regex("https://[a-z0-9-]+\\.googlevideo\\.com/videoplayback[^\"'<>\\s\\\\]+", RegexOption.IGNORE_CASE)
+                                    .findAll(html)
+                                    .map { it.value }
+                                    .firstOrNull { candidate ->
+                                        SeasonsRepository.isDirectPlayableVideoUrl(candidate) && isReachableHead(candidate)
                                     }
+                                if (!gv.isNullOrBlank()) {
+                                    sources.add(
+                                        Source(
+                                            id = sources.size + 1,
+                                            quality = "Samehadaku MP4",
+                                            type = "mp4",
+                                            url = gv
+                                        )
+                                    )
                                 }
                             }
                         }
@@ -251,6 +297,10 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
 
         sources.distinctBy { it.url }
     }.getOrDefault(emptyList())
+
+    private fun isTokusatsuTitle(title: String): Boolean =
+        Regex("\\b(kamen rider|ultraman|super sentai|sentai|garo|metal hero|godzilla|kaiju)\\b", RegexOption.IGNORE_CASE)
+            .containsMatchIn(title)
 
     private suspend fun fetchAnimeList(url: String): List<Movie> = runCatching {
         val raw = executeRequest(url)
@@ -271,6 +321,9 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             val rawType = obj.optString("type", "").trim()
             val typeStr = if (rawType.equals("Movie", ignoreCase = true)) "movie" else "serie"
             val genres = mutableListOf(Genre(101, "Anime"))
+            if (isTokusatsuTitle(title)) {
+                genres.add(Genre(102, "Tokusatsu"))
+            }
             val gArr = obj.optJSONArray("genreList")
             if (gArr != null) {
                 for (gi in 0 until gArr.length()) {
