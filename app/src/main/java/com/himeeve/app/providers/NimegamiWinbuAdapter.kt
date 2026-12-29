@@ -276,7 +276,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         found
     }
 
-    private fun resolveNimegamiFirst(slug: String): List<Source> = runCatching {
+    private suspend fun resolveNimegamiFirst(slug: String): List<Source> = runCatching {
         val raw = executeRequest("$SANKA_BASE/nimegami/detail/$slug")
         val sbe = JSONObject(raw).optJSONObject("streams_by_episode") ?: return@runCatching emptyList()
         val keys = sbe.keys()
@@ -295,13 +295,13 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         emptyList()
     }.getOrDefault(emptyList())
 
-    private fun resolveWinbuFilm(wid: String): List<Source> = runCatching {
+    private suspend fun resolveWinbuFilm(wid: String): List<Source> = runCatching {
         val raw = executeRequest("$SANKA_BASE/winbu/film/$wid")
         val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
         extractWinbuPayloadSources(data)
     }.getOrDefault(emptyList())
 
-    private fun resolveWinbuAnimeFirst(wid: String): List<Source> = runCatching {
+    private suspend fun resolveWinbuAnimeFirst(wid: String): List<Source> = runCatching {
         val raw = executeRequest("$SANKA_BASE/winbu/anime/$wid")
         val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
         val eps = data.optJSONArray("episodes") ?: return@runCatching emptyList()
@@ -312,7 +312,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         extractWinbuPayloadSources(JSONObject(epRaw).optJSONObject("data") ?: return@runCatching emptyList())
     }.getOrDefault(emptyList())
 
-    private fun resolveEpisode(epNumericId: Int): List<Source> {
+    private suspend fun resolveEpisode(epNumericId: Int): List<Source> {
         sourcesCache[epNumericId]?.takeIf { it.isNotEmpty() }?.let { return it }
         val key = epKeyCache[epNumericId] ?: return emptyList()
         val found = when {

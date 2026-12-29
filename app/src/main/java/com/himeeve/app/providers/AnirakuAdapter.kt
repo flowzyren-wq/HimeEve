@@ -277,7 +277,7 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         emptyList()
     }
 
-    private fun resolveEpisode(epNumericId: Int): List<Source> {
+    private suspend fun resolveEpisode(epNumericId: Int): List<Source> {
         sourcesCache[epNumericId]?.takeIf { it.isNotEmpty() }?.let { return it }
         val key = epSlugCache[epNumericId] ?: return emptyList()
         val found = if (key.startsWith("otaku:")) {
@@ -291,7 +291,7 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         return found
     }
 
-    private fun resolveOtakudesuEpisode(epId: String): List<Source> = runCatching {
+    private suspend fun resolveOtakudesuEpisode(epId: String): List<Source> = runCatching {
         val raw = executeRequest("$OTAKU_BASE/episode/$epId")
         val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
         val dlObj = data.optJSONObject("downloadUrl") ?: return@runCatching emptyList()

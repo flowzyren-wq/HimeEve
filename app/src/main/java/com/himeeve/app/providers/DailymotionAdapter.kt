@@ -139,7 +139,7 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         }
     }
 
-    private fun resolveMetadataAndStream(vid: String, baseMovie: Movie): Movie? = runCatching {
+    private suspend fun resolveMetadataAndStream(vid: String, baseMovie: Movie): Movie? = runCatching {
         val raw = executeRequest("https://www.dailymotion.com/player/metadata/video/$vid")
         val j = JSONObject(raw)
         if (j.optBoolean("protected_delivery", false) || j.has("error")) return@runCatching null

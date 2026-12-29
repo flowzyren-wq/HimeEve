@@ -134,7 +134,7 @@ object PeerTubeFederatedAdapter : BaseRepository(), ProviderAdapter {
         }
     }
 
-    private fun resolveOriginVideo(host: String, apiUrl: String, baseMovie: Movie): Movie? = runCatching {
+    private suspend fun resolveOriginVideo(host: String, apiUrl: String, baseMovie: Movie): Movie? = runCatching {
         val raw = executeRequest(apiUrl)
         val vj = JSONObject(raw)
         val streams = mutableListOf<Source>()

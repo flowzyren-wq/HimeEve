@@ -96,7 +96,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
     @Volatile
     private var cachedIndexList: List<Movie> = emptyList()
 
-    private fun searchFromListIndex(queries: List<String>): List<Movie> = runCatching {
+    private suspend fun searchFromListIndex(queries: List<String>): List<Movie> = runCatching {
         if (cachedIndexList.isEmpty()) {
             val raw = executeRequest("$BASE/list")
             val sections = JSONObject(raw).optJSONObject("data")?.optJSONArray("list") ?: return@runCatching emptyList()
@@ -109,7 +109,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     val animeId = obj.optString("animeId", "").trim().ifBlank { continue }
                     val numericId = ID_MIN + (abs("samehadaku:$animeId".hashCode()) % 450_000)
                     animeIdCache[numericId] = animeId
-                    val isToku = isTokusatsuText(title, "")
+                    val isToku = isTokusatsuTitle(title)
                     parsed.add(
                         Movie(
                             id = numericId,

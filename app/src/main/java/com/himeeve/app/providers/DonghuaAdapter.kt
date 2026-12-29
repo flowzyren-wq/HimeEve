@@ -167,7 +167,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
         }.getOrDefault(emptyList())
     }
 
-    private fun resolveEpisode(epNumericId: Int): List<Source> {
+    private suspend fun resolveEpisode(epNumericId: Int): List<Source> {
         sourcesCache[epNumericId]?.takeIf { it.isNotEmpty() }?.let { return it }
         val epSlug = epSlugCache[epNumericId] ?: return emptyList()
         val found = runCatching {
