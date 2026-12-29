@@ -1,6 +1,7 @@
 package com.himeeve.app.repository
 
 import com.himeeve.app.models.FilterType
+import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Series
 import com.himeeve.app.providers.CinemetaCatalogAdapter
