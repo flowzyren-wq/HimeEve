@@ -34,7 +34,13 @@ object ProviderManager {
         SamehadakuAdapter,
         AnoboyAdapter,
         BackendCatalogAdapter,
-        VidPrimeAdapter
+        VidPrimeAdapter,
+        AnirakuAdapter,
+        DonghuaAdapter,
+        NimegamiWinbuAdapter,
+        PlutoVodAdapter,
+        DailymotionAdapter,
+        PeerTubeFederatedAdapter
     )
 
     fun ownsId(numericId: Int): Boolean =
@@ -61,7 +67,8 @@ object ProviderManager {
         if (config.sourceType == "archive_org" || config.baseUrl.contains("archive.org", ignoreCase = true)) {
             return@runCatching emptyList()
         }
-        registeredAdapters.firstOrNull { it.sourceType == config.sourceType }?.let { adapter ->
+        val normalizedType = if (config.sourceType == "anoboy") "anoboy_api" else config.sourceType
+        registeredAdapters.firstOrNull { it.sourceType == normalizedType }?.let { adapter ->
             return@runCatching adapter.fetchCatalog(config, page, category)
         }
         when (config.sourceType) {
@@ -84,16 +91,52 @@ object ProviderManager {
             }.getOrDefault(emptyList())
         }
         val backendDef = async {
-            runCatching { BackendCatalogAdapter.search(clean) }.getOrDefault(emptyList())
+            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                runCatching { BackendCatalogAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
         }
         val vidPrimeDef = async {
             runCatching { VidPrimeAdapter.search(clean) }.getOrDefault(emptyList())
         }
         val samehadakuDef = async {
-            runCatching { SamehadakuAdapter.search(clean) }.getOrDefault(emptyList())
+            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                runCatching { SamehadakuAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
+        val anirakuDef = async {
+            kotlinx.coroutines.withTimeoutOrNull(8_500L) {
+                runCatching { AnirakuAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
+        val donghuaDef = async {
+            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                runCatching { DonghuaAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
+        val nimegamiWinbuDef = async {
+            kotlinx.coroutines.withTimeoutOrNull(8_500L) {
+                runCatching { NimegamiWinbuAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
         }
         val anoboyDef = async {
-            runCatching { AnoboyAdapter.search(clean) }.getOrDefault(emptyList())
+            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                runCatching { AnoboyAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
+        val plutoDef = async {
+            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                runCatching { PlutoVodAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
+        val dailymotionDef = async {
+            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                runCatching { DailymotionAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
+        val peertubeFedDef = async {
+            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                runCatching { PeerTubeFederatedAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
         }
         val blenderDef = async {
             runCatching {
@@ -106,20 +149,24 @@ object ProviderManager {
             }.getOrDefault(emptyList())
         }
         val locDef = async {
-            runCatching {
-                LocScreeningRoomAdapter.search(
-                    ProviderConfig(displayName = "LOC", value = "loc", type = "film", sourceType = "loc_screening_room"),
-                    clean
-                )
-            }.getOrDefault(emptyList())
+            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                runCatching {
+                    LocScreeningRoomAdapter.search(
+                        ProviderConfig(displayName = "LOC", value = "loc", type = "film", sourceType = "loc_screening_room"),
+                        clean
+                    )
+                }.getOrDefault(emptyList())
+            }.orEmpty()
         }
         val wikiDef = async {
-            runCatching {
-                WikimediaCommonsAdapter.search(
-                    ProviderConfig(displayName = "Wikimedia", value = "wikimedia", type = "film", sourceType = "wikimedia_commons", query = "Category:Videos_of_films_in_the_public_domain"),
-                    clean
-                )
-            }.getOrDefault(emptyList())
+            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                runCatching {
+                    WikimediaCommonsAdapter.search(
+                        ProviderConfig(displayName = "Wikimedia", value = "wikimedia", type = "film", sourceType = "wikimedia_commons", query = "Category:Videos_of_films_in_the_public_domain"),
+                        clean
+                    )
+                }.getOrDefault(emptyList())
+            }.orEmpty()
         }
         val iptvDef = async {
             runCatching {
@@ -132,14 +179,22 @@ object ProviderManager {
         val customConfigs = ProviderRegistry.getCachedBySourceType("custom_json")
         val customDefs = customConfigs.map { cfg ->
             async {
-                runCatching { CustomJsonProviderAdapter.search(cfg, clean) }.getOrDefault(emptyList())
+                kotlinx.coroutines.withTimeoutOrNull(7_000L) {
+                    runCatching { CustomJsonProviderAdapter.search(cfg, clean) }.getOrDefault(emptyList())
+                }.orEmpty()
             }
         }
 
         val combined = (
             vidPrimeDef.await() +
+                anirakuDef.await() +
                 samehadakuDef.await() +
+                donghuaDef.await() +
+                nimegamiWinbuDef.await() +
                 anoboyDef.await() +
+                plutoDef.await() +
+                dailymotionDef.await() +
+                peertubeFedDef.await() +
                 backendDef.await() +
                 curatedDef.await() +
                 blenderDef.await() +

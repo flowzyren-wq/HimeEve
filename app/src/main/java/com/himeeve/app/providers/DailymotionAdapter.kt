@@ -1,0 +1,184 @@
+package com.himeeve.app.providers
+
+import com.himeeve.app.models.Genre
+import com.himeeve.app.models.Movie
+import com.himeeve.app.models.Source
+import com.himeeve.app.repository.BaseRepository
+import com.himeeve.app.repository.SeasonsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+
+/**
+ * Playable Dailymotion Full-Length Stream Adapter across Tokusatsu, Indonesian/Asian Film, and Anime.
+ * Resolves verified `vod*.dmcdn.net` `.m3u8` HLS streams + 720p artwork, filtering out short clips.
+ */
+object DailymotionAdapter : BaseRepository(), ProviderAdapter {
+
+    override val sourceType: String = "dailymotion"
+
+    private const val ID_MIN = 23_000_000
+    private const val ID_MAX = 23_999_999
+    private const val API = "https://api.dailymotion.com/videos"
+
+    private val videoIdCache = ConcurrentHashMap<Int, String>()
+    private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+
+    override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
+
+    override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> {
+        val cat = category.lowercase()
+        val q = config.query.trim().ifBlank {
+            when (cat) {
+                "tokusatsu" -> "kamen rider full episode"
+                "anime" -> "anime full episode sub indo"
+                else -> "film indonesia full movie"
+            }
+        }
+        val minMin = if (cat == "film") 40 else 12
+        return fetchQuery(q, category = cat.ifBlank { "film" }, minMinutes = minMin, page = page, limit = 10)
+    }
+
+    suspend fun fetchTokusatsuCatalog(page: Int = 0): List<Movie> = coroutineScope {
+        val queries = when (page) {
+            0 -> listOf("kamen rider full episode", "ultraman full episode", "super sentai full episode")
+            1 -> listOf("metal hero gavan episode", "garo full episode", "godzilla full movie")
+            else -> return@coroutineScope emptyList()
+        }
+        queries.map { q ->
+            async { fetchQuery(q, category = "tokusatsu", minMinutes = 12, page = 0, limit = 6) }
+        }.awaitAll().flatten().distinctBy { it.id }
+    }
+
+    suspend fun fetchFilmCatalog(page: Int = 0): List<Movie> = coroutineScope {
+        val queries = when (page) {
+            0 -> listOf("film indonesia full movie", "full movie sub indonesia")
+            1 -> listOf("action full movie", "horror indonesia full movie")
+            else -> return@coroutineScope emptyList()
+        }
+        queries.map { q ->
+            async { fetchQuery(q, category = "film", minMinutes = 40, page = 0, limit = 6) }
+        }.awaitAll().flatten().distinctBy { it.id }
+    }
+
+    override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
+
+    suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
+        val clean = query.trim()
+        if (clean.length < 2) return@withContext emptyList()
+        val guessedCat = when {
+            isTokusatsu(clean) -> "tokusatsu"
+            clean.contains("anime", ignoreCase = true) || clean.contains("sub indo", ignoreCase = true) -> "anime"
+            else -> "film"
+        }
+        fetchQuery(clean, category = guessedCat, minMinutes = 10, page = 0, limit = 10)
+    }
+
+    private suspend fun fetchQuery(
+        query: String,
+        category: String,
+        minMinutes: Int,
+        page: Int,
+        limit: Int
+    ): List<Movie> = withContext(Dispatchers.IO) {
+        val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+        val url = "$API?search=$enc&longer_than=$minMinutes&flags=no_live&fields=id,title,duration,thumbnail_720_url&page=${page + 1}&limit=$limit"
+        val raw = runCatching { executeRequest(url) }.getOrNull() ?: return@withContext emptyList()
+        val arr = runCatching { JSONObject(raw).optJSONArray("list") }.getOrNull() ?: return@withContext emptyList()
+
+        val candidates = mutableListOf<Triple<String, String, Movie>>()
+        for (i in 0 until arr.length()) {
+            val v = arr.optJSONObject(i) ?: continue
+            val vid = v.optString("id", "").trim().ifBlank { continue }
+            val title = v.optString("title", "").trim().ifBlank { continue }
+            val thumb = v.optString("thumbnail_720_url", "").trim()
+            val durMin = v.optInt("duration", 0) / 60
+            val numId = ID_MIN + (abs("dm:$vid".hashCode()) % 900_000)
+            videoIdCache[numId] = vid
+            val cat = if (isTokusatsu(title)) "tokusatsu" else category
+            val genre = when (cat) {
+                "tokusatsu" -> Genre(102, "Tokusatsu")
+                "anime" -> Genre(101, "Anime")
+                else -> Genre(103, "Film")
+            }
+            candidates.add(
+                Triple(
+                    vid,
+                    title,
+                    Movie(
+                        id = numId,
+                        type = "movie",
+                        title = title,
+                        duration = if (durMin > 0) "$durMin min" else null,
+                        image = thumb,
+                        cover = thumb,
+                        genres = listOf(genre),
+                        status = "Dailymotion HLS",
+                        hasPlayableStream = true,
+                        streamHealth = "active"
+                    )
+                )
+            )
+        }
+
+        coroutineScope {
+            candidates.map { (vid, _, baseMovie) ->
+                async {
+                    val metaResult = withTimeoutOrNull(6_000L) { resolveMetadataAndStream(vid, baseMovie) }
+                    metaResult
+                }
+            }.awaitAll().filterNotNull()
+        }
+    }
+
+    private fun resolveMetadataAndStream(vid: String, baseMovie: Movie): Movie? = runCatching {
+        val raw = executeRequest("https://www.dailymotion.com/player/metadata/video/$vid")
+        val j = JSONObject(raw)
+        if (j.optBoolean("protected_delivery", false) || j.has("error")) return@runCatching null
+        val autoArr = j.optJSONObject("qualities")?.optJSONArray("auto") ?: return@runCatching null
+        val out = mutableListOf<Source>()
+        for (i in 0 until autoArr.length()) {
+            val m3u = autoArr.optJSONObject(i)?.optString("url", "").orEmpty().trim()
+            if (SeasonsRepository.isDirectPlayableVideoUrl(m3u)) {
+                out.add(Source(out.size + 1, "Dailymotion HD HLS", "m3u8", m3u))
+            }
+        }
+        if (out.isEmpty()) return@runCatching null
+        sourcesCache[baseMovie.id] = out
+        val posters = j.optJSONObject("posters")
+        val poster = baseMovie.image.ifBlank {
+            posters?.optString("720", posters.optString("480", "")).orEmpty()
+        }
+        val desc = j.optString("description", "").replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
+        baseMovie.copy(
+            description = desc.ifBlank { baseMovie.description },
+            image = poster,
+            cover = poster,
+            sources = out,
+            hasPlayableStream = true,
+            streamHealth = "active"
+        )
+    }.getOrNull()
+
+    override suspend fun resolveSources(numericId: Int): List<Source> = withContext(Dispatchers.IO) {
+        sourcesCache[numericId]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
+        val vid = videoIdCache[numericId] ?: return@withContext emptyList()
+        val dummy = Movie(id = numericId, title = "Dailymotion Video")
+        resolveMetadataAndStream(vid, dummy)?.sources.orEmpty()
+    }
+
+    private fun isTokusatsu(text: String): Boolean {
+        val t = text.lowercase()
+        return t.contains("kamen rider") || t.contains("super sentai") || t.contains("ultraman") ||
+            t.contains("metal hero") || t.contains("gavan") || t.contains("sharivan") ||
+            t.contains("shaider") || t.contains("garo") || t.contains("godzilla") || t.contains("tokusatsu")
+    }
+}

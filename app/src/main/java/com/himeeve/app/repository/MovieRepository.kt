@@ -3,11 +3,17 @@ package com.himeeve.app.repository
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
+import com.himeeve.app.providers.AnirakuAdapter
 import com.himeeve.app.providers.AnoboyAdapter
 import com.himeeve.app.providers.BackendCatalogAdapter
 import com.himeeve.app.providers.CuratedCatalogAdapter
+import com.himeeve.app.providers.DailymotionAdapter
+import com.himeeve.app.providers.DonghuaAdapter
 import com.himeeve.app.providers.IptvOrgAdapter
 import com.himeeve.app.providers.LocScreeningRoomAdapter
+import com.himeeve.app.providers.NimegamiWinbuAdapter
+import com.himeeve.app.providers.PeerTubeFederatedAdapter
+import com.himeeve.app.providers.PlutoVodAdapter
 import com.himeeve.app.providers.ProviderConfig
 import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.providers.ProviderRegistry
@@ -20,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Modular catalog repository for HimeEve.
@@ -126,19 +133,27 @@ class MovieRepository : BaseRepository() {
         if (page >= 2) return@coroutineScope emptyList()
         if (page == 0) {
             val curated = CuratedCatalogAdapter.getBalancedHome()
-            val backendAnimeDef = async { runCatching { BackendCatalogAdapter.fetchByCategory("anime", 8) }.getOrDefault(emptyList()) }
-            val backendFilmDef = async { runCatching { BackendCatalogAdapter.fetchByCategory("film", 8) }.getOrDefault(emptyList()) }
-            val backendTokuDef = async { runCatching { BackendCatalogAdapter.fetchByCategory("tokusatsu", 10) }.getOrDefault(emptyList()) }
-            val samehadakuDef = async { runCatching { SamehadakuAdapter.fetchPopular(0).take(14) }.getOrDefault(emptyList()) }
-            val anoboyDef = async { runCatching { AnoboyAdapter.fetchHome(0).take(12) }.getOrDefault(emptyList()) }
+            val backendAnimeDef = async { withTimeoutOrNull(6_000L) { runCatching { BackendCatalogAdapter.fetchByCategory("anime", 8) }.getOrDefault(emptyList()) }.orEmpty() }
+            val backendFilmDef = async { withTimeoutOrNull(6_000L) { runCatching { BackendCatalogAdapter.fetchByCategory("film", 8) }.getOrDefault(emptyList()) }.orEmpty() }
+            val backendTokuDef = async { withTimeoutOrNull(6_000L) { runCatching { BackendCatalogAdapter.fetchByCategory("tokusatsu", 10) }.getOrDefault(emptyList()) }.orEmpty() }
+            val samehadakuDef = async { withTimeoutOrNull(6_000L) { runCatching { SamehadakuAdapter.fetchPopular(0).take(10) }.getOrDefault(emptyList()) }.orEmpty() }
+            val anirakuDef = async { withTimeoutOrNull(6_000L) { runCatching { AnirakuAdapter.fetchPopular(0).take(10) }.getOrDefault(emptyList()) }.orEmpty() }
+            val donghuaDef = async { withTimeoutOrNull(6_000L) { runCatching { DonghuaAdapter.fetchHome(0).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
+            val winbuFilmDef = async { withTimeoutOrNull(6_000L) { runCatching { NimegamiWinbuAdapter.fetchWinbuFilms(0).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
+            val plutoTokuDef = async { withTimeoutOrNull(6_000L) { runCatching { PlutoVodAdapter.fetchTokusatsu(0).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
+            val plutoFilmDef = async { withTimeoutOrNull(6_000L) { runCatching { PlutoVodAdapter.fetchMovies(0).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
+            val dmTokuDef = async { withTimeoutOrNull(6_000L) { runCatching { DailymotionAdapter.fetchTokusatsuCatalog(0).take(6) }.getOrDefault(emptyList()) }.orEmpty() }
+            val anoboyDef = async { withTimeoutOrNull(6_000L) { runCatching { AnoboyAdapter.fetchHome(0).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
             val locDef = async {
-                runCatching {
-                    LocScreeningRoomAdapter.fetchCatalog(
-                        ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
-                        page = 0,
-                        category = "film"
-                    ).take(8)
-                }.getOrDefault(emptyList())
+                withTimeoutOrNull(6_000L) {
+                    runCatching {
+                        LocScreeningRoomAdapter.fetchCatalog(
+                            ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
+                            page = 0,
+                            category = "film"
+                        ).take(8)
+                    }.getOrDefault(emptyList())
+                }.orEmpty()
             }
             val liveDef = async {
                 runCatching {
@@ -146,12 +161,12 @@ class MovieRepository : BaseRepository() {
                         ProviderConfig("IPTV", "iptv", type = "film", sourceType = "iptv_org"),
                         page = 0,
                         category = "all"
-                    ).take(8)
+                    ).take(6)
                 }.getOrDefault(emptyList())
             }
             val blenderDef = async {
                 if (curated.none { it.genres.any { g -> g.id == 101 } }) {
-                    runCatching { openVideo.fetchBlenderOpenMovies(12) }.getOrDefault(emptyList())
+                    runCatching { openVideo.fetchBlenderOpenMovies(10) }.getOrDefault(emptyList())
                 } else emptyList()
             }
             val vidPrimeFilmDef = async {
@@ -173,7 +188,13 @@ class MovieRepository : BaseRepository() {
                 listOf(
                     vidPrimeFilmDef.await(),
                     vidPrimeAllDef.await(),
+                    anirakuDef.await(),
                     samehadakuDef.await(),
+                    plutoFilmDef.await(),
+                    plutoTokuDef.await(),
+                    winbuFilmDef.await(),
+                    donghuaDef.await(),
+                    dmTokuDef.await(),
                     anoboyDef.await(),
                     backendAnimeDef.await(),
                     backendFilmDef.await(),
@@ -186,34 +207,32 @@ class MovieRepository : BaseRepository() {
             return@coroutineScope if (curated.isNotEmpty()) curated + liveExtras else liveExtras
         }
 
-        val samehadakuRecentDef = async { runCatching { SamehadakuAdapter.fetchRecent(page).take(10) }.getOrDefault(emptyList()) }
-        val samehadakuMoviesDef = async { runCatching { SamehadakuAdapter.fetchMovies(0).take(10) }.getOrDefault(emptyList()) }
-        val anoboyPageDef = async { runCatching { AnoboyAdapter.fetchHome(page).take(10) }.getOrDefault(emptyList()) }
+        val samehadakuRecentDef = async { withTimeoutOrNull(6_000L) { runCatching { SamehadakuAdapter.fetchRecent(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
+        val anirakuMoreDef = async { withTimeoutOrNull(6_000L) { runCatching { AnirakuAdapter.fetchPopular(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
+        val plutoMoreDef = async { withTimeoutOrNull(6_000L) { runCatching { PlutoVodAdapter.fetchMovies(1).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
+        val dmFilmDef = async { withTimeoutOrNull(6_000L) { runCatching { DailymotionAdapter.fetchFilmCatalog(0).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
+        val ptTokuDef = async { withTimeoutOrNull(6_000L) { runCatching { PeerTubeFederatedAdapter.fetchTokusatsuCatalog(0).take(6) }.getOrDefault(emptyList()) }.orEmpty() }
+        val anoboyPageDef = async { withTimeoutOrNull(6_000L) { runCatching { AnoboyAdapter.fetchHome(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
         val locDef = async {
-            runCatching {
-                LocScreeningRoomAdapter.fetchCatalog(
-                    ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
-                    page = page,
-                    category = "film"
-                ).take(8)
-            }.getOrDefault(emptyList())
-        }
-        val iptvDef = async {
-            runCatching {
-                IptvOrgAdapter.fetchCatalog(
-                    ProviderConfig("IPTV", "iptv", type = "film", sourceType = "iptv_org"),
-                    page = page,
-                    category = "all"
-                ).take(8)
-            }.getOrDefault(emptyList())
+            withTimeoutOrNull(6_000L) {
+                runCatching {
+                    LocScreeningRoomAdapter.fetchCatalog(
+                        ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
+                        page = page,
+                        category = "film"
+                    ).take(8)
+                }.getOrDefault(emptyList())
+            }.orEmpty()
         }
         interleave(
             listOf(
+                anirakuMoreDef.await(),
                 samehadakuRecentDef.await(),
-                samehadakuMoviesDef.await(),
+                plutoMoreDef.await(),
+                dmFilmDef.await(),
+                ptTokuDef.await(),
                 anoboyPageDef.await(),
-                locDef.await(),
-                iptvDef.await()
+                locDef.await()
             )
         ).filter { it.hasPlayableStream }
     }
@@ -226,7 +245,9 @@ class MovieRepository : BaseRepository() {
         val curated = if (page == 0) CuratedCatalogAdapter.getByCategory(category) else emptyList()
         val backendDef = async {
             if (page == 0) {
-                runCatching { BackendCatalogAdapter.fetchByCategory(category, limitPerProvider = 15) }.getOrDefault(emptyList())
+                withTimeoutOrNull(6_000L) {
+                    runCatching { BackendCatalogAdapter.fetchByCategory(category, limitPerProvider = 15) }.getOrDefault(emptyList())
+                }.orEmpty()
             } else emptyList()
         }
         val dynamicConfigs = ProviderRegistry.getCachedActiveByCategory(category)
@@ -236,48 +257,65 @@ class MovieRepository : BaseRepository() {
             if (dynamicConfigs.isNotEmpty()) {
                 val lists = dynamicConfigs.map { cfg ->
                     async {
-                        ProviderManager.fetchFromConfig(
-                            config = cfg,
-                            page = page,
-                            category = category,
-                            badge = badge
-                        )
+                        withTimeoutOrNull(6_500L) {
+                            ProviderManager.fetchFromConfig(
+                                config = cfg,
+                                page = page,
+                                category = category,
+                                badge = badge
+                            )
+                        }.orEmpty()
                     }
                 }.map { it.await() }
                 interleave(lists)
             } else emptyList()
         }
 
-        val animeExtrasDef = async {
+        val categoryExtrasDef = async {
             when (category.lowercase()) {
                 "anime" -> {
-                    val sameha = runCatching {
-                        if (page == 0) SamehadakuAdapter.fetchPopular(0) + SamehadakuAdapter.fetchMovies(0)
-                        else SamehadakuAdapter.fetchRecent(page)
-                    }.getOrDefault(emptyList())
-                    val anoboy = runCatching { AnoboyAdapter.fetchHome(page) }.getOrDefault(emptyList())
-                    val vidPrime = runCatching { VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "anime", sourceType = "vidprime"), page, "anime") }.getOrDefault(emptyList())
-                    interleave(listOf(vidPrime, sameha, anoboy))
+                    val vidPrime = async { withTimeoutOrNull(6_500L) { runCatching { VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "anime", sourceType = "vidprime"), page, "anime") }.getOrDefault(emptyList()) }.orEmpty() }
+                    val aniraku = async { withTimeoutOrNull(6_500L) { runCatching { AnirakuAdapter.fetchPopular(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    val sameha = async {
+                        withTimeoutOrNull(6_500L) {
+                            runCatching {
+                                if (page == 0) SamehadakuAdapter.fetchPopular(0) + SamehadakuAdapter.fetchMovies(0)
+                                else SamehadakuAdapter.fetchRecent(page)
+                            }.getOrDefault(emptyList())
+                        }.orEmpty()
+                    }
+                    val donghua = async { withTimeoutOrNull(6_500L) { runCatching { DonghuaAdapter.fetchHome(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    val nime = async { withTimeoutOrNull(6_500L) { runCatching { if (page == 0) NimegamiWinbuAdapter.fetchNimegamiHome() + NimegamiWinbuAdapter.fetchWinbuAnime(0) else emptyList() }.getOrDefault(emptyList()) }.orEmpty() }
+                    val anoboy = async { withTimeoutOrNull(6_500L) { runCatching { AnoboyAdapter.fetchHome(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    val pluto = async { withTimeoutOrNull(6_500L) { runCatching { PlutoVodAdapter.fetchAnime(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    interleave(listOf(vidPrime.await(), aniraku.await(), sameha.await(), donghua.await(), nime.await(), anoboy.await(), pluto.await()))
+                }
+                "film" -> {
+                    val vidPrime = async { withTimeoutOrNull(6_500L) { runCatching { VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "film", sourceType = "vidprime"), page, "film") }.getOrDefault(emptyList()) }.orEmpty() }
+                    val pluto = async { withTimeoutOrNull(6_500L) { runCatching { PlutoVodAdapter.fetchMovies(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    val winbu = async { withTimeoutOrNull(6_500L) { runCatching { NimegamiWinbuAdapter.fetchWinbuFilms(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    val dm = async { withTimeoutOrNull(6_500L) { runCatching { DailymotionAdapter.fetchFilmCatalog(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    val pt = async { withTimeoutOrNull(6_500L) { runCatching { PeerTubeFederatedAdapter.fetchFilmCatalog(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    interleave(listOf(vidPrime.await(), pluto.await(), winbu.await(), dm.await(), pt.await()))
                 }
                 "tokusatsu" -> {
-                    if (page == 0) {
-                        val s1 = async { runCatching { SamehadakuAdapter.search("kamen rider") }.getOrDefault(emptyList()) }
-                        val s2 = async { runCatching { SamehadakuAdapter.search("ultraman") }.getOrDefault(emptyList()) }
-                        val s3 = async { runCatching { AnoboyAdapter.search("kamen rider") }.getOrDefault(emptyList()) }
-                        val vidPrime = async { runCatching { VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "tokusatsu", sourceType = "vidprime"), 0, "tokusatsu") }.getOrDefault(emptyList()) }
-                        (vidPrime.await() + s1.await() + s2.await() + s3.await()).map { m ->
-                            m.copy(genres = (listOf(Genre(102, "Tokusatsu")) + m.genres).distinctBy { it.id })
-                        }
-                    } else emptyList()
+                    val vidPrime = async { withTimeoutOrNull(6_500L) { runCatching { VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "tokusatsu", sourceType = "vidprime"), page, "tokusatsu") }.getOrDefault(emptyList()) }.orEmpty() }
+                    val pluto = async { withTimeoutOrNull(6_500L) { runCatching { PlutoVodAdapter.fetchTokusatsu(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    val dm = async { withTimeoutOrNull(6_500L) { runCatching { DailymotionAdapter.fetchTokusatsuCatalog(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    val pt = async { withTimeoutOrNull(6_500L) { runCatching { PeerTubeFederatedAdapter.fetchTokusatsuCatalog(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                    val nime = async { withTimeoutOrNull(6_500L) { runCatching { if (page == 0) NimegamiWinbuAdapter.fetchNimegamiTokusatsu() else emptyList() }.getOrDefault(emptyList()) }.orEmpty() }
+                    val s1 = async { withTimeoutOrNull(6_500L) { runCatching { if (page == 0) AnirakuAdapter.search("kamen rider") else emptyList() }.getOrDefault(emptyList()) }.orEmpty() }
+                    val s2 = async { withTimeoutOrNull(6_500L) { runCatching { if (page == 0) SamehadakuAdapter.search("kamen rider") else emptyList() }.getOrDefault(emptyList()) }.orEmpty() }
+                    val s3 = async { withTimeoutOrNull(6_500L) { runCatching { if (page == 0) AnoboyAdapter.search("kamen rider") else emptyList() }.getOrDefault(emptyList()) }.orEmpty() }
+                    interleave(listOf(vidPrime.await(), pluto.await(), dm.await(), pt.await(), nime.await(), s1.await(), s2.await(), s3.await())).map { m ->
+                        m.copy(genres = (listOf(Genre(102, "Tokusatsu")) + m.genres).distinctBy { it.id })
+                    }
                 }
-                "film" -> runCatching {
-                    VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "film", sourceType = "vidprime"), page, "film")
-                }.getOrDefault(emptyList())
                 else -> emptyList()
             }
         }
 
-        (animeExtrasDef.await() + backendDef.await() + curated + liveDef.await())
+        (categoryExtrasDef.await() + backendDef.await() + curated + liveDef.await())
             .filter { it.hasPlayableStream }
     }
 

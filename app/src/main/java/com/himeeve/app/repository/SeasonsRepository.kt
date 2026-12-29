@@ -29,6 +29,14 @@ class SeasonsRepository : BaseRepository() {
                     com.himeeve.app.providers.AnoboyAdapter.getSeasons(seriesId)
                 com.himeeve.app.providers.VidPrimeAdapter.ownsId(seriesId) ->
                     com.himeeve.app.providers.VidPrimeAdapter.getSeasons(seriesId)
+                com.himeeve.app.providers.AnirakuAdapter.ownsId(seriesId) ->
+                    com.himeeve.app.providers.AnirakuAdapter.getSeasons(seriesId)
+                com.himeeve.app.providers.DonghuaAdapter.ownsId(seriesId) ->
+                    com.himeeve.app.providers.DonghuaAdapter.getSeasons(seriesId)
+                com.himeeve.app.providers.NimegamiWinbuAdapter.ownsId(seriesId) ->
+                    com.himeeve.app.providers.NimegamiWinbuAdapter.getSeasons(seriesId)
+                com.himeeve.app.providers.PlutoVodAdapter.ownsId(seriesId) ->
+                    com.himeeve.app.providers.PlutoVodAdapter.getSeasons(seriesId)
                 seriesId >= 3_000_000 && seriesId < 4_000_000 -> fetchTvMazeSeasons(seriesId - 3_000_000)
                 seriesId >= 2_000_000 && seriesId < 3_000_000 -> fetchAniListEpisodes(seriesId - 2_000_000)
                 seriesId >= 4_000_000 -> fetchKitsuEpisodes(seriesId - 4_000_000)
@@ -150,6 +158,7 @@ class SeasonsRepository : BaseRepository() {
         private val DASH_BLOB_REGEX = Regex("dash-mpd\\?blob=", RegexOption.IGNORE_CASE)
         private val PIXELDRAIN_FILE_REGEX = Regex("^https://pixeldrain\\.com/api/file/[a-zA-Z0-9]+", RegexOption.IGNORE_CASE)
         private val GOOGLEVIDEO_REGEX = Regex("^https://[^/]+\\.googlevideo\\.com/videoplayback", RegexOption.IGNORE_CASE)
+        private val VKUSER_REGEX = Regex("^https://[^/]+\\.vkuser\\.net/", RegexOption.IGNORE_CASE)
         private val imdbIdCache = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
         fun registerImdbId(numericId: Int, imdbId: String?) {
@@ -173,7 +182,8 @@ class SeasonsRepository : BaseRepository() {
                 SIGNED_HLS_REGEX.containsMatchIn(url) ||
                 DASH_BLOB_REGEX.containsMatchIn(url) ||
                 PIXELDRAIN_FILE_REGEX.containsMatchIn(url) ||
-                GOOGLEVIDEO_REGEX.containsMatchIn(url)
+                GOOGLEVIDEO_REGEX.containsMatchIn(url) ||
+                VKUSER_REGEX.containsMatchIn(url)
         }
     }
 }

@@ -12,6 +12,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.PlaceholderDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -84,11 +85,7 @@ object HimeEveDownloadManager {
         val baseFactory: androidx.media3.datasource.DataSource.Factory = if (forceOffline) {
             PlaceholderDataSource.FACTORY
         } else {
-            DefaultHttpDataSource.Factory()
-                .setUserAgent("HimeEve/1.4 (https://github.com/flowzyren-wq/HimeEve)")
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(20_000)
-                .setReadTimeoutMs(30_000)
+            hostAwareHttpFactory("HimeEve/1.4 (https://github.com/flowzyren-wq/HimeEve)", 30_000)
         }
         val upstreamFactory = DefaultDataSource.Factory(appContext, baseFactory)
 
@@ -100,8 +97,7 @@ object HimeEveDownloadManager {
 
     /**
      * Data source factory that injects the `Edge-Cache-Cookie` required by the VidPrime
-     * CDN (`*.hakunaymatata.com`) for a resolved stream. Only applies to the given host
-     * prefix, so all other providers keep their normal headers.
+     * CDN (`*.hakunaymatata.com`) for a resolved stream.
      */
     fun playbackDataSourceFactoryWithHeaders(
         context: Context,
@@ -134,15 +130,35 @@ object HimeEveDownloadManager {
             .setUpstreamDataSourceFactory(upstreamFactory)
     }
 
+    private fun hostAwareHttpFactory(userAgent: String, readTimeoutMs: Int): androidx.media3.datasource.DataSource.Factory {
+        val rawHttpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(userAgent)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(readTimeoutMs)
+        return ResolvingDataSource.Factory(rawHttpFactory) { spec ->
+            val host = spec.uri.host?.lowercase().orEmpty()
+            val referer = when {
+                host.contains("vidcache.net") || host.contains("animegg.org") -> "https://www.animegg.org/"
+                host.contains("berkasdrive.com") || host.contains("nimegami.id") -> "https://nimegami.id/"
+                host.contains("vkuser.net") || host.contains("okcdn.ru") || host.contains("ok.ru") -> "https://ok.ru/"
+                host.contains("plutotv.net") || host.contains("pluto.tv") -> "https://pluto.tv/"
+                host.contains("dmcdn.net") || host.contains("dailymotion.com") -> "https://www.dailymotion.com/"
+                else -> null
+            }
+            if (referer != null) {
+                spec.withAdditionalHeaders(mapOf("Referer" to referer))
+            } else {
+                spec
+            }
+        }
+    }
+
     @Synchronized
     fun getDownloadManager(context: Context): DownloadManager {
         mediaDownloadManager?.let { return it }
         val appContext = context.applicationContext
-        val upstreamFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("HimeEve/1.0")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(20_000)
-            .setReadTimeoutMs(60_000)
+        val upstreamFactory = hostAwareHttpFactory("HimeEve/1.0", 60_000)
         val downloadCacheFactory = CacheDataSource.Factory()
             .setCache(getCache(appContext))
             .setUpstreamDataSourceFactory(upstreamFactory)

@@ -22,6 +22,8 @@ class OpenVideoAndUrlValidationTest {
         assertTrue(SeasonsRepository.isDirectPlayableVideoUrl("https://tile.loc.gov/storage-services/service/mbrs/ntscrm/02757922/02757922.mp4"))
         assertTrue(SeasonsRepository.isDirectPlayableVideoUrl("https://upload.wikimedia.org/wikipedia/commons/a/ab/film.webm"))
         assertTrue(SeasonsRepository.isDirectPlayableVideoUrl("https://example.com/stream.mpd?token=abc"))
+        assertTrue(SeasonsRepository.isDirectPlayableVideoUrl("https://pixeldrain.com/api/file/DaUk9Xf8"))
+        assertTrue(SeasonsRepository.isDirectPlayableVideoUrl("https://ok6-5.vkuser.net/?expires=1798628136294&type=3&sig=abc"))
     }
 
     @Test
@@ -44,12 +46,25 @@ class OpenVideoAndUrlValidationTest {
         assertTrue(com.himeeve.app.providers.SamehadakuAdapter.ownsId(16_000_001))
         assertTrue(com.himeeve.app.providers.AnoboyAdapter.ownsId(17_000_001))
         assertTrue(com.himeeve.app.providers.BackendCatalogAdapter.ownsId(18_000_001))
+        assertTrue(com.himeeve.app.providers.VidPrimeAdapter.ownsId(19_000_001))
+        assertTrue(com.himeeve.app.providers.DonghuaAdapter.ownsId(20_000_001))
+        assertTrue(com.himeeve.app.providers.NimegamiWinbuAdapter.ownsId(21_000_001))
+        assertTrue(com.himeeve.app.providers.PlutoVodAdapter.ownsId(22_000_001))
+        assertTrue(com.himeeve.app.providers.DailymotionAdapter.ownsId(23_000_001))
+        assertTrue(com.himeeve.app.providers.PeerTubeFederatedAdapter.ownsId(24_000_001))
+        assertTrue(com.himeeve.app.providers.AnirakuAdapter.ownsId(25_000_001))
 
         assertFalse(OpenVideoRepository.isOpenVideoId(10_000_001))
         assertFalse(IptvOrgAdapter.ownsId(12_000_001))
         assertFalse(CuratedCatalogAdapter.ownsId(2_154_587))
         assertFalse(com.himeeve.app.providers.SamehadakuAdapter.ownsId(17_000_001))
         assertFalse(com.himeeve.app.providers.AnoboyAdapter.ownsId(18_000_001))
+        assertFalse(com.himeeve.app.providers.VidPrimeAdapter.ownsId(25_000_001))
+        assertFalse(com.himeeve.app.providers.AnirakuAdapter.ownsId(19_000_001))
+        assertFalse(com.himeeve.app.providers.DonghuaAdapter.ownsId(21_000_001))
+        assertFalse(com.himeeve.app.providers.NimegamiWinbuAdapter.ownsId(22_000_001))
+        assertFalse(com.himeeve.app.providers.PlutoVodAdapter.ownsId(23_000_001))
+        assertFalse(com.himeeve.app.providers.DailymotionAdapter.ownsId(24_000_001))
     }
 
     @Test

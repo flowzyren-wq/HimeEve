@@ -72,7 +72,12 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     fetchAnimeList("$BASE/search?q=$enc")
                 }
             }.awaitAll().flatten()
-        }.distinctBy { it.id }
+        }.distinctBy { it.id }.toMutableList()
+
+        // Fallback: search full Samehadaku A-Z catalog list when /search?q crashes (500) or returns empty
+        if (combined.isEmpty()) {
+            combined.addAll(searchFromListIndex(queries))
+        }
 
         // Pre-verify top search candidates in parallel so metadata+poster NEVER appear if 0 streams are playable.
         val verified = coroutineScope {
@@ -88,12 +93,59 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         verified
     }
 
+    @Volatile
+    private var cachedIndexList: List<Movie> = emptyList()
+
+    private fun searchFromListIndex(queries: List<String>): List<Movie> = runCatching {
+        if (cachedIndexList.isEmpty()) {
+            val raw = executeRequest("$BASE/list")
+            val sections = JSONObject(raw).optJSONObject("data")?.optJSONArray("list") ?: return@runCatching emptyList()
+            val parsed = mutableListOf<Movie>()
+            for (s in 0 until sections.length()) {
+                val arr = sections.optJSONObject(s)?.optJSONArray("animeList") ?: continue
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val title = obj.optString("title", "").trim().ifBlank { continue }
+                    val animeId = obj.optString("animeId", "").trim().ifBlank { continue }
+                    val numericId = ID_MIN + (abs("samehadaku:$animeId".hashCode()) % 450_000)
+                    animeIdCache[numericId] = animeId
+                    val isToku = isTokusatsuText(title, "")
+                    parsed.add(
+                        Movie(
+                            id = numericId,
+                            type = "serie",
+                            title = title,
+                            image = obj.optString("poster", "").trim(),
+                            cover = obj.optString("poster", "").trim(),
+                            genres = if (isToku) listOf(Genre(102, "Tokusatsu"), Genre(101, "Anime")) else listOf(Genre(101, "Anime")),
+                            status = "Samehadaku Sub Indo",
+                            hasPlayableStream = true,
+                            streamHealth = "active"
+                        )
+                    )
+                }
+            }
+            if (parsed.isNotEmpty()) cachedIndexList = parsed
+        }
+        val tokens = queries.flatMap { it.lowercase().split(Regex("\\s+")) }.filter { it.length >= 2 }
+        cachedIndexList.filter { item ->
+            val hay = "${item.title} ${animeIdCache[item.id].orEmpty()}".lowercase()
+            tokens.all { hay.contains(it) }
+        }.ifEmpty {
+            cachedIndexList.filter { item ->
+                val hay = "${item.title} ${animeIdCache[item.id].orEmpty()}".lowercase()
+                tokens.any { it.length >= 4 && hay.contains(it) }
+            }
+        }.take(10)
+    }.getOrDefault(emptyList())
+
     private fun buildSearchQueries(query: String): List<String> {
         val lower = query.lowercase().trim()
         val aliases = mutableListOf(query)
         val aliasMap = mapOf(
-            "kimi no nawa" to "tenki no ko",
-            "your name" to "tenki no ko",
+            "kimi no na wa" to "kimi no nawa",
+            "kimi no nawa" to "kimi no na wa",
+            "your name" to "kimi no na wa",
             "shingeki no kyojin" to "attack on titan",
             "attack on titan" to "shingeki no kyojin",
             "kimetsu no yaiba" to "demon slayer",
@@ -103,12 +155,14 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             "my hero academia" to "boku no hero",
             "tensei shitara slime" to "tensura",
             "kage no jitsuryokusha" to "eminence in shadow",
-            "kusuriya no hitorigoto" to "apothecary diaries"
+            "kusuriya no hitorigoto" to "apothecary diaries",
+            "spirited away" to "sen to chihiro",
+            "a silent voice" to "koe no katachi"
         )
         aliasMap.forEach { (k, v) ->
             if (lower.contains(k)) aliases.add(v)
         }
-        return aliases.distinct().take(3)
+        return aliases.distinct().take(4)
     }
 
     suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
