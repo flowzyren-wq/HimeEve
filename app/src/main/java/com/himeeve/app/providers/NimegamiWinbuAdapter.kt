@@ -119,14 +119,28 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
+        val lower = clean.lowercase()
+        val queries = linkedSetOf(clean)
+        if (lower.contains("kimi no nawa") || lower.contains("your name")) {
+            queries.add("kimi no na wa")
+        } else if (lower.contains("kimi no na wa")) {
+            queries.add("kimi no nawa")
+        }
         val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
 
         val nimeDef = async {
             withTimeoutOrNull(7_000L) {
-                runCatching {
-                    val raw = executeRequest("$SANKA_BASE/nimegami/search/$enc")
-                    mapNimegamiList(JSONObject(raw).optJSONArray("anime_list") ?: JSONArray(), false)
-                }.getOrDefault(emptyList())
+                val out = mutableListOf<Movie>()
+                for (q in queries) {
+                    val qEnc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+                    val part = runCatching {
+                        val raw = executeRequest("$SANKA_BASE/nimegami/search/$qEnc")
+                        mapNimegamiList(JSONObject(raw).optJSONArray("anime_list") ?: JSONArray(), false)
+                    }.getOrDefault(emptyList())
+                    out.addAll(part)
+                    if (out.isNotEmpty()) break
+                }
+                out
             }.orEmpty()
         }
         val winbuDef = async {
@@ -231,13 +245,29 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                 val keys = sbe.keys()
                 while (keys.hasNext()) {
                     val label = keys.next()
+                    if (label.contains("batch", ignoreCase = true)) continue
                     val arr = sbe.optJSONArray(label) ?: continue
                     var targetUrl = ""
+                    var bestScore = -1
                     for (j in 0 until arr.length()) {
                         val srv = arr.optJSONObject(j) ?: continue
-                        if (srv.optString("name", "").contains("berkasdrive", ignoreCase = true)) {
-                            targetUrl = srv.optString("url", "")
-                            if (targetUrl.isNotBlank()) break
+                        val sName = srv.optString("name", "")
+                        val sRes = srv.optString("resolution", "")
+                        val sUrl = srv.optString("url", "")
+                        if (!sUrl.startsWith("http")) continue
+                        val resScore = when {
+                            sRes.contains("720") -> 30
+                            sRes.contains("480") -> 20
+                            else -> 10
+                        }
+                        val hostScore = when {
+                            sName.contains("berkasdrive", ignoreCase = true) -> 5
+                            sUrl.contains("pixeldrain.com", ignoreCase = true) -> 4
+                            else -> 0
+                        }
+                        if (hostScore > 0 && resScore + hostScore > bestScore) {
+                            bestScore = resScore + hostScore
+                            targetUrl = sUrl
                         }
                     }
                     if (targetUrl.isBlank() && arr.length() > 0) {
@@ -297,17 +327,31 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         val raw = executeRequest("$SANKA_BASE/nimegami/detail/$slug")
         val sbe = JSONObject(raw).optJSONObject("streams_by_episode") ?: return@runCatching emptyList()
         val keys = sbe.keys()
+        val cands = mutableListOf<Pair<Int, String>>()
         while (keys.hasNext()) {
             val label = keys.next()
+            if (label.contains("batch", ignoreCase = true)) continue
             val arr = sbe.optJSONArray(label) ?: continue
             for (j in 0 until arr.length()) {
                 val srv = arr.optJSONObject(j) ?: continue
                 val url = srv.optString("url", "")
-                if (url.contains("nimegami.id") && url.contains("/streaming/")) {
-                    val epSources = resolveNimegamiStreamPage(url)
-                    if (epSources.isNotEmpty()) return@runCatching epSources
+                val res = srv.optString("resolution", "")
+                val score = when {
+                    res.contains("720") -> 30
+                    res.contains("480") -> 20
+                    else -> 10
+                } + when {
+                    url.contains("nimegami.id") && url.contains("/streaming/") && !url.contains("/batch/") -> 5
+                    url.contains("pixeldrain.com", ignoreCase = true) -> 4
+                    else -> -100
                 }
+                if (score > 0) cands.add(score to url)
             }
+            if (cands.isNotEmpty()) break
+        }
+        for ((_, url) in cands.sortedByDescending { it.first }) {
+            val epSources = resolveNimegamiStreamPage(url)
+            if (epSources.isNotEmpty()) return@runCatching epSources
         }
         emptyList()
     }.getOrDefault(emptyList())
@@ -345,6 +389,17 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
     }
 
     private fun resolveNimegamiStreamPage(streamPageUrl: String): List<Source> = runCatching {
+        if (streamPageUrl.contains("pixeldrain.com", ignoreCase = true)) {
+            val id = Regex("""pixeldrain\.com/(?:u|api/file)/([a-zA-Z0-9]+)""", RegexOption.IGNORE_CASE)
+                .find(streamPageUrl)?.groupValues?.getOrNull(1)
+            if (!id.isNullOrBlank()) {
+                val apiUrl = "https://pixeldrain.com/api/file/$id"
+                if (checkHead200(apiUrl)) {
+                    return@runCatching listOf(Source(1, "Nimegami Pixeldrain", "mp4", apiUrl))
+                }
+            }
+            return@runCatching emptyList()
+        }
         val req = Request.Builder().url(streamPageUrl)
             .header("User-Agent", "Mozilla/5.0")
             .header("Referer", "https://nimegami.id/")
