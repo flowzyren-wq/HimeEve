@@ -71,6 +71,7 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
     private val catalogCache = ConcurrentHashMap<String, List<Movie>>()
     private val vetCache = ConcurrentHashMap<Int, Boolean>()
+    private val popularityCache = ConcurrentHashMap<Int, Double>()  // numericId -> TMDB popularity
 
     /**
      * Vidora keys fail in two ways: fast 5xx/520 or a socket that simply never answers.
@@ -167,17 +168,35 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
         runCatching {
-            val json = tmdb("/search/multi?query=${enc(clean)}&include_adult=false&language=id-ID")
-            val results = json.optJSONArray("results") ?: return@runCatching emptyList()
             val candidates = mutableListOf<Movie>()
-            for (i in 0 until results.length()) {
-                val obj = results.optJSONObject(i) ?: continue
-                val mediaType = obj.optString("media_type", "")
-                if (mediaType != "movie" && mediaType != "tv") continue
-                candidates.add(toMovie(obj, mediaType))
+            val seen = mutableSetOf<Int>()
+            fun add(obj: JSONObject, mediaType: String) {
+                val movie = toMovie(obj, mediaType)
+                if (seen.add(movie.id)) candidates.add(movie)
+            }
+            // /search/multi is ranked by relevance and often puts a person or a
+            // low-rated special first; merge the per-type searches so a popular TV
+            // series still lands inside the vetted window.
+            val multi = tmdb("/search/multi?query=${enc(clean)}&include_adult=false&language=id-ID")
+            multi.optJSONArray("results")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val mediaType = obj.optString("media_type", "")
+                    if (mediaType == "movie" || mediaType == "tv") add(obj, mediaType)
+                }
+            }
+            for (type in listOf("movie", "tv")) {
+                val res = tmdb("/search/$type?query=${enc(clean)}&include_adult=false&language=id-ID")
+                val arr = res.optJSONArray("results") ?: continue
+                val byPopularity = buildList {
+                    for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { add(toMovie(it, type)) }
+                }.sortedByDescending { popularityCache[it.id] ?: 0.0 }
+                byPopularity.take(6).forEach { m ->
+                    if (candidates.none { it.id == m.id }) candidates.add(m)
+                }
             }
             val vetted = coroutineScope {
-                candidates.take(12).map { movie ->
+                candidates.take(16).map { movie ->
                     async {
                         if (isPlayable(movie)) movie else null
                     }
@@ -235,7 +254,9 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
     private suspend fun isPlayable(movie: Movie): Boolean {
         vetCache[movie.id]?.let { return it }
         val ok = runCatching { resolveSources(movie.id).isNotEmpty() }.getOrDefault(false)
-        vetCache[movie.id] = ok
+        // Only remember hits: a "no" is often one flaky vidora key, so the next page
+        // turn gets a fresh chance instead of the title being dead for the session.
+        if (ok) vetCache[movie.id] = true
         return ok
     }
 
@@ -296,14 +317,26 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
                 "/discover/tv?language=id-ID&with_genres=16&with_original_language=ja" +
                     "&sort_by=popularity.desc&page=${page + 1}"
             )
-            val results = json.optJSONArray("results") ?: return@runCatching emptyList()
-            buildList {
-                for (i in 0 until results.length()) {
-                    val obj = results.optJSONObject(i) ?: continue
-                    if (obj.optInt("id", 0) <= 0) continue
-                    add(toMovie(obj, "tv", Genre(101, "Anime")))
+            val seen = mutableSetOf<Int>()
+            val out = mutableListOf<Movie>()
+            fun add(obj: JSONObject) {
+                if (obj.optInt("id", 0) <= 0) return
+                val movie = toMovie(obj, "tv", Genre(101, "Anime"))
+                if (seen.add(movie.id)) out.add(movie)
+            }
+            json.optJSONArray("results")?.let { arr ->
+                for (i in 0 until arr.length()) arr.optJSONObject(i)?.let(::add)
+            }
+            // The discover page is a popularity snapshot and can be thin (many titles
+            // have no stream); keyword searches keep the tab populated.
+            if (page < 2) {
+                for (kw in ANIME_KEYWORDS) {
+                    val res = tmdb("/search/tv?query=${enc(kw)}&language=id-ID&page=${page + 1}")
+                    val arr = res.optJSONArray("results") ?: continue
+                    for (i in 0 until minOf(arr.length(), 6)) arr.optJSONObject(i)?.let(::add)
                 }
             }
+            out
         }.getOrDefault(emptyList())
     }
 
@@ -326,6 +359,8 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
         val numericId = ID_MIN + (abs("$mediaType:$tmdbId".hashCode()) % ID_SPAN)
         tmdbIdCache[numericId] = tmdbId
         mediaTypeCache[numericId] = mediaType
+        val popularity = obj.optDouble("popularity", 0.0)
+        if (!popularity.isNaN() && popularity > 0.0) popularityCache[numericId] = popularity
         val genres = buildList {
             badge?.let { add(it) }
             val arr = obj.optJSONArray("genre_ids")
@@ -555,6 +590,13 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
 
     private fun enc(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+
+    private val ANIME_KEYWORDS = listOf(
+        "one piece", "naruto", "jujutsu kaisen", "demon slayer", "attack on titan",
+        "dragon ball", "bleach", "my hero academia", "solo leveling", "chainsaw man",
+        "spy x family", "hunter x hunter", "fullmetal alchemist", "sword art online",
+        "detective conan", "doraemon", "pokemon", "slam dunk", "frieren", "dandadan"
+    )
 
     private val TOKUSATSU_KEYWORDS = listOf(
         "ultraman", "kamen rider", "super sentai", "tokusatsu", "metal hero", "garo",
