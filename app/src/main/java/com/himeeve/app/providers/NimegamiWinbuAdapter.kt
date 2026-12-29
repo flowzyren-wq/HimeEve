@@ -57,33 +57,36 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
 
     suspend fun fetchWinbuFilms(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         val p = page + 1
-        runCatching {
+        val rawList = runCatching {
             val raw = executeRequest("$SANKA_BASE/winbu/film?page=$p")
             val arr = JSONObject(raw).optJSONArray("data") ?: JSONArray()
-            mapWinbuList(arr, defaultType = "movie", isFilm = true).take(12)
+            mapWinbuList(arr, defaultType = "movie", isFilm = true).take(8)
         }.getOrDefault(emptyList())
+        filterPlayable(rawList)
     }
 
     suspend fun fetchWinbuAnime(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         if (page > 0) return@withContext emptyList()
-        runCatching {
+        val rawList = runCatching {
             val raw = executeRequest("$SANKA_BASE/winbu/home")
             val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
             val arr = data.optJSONArray("latest_anime") ?: JSONArray()
-            mapWinbuList(arr, defaultType = "serie", isFilm = false).take(10)
+            mapWinbuList(arr, defaultType = "serie", isFilm = false).take(8)
         }.getOrDefault(emptyList())
+        filterPlayable(rawList)
     }
 
     suspend fun fetchNimegamiHome(): List<Movie> = withContext(Dispatchers.IO) {
-        runCatching {
+        val rawList = runCatching {
             val raw = executeRequest("$SANKA_BASE/nimegami/home")
             val arr = JSONObject(raw).optJSONArray("anime_list") ?: JSONArray()
-            mapNimegamiList(arr, isTokuForce = false).take(10)
+            mapNimegamiList(arr, isTokuForce = false).take(8)
         }.getOrDefault(emptyList())
+        filterPlayable(rawList)
     }
 
     suspend fun fetchNimegamiTokusatsu(): List<Movie> = withContext(Dispatchers.IO) {
-        coroutineScope {
+        val rawList = coroutineScope {
             listOf("ultraman", "kamen rider", "godzilla").map { q ->
                 async {
                     runCatching {
@@ -95,6 +98,20 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                 }
             }.awaitAll().flatten().distinctBy { it.id }
         }
+        filterPlayable(rawList.take(10))
+    }
+
+    private suspend fun filterPlayable(candidates: List<Movie>): List<Movie> = coroutineScope {
+        candidates.map { item ->
+            async {
+                val resolved = withTimeoutOrNull(6_500L) {
+                    runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
+                }.orEmpty()
+                if (resolved.isNotEmpty()) {
+                    item.copy(sources = resolved, hasPlayableStream = true, streamHealth = "active")
+                } else null
+            }
+        }.awaitAll().filterNotNull()
     }
 
     override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
@@ -432,11 +449,13 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
             .find(ajaxHtml)?.groupValues?.getOrNull(1)?.replace("&amp;", "&") ?: return@runCatching null
         val bReq = Request.Builder().url(iframeUrl).header("User-Agent", "Mozilla/5.0").build()
         val bHtml = client.newCall(bReq).execute().use { res -> if (res.isSuccessful) res.body?.string().orEmpty() else "" }
+            .replace("&quot;", "\"")
+            .replace("&amp;", "&")
+            .replace("\\u0026", "&")
+            .replace("\\u003d", "=")
+            .replace("\\/", "/")
         Regex("""https://[^"'\s\\]*googlevideo\.com/videoplayback[^"'\s\\]*""")
             .find(bHtml)?.value
-            ?.replace("\\u0026", "&")
-            ?.replace("\\u003d", "=")
-            ?.replace("\\/", "/")
     }.getOrNull()
 
     private fun checkHead200(url: String, referer: String? = null): Boolean = runCatching {
