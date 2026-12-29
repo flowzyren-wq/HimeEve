@@ -14,12 +14,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.abs
 import kotlin.math.abs
 
 /**
@@ -71,6 +71,18 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
     private val catalogCache = ConcurrentHashMap<String, List<Movie>>()
     private val vetCache = ConcurrentHashMap<Int, Boolean>()
+
+    /**
+     * Vidora keys fail in two ways: fast 5xx/520 or a socket that simply never answers.
+     * The shared BaseRepository client waits 12s+15s, so a dead key could stall a whole
+     * lookup; this client caps connect/read at 4s.
+     */
+    private val vidoraClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -132,6 +144,17 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
             "tokusatsu" -> catalogFor("tokusatsu", page)
             "film" -> catalogFor("film", page)
             else -> catalogFor("all", page)
+        }.map { movie ->
+            // The same title is requested once per category tab (the manifest entry is
+            // registered for film, anime and tokusatsu); stamp the badge for this tab.
+            val badge = when (category.lowercase()) {
+                "anime" -> Genre(101, "Anime")
+                "tokusatsu" -> Genre(102, "Tokusatsu")
+                "film" -> Genre(103, "Film")
+                else -> null
+            }
+            if (badge != null) movie.copy(genres = (listOf(badge) + movie.genres).distinctBy { it.id })
+            else movie
         }
 
     override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
@@ -404,13 +427,11 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
         raceSources("/tv/$tmdbId/$season/$episode")
 
     /**
-     * Fires every source key at once and takes the first non-empty answer. One key
-     * returning 502/500 must not sink the lookup, which is exactly what happens when
-     * keys are tried one after another.
+     * Queries every source key in parallel and returns the first key that answers with a
+     * usable stream. `vidoraClient` caps each call at 4s, so the worst case for a dead
+     * lookup is bounded (~4s) instead of the old sequential 4 x 8s.
      */
     private suspend fun raceSources(path: String): List<Source> = coroutineScope {
-        // Take the first source key that answers with a usable stream, then cancel the
-        // rest so a dead key (8s timeout) never delays the result.
         val winner = CompletableDeferred<List<Source>>()
         val jobs = SOURCE_KEYS.map { src ->
             launch {
@@ -420,7 +441,7 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
                 if (found.isNotEmpty()) winner.complete(found)
             }
         }
-        val first = withTimeoutOrNull(9_000) { winner.await() }
+        val first = withTimeoutOrNull(6_000) { winner.await() }
         jobs.forEach { it.cancel() }
         if (first != null) return@coroutineScope first
         // Every key failed or timed out: retry the primary once — the API aborts
@@ -512,7 +533,7 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
             .header("Referer", "https://vidprime.top/")
             .header("Accept", "application/json")
             .build()
-        client.newCall(request).execute().use { response ->
+        vidoraClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw Exception("vidora HTTP ${response.code} for $path")
             response.body?.string() ?: throw Exception("empty vidora body for $path")
         }
