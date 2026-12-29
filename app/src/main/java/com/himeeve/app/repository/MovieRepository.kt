@@ -12,6 +12,7 @@ import com.himeeve.app.providers.ProviderConfig
 import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.providers.ProviderRegistry
 import com.himeeve.app.providers.SamehadakuAdapter
+import com.himeeve.app.providers.VidPrimeAdapter
 import com.himeeve.app.providers.WikimediaCommonsAdapter
 import com.himeeve.app.utils.ContentDeduplicator
 import kotlinx.coroutines.CancellationException
@@ -72,6 +73,7 @@ class MovieRepository : BaseRepository() {
                 else -> fetchBalancedHomeCatalog(page)
             }
 
+            items.filter { VidPrimeAdapter.ownsId(it.id) }.forEach { VidPrimeAdapter.remember(it) }
             val deduped = ContentDeduplicator.deduplicate(items.filter { it.id > 0 && it.title.isNotBlank() && it.hasPlayableStream })
 
             when (filterType) {
@@ -152,9 +154,25 @@ class MovieRepository : BaseRepository() {
                     runCatching { openVideo.fetchBlenderOpenMovies(12) }.getOrDefault(emptyList())
                 } else emptyList()
             }
+            val vidPrimeFilmDef = async {
+                runCatching {
+                    VidPrimeAdapter.fetchCatalog(
+                        ProviderConfig("VidPrime", "vidprime", type = "film", sourceType = "vidprime"), 0, "film"
+                    )
+                }.getOrDefault(emptyList())
+            }
+            val vidPrimeAllDef = async {
+                runCatching {
+                    VidPrimeAdapter.fetchCatalog(
+                        ProviderConfig("VidPrime", "vidprime", type = "all", sourceType = "vidprime"), 0, "all"
+                    )
+                }.getOrDefault(emptyList())
+            }
 
             val liveExtras = interleave(
                 listOf(
+                    vidPrimeFilmDef.await(),
+                    vidPrimeAllDef.await(),
                     samehadakuDef.await(),
                     anoboyDef.await(),
                     backendAnimeDef.await(),
@@ -238,18 +256,23 @@ class MovieRepository : BaseRepository() {
                         else SamehadakuAdapter.fetchRecent(page)
                     }.getOrDefault(emptyList())
                     val anoboy = runCatching { AnoboyAdapter.fetchHome(page) }.getOrDefault(emptyList())
-                    interleave(listOf(sameha, anoboy))
+                    val vidPrime = runCatching { VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "anime", sourceType = "vidprime"), page, "anime") }.getOrDefault(emptyList())
+                    interleave(listOf(vidPrime, sameha, anoboy))
                 }
                 "tokusatsu" -> {
                     if (page == 0) {
                         val s1 = async { runCatching { SamehadakuAdapter.search("kamen rider") }.getOrDefault(emptyList()) }
                         val s2 = async { runCatching { SamehadakuAdapter.search("ultraman") }.getOrDefault(emptyList()) }
                         val s3 = async { runCatching { AnoboyAdapter.search("kamen rider") }.getOrDefault(emptyList()) }
-                        (s1.await() + s2.await() + s3.await()).map { m ->
+                        val vidPrime = async { runCatching { VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "tokusatsu", sourceType = "vidprime"), 0, "tokusatsu") }.getOrDefault(emptyList()) }
+                        (vidPrime.await() + s1.await() + s2.await() + s3.await()).map { m ->
                             m.copy(genres = (listOf(Genre(102, "Tokusatsu")) + m.genres).distinctBy { it.id })
                         }
                     } else emptyList()
                 }
+                "film" -> runCatching {
+                    VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "film", sourceType = "vidprime"), page, "film")
+                }.getOrDefault(emptyList())
                 else -> emptyList()
             }
         }

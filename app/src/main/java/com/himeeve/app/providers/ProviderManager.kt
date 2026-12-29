@@ -33,7 +33,8 @@ object ProviderManager {
         CustomJsonProviderAdapter,
         SamehadakuAdapter,
         AnoboyAdapter,
-        BackendCatalogAdapter
+        BackendCatalogAdapter,
+        VidPrimeAdapter
     )
 
     fun ownsId(numericId: Int): Boolean =
@@ -85,6 +86,9 @@ object ProviderManager {
         val backendDef = async {
             runCatching { BackendCatalogAdapter.search(clean) }.getOrDefault(emptyList())
         }
+        val vidPrimeDef = async {
+            runCatching { VidPrimeAdapter.search(clean) }.getOrDefault(emptyList())
+        }
         val samehadakuDef = async {
             runCatching { SamehadakuAdapter.search(clean) }.getOrDefault(emptyList())
         }
@@ -133,7 +137,8 @@ object ProviderManager {
         }
 
         val combined = (
-            samehadakuDef.await() +
+            vidPrimeDef.await() +
+                samehadakuDef.await() +
                 anoboyDef.await() +
                 backendDef.await() +
                 curatedDef.await() +

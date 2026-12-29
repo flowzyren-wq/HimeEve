@@ -12,6 +12,7 @@ import com.himeeve.app.providers.ProviderConfig
 import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.providers.ProviderRegistry
 import com.himeeve.app.providers.SamehadakuAdapter
+import com.himeeve.app.providers.VidPrimeAdapter
 import com.himeeve.app.utils.ContentDeduplicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,12 @@ class SeriesRepository : BaseRepository() {
                             else emptyList()
                         }
                         val dynamicAnime = fetchCategoryDynamic("anime", Genre(101, "Anime"), page)
-                        samehadakuDef.await() + anoboyDef.await() + backendAnimeDef.await() + curated + blender + dynamicAnime
+                        val vidPrimeDef = async {
+                            runCatching {
+                                VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "anime", sourceType = "vidprime"), page, "anime")
+                            }.getOrDefault(emptyList())
+                        }
+                        vidPrimeDef.await() + samehadakuDef.await() + anoboyDef.await() + backendAnimeDef.await() + curated + blender + dynamicAnime
                     }
                     102 -> {
                         val curated = if (page == 0) CuratedCatalogAdapter.getByCategory("tokusatsu") else emptyList()
@@ -68,7 +74,12 @@ class SeriesRepository : BaseRepository() {
                             else emptyList()
                         }
                         val dynamicToku = fetchCategoryDynamic("tokusatsu", Genre(102, "Tokusatsu"), page)
-                        (backendTokuDef.await() + anoboyTokuDef.await() + samehaTokuDef.await() + curated + dynamicToku)
+                        val vidPrimeTokuDef = async {
+                            runCatching {
+                                VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "tokusatsu", sourceType = "vidprime"), page, "tokusatsu")
+                            }.getOrDefault(emptyList())
+                        }
+                        (vidPrimeTokuDef.await() + backendTokuDef.await() + anoboyTokuDef.await() + samehaTokuDef.await() + curated + dynamicToku)
                             .map { m -> m.copy(genres = (listOf(Genre(102, "Tokusatsu")) + m.genres).distinctBy { it.id }) }
                     }
                     103 -> {
@@ -76,7 +87,12 @@ class SeriesRepository : BaseRepository() {
                             if (page == 0) runCatching { BackendCatalogAdapter.fetchByCategory("film", 15) }.getOrDefault(emptyList())
                             else emptyList()
                         }
-                        backendFilmDef.await() + fetchCategoryDynamic("film", Genre(103, "Film"), page)
+                        val vidPrimeFilmDef = async {
+                            runCatching {
+                                VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "film", sourceType = "vidprime"), page, "film")
+                            }.getOrDefault(emptyList())
+                        }
+                        vidPrimeFilmDef.await() + backendFilmDef.await() + fetchCategoryDynamic("film", Genre(103, "Film"), page)
                     }
                     4, 7, 8, 105, 106, 107, 108, 109, 110 -> {
                         val kw = when (genreId) {
@@ -125,10 +141,16 @@ class SeriesRepository : BaseRepository() {
                                 IptvOrgAdapter.fetchCatalog(ProviderConfig("IPTV", "iptv", type = "anime", sourceType = "iptv_org"), page, "anime")
                             }.getOrDefault(emptyList())
                         }
-                        samehadakuDef.await() + anoboyDef.await() + backendAnimeDef.await() + backendTokuDef.await() + curated + dynamicAnime.await() + dynamicToku.await() + liveAnim.await()
+                        val vidPrimeAll = async {
+                            runCatching {
+                                VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "all", sourceType = "vidprime"), page, "all")
+                            }.getOrDefault(emptyList())
+                        }
+                        vidPrimeAll.await() + samehadakuDef.await() + anoboyDef.await() + backendAnimeDef.await() + backendTokuDef.await() + curated + dynamicAnime.await() + dynamicToku.await() + liveAnim.await()
                     }
                 }
             }.filter { it.hasPlayableStream }
+            movies.filter { VidPrimeAdapter.ownsId(it.id) }.forEach { VidPrimeAdapter.remember(it) }
             val result = ContentDeduplicator.deduplicate(movies)
                 .map { m ->
                     Series(

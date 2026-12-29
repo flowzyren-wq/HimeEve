@@ -177,6 +177,17 @@ fun DetailsScreen(
             )
     }
 
+    // VidPrime catalog pages are vetted lazily; make sure the details screen can still
+    // find this id when the process was restarted (deep link / recents).
+    LaunchedEffect(id) {
+        if (ProviderManager.ownsId(id) && currentMovie.sources.isEmpty()) {
+            val known = com.himeeve.app.providers.VidPrimeAdapter.getMovie(id)
+            if (known == null) {
+                movieViewModel.rememberVidPrime(currentMovie)
+            }
+        }
+    }
+
     val officialCategory = remember(currentMovie.genres) {
         when {
             currentMovie.genres.any { it.id == 102 || it.title.contains("tokusatsu", ignoreCase = true) } -> "tokusatsu"
@@ -188,6 +199,7 @@ fun DetailsScreen(
     val isInWatchlist = movieViewModel.isInWatchlist(id, type)
     var retryEpoch by remember(id) { mutableIntStateOf(0) }
     var resolvedSources by remember(id) { mutableStateOf<List<Source>>(emptyList()) }
+    val resolvedSourceIds = remember(resolvedSources) { resolvedSources.mapTo(mutableSetOf()) { it.id } }
     val needsResolve = remember(id, currentMovie.sources) {
         currentMovie.sources.isEmpty() && ProviderManager.ownsId(id)
     }
@@ -206,7 +218,15 @@ fun DetailsScreen(
     val movieSources = remember(currentMovie.sources, resolvedSources) {
         (resolvedSources + currentMovie.sources)
             .distinctBy { it.url }
-            .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+            // Adapter-resolved sources are trusted even when the CDN URL is a signed HLS
+            // playlist (no .m3u8 extension), which the strict regex would reject.
+            .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) || resolvedSources.contains(it) }
+    }
+
+    // A source is usable when it passes the strict direct-video regex OR it came from an
+    // adapter that resolved it (signed HLS playlists without .m3u8 in the path).
+    val isUsableSource: (Source) -> Boolean = { source ->
+        SeasonsRepository.isDirectPlayableVideoUrl(source.url) || resolvedSourceIds.contains(source.id)
     }
 
     val primaryEpisodeLocation = remember(
@@ -229,7 +249,10 @@ fun DetailsScreen(
                 episodeNumber = location.episodeIndex + 1
             )
             val selectedIndex = EpisodeTrackerRules.chooseNextEpisodeIndex(
-                playable = locations.map { loc -> loc.episode.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) } },
+                playable = locations.map { loc ->
+                    loc.episode.sources.any { isUsableSource(it) } ||
+                        (loc.episode.sources.isEmpty() && ProviderManager.ownsId(loc.episode.id))
+                },
                 watched = locations.map { loc -> state.episodeProgress[trackingFor(loc).progressKey]?.watched == true },
                 positionsMs = locations.map { loc -> state.episodeProgress[trackingFor(loc).progressKey]?.positionMs ?: 0L },
                 updatedAtMs = locations.map { loc -> state.episodeProgress[trackingFor(loc).progressKey]?.updatedAt ?: 0L },
@@ -254,8 +277,21 @@ fun DetailsScreen(
         }
     }
 
+    // Episode sources are resolved on demand (same pattern as Samehadaku/Anoboy): when the
+    // first playable episode has no sources yet, ask the adapter that owns its id.
+    LaunchedEffect(firstPlayableEpisode?.id, retryEpoch) {
+        val ep = firstPlayableEpisode ?: return@LaunchedEffect
+        if (ep.sources.isEmpty() && ProviderManager.ownsId(ep.id)) {
+            val resolved = runCatching { ProviderManager.resolveSources(ep.id) }.getOrDefault(emptyList())
+            if (resolved.isNotEmpty()) {
+                // Store resolved sources back into the season list for playback + episode grid.
+                movieViewModel.updateEpisodeSources(ep.id, resolved)
+            }
+        }
+    }
+
     val primarySources = if (isSeries) {
-        firstPlayableEpisode?.sources.orEmpty().filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+        firstPlayableEpisode?.sources.orEmpty().filter(isUsableSource)
     } else movieSources
     val primaryPlayTitle = if (isSeries) firstPlayableEpisode?.title ?: currentMovie.title else currentMovie.title
 
@@ -396,6 +432,44 @@ fun DetailsScreen(
         }
     }
 
+    fun launchPlayback(
+        valid: List<Source>,
+        title: String,
+        episodeTracking: EpisodeTrackingLaunch? = null
+    ) {
+        val candidates = valid.filter { it.url.trim().startsWith("http", ignoreCase = true) }
+        if (candidates.isEmpty()) {
+            Toast.makeText(context, "Sumber video belum tersedia.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        when (candidates.size) {
+            1 -> {
+                movieViewModel.recordLastWatched(
+                    context = context,
+                    movie = currentMovie,
+                    seasonNumber = episodeTracking?.seasonNumber ?: 0,
+                    episodeNumber = episodeTracking?.episodeNumber ?: 0,
+                    episodeTitle = episodeTracking?.episodeTitle.orEmpty()
+                )
+                navigateToPlayer(
+                    navController = navController,
+                    title = title,
+                    source = candidates.first(),
+                    sources = candidates,
+                    episodeTracking = episodeTracking,
+                    movie = currentMovie,
+                    officialCategory = officialCategory
+                )
+            }
+            else -> {
+                pendingTitle = title
+                pendingSources = candidates
+                pendingEpisodeTracking = episodeTracking
+                showQualityDialog = true
+            }
+        }
+    }
+
     fun playSources(
         title: String,
         sources: List<Source>,
@@ -404,6 +478,24 @@ fun DetailsScreen(
         val valid = sources.filter {
             val url = it.url.trim()
             url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+        }
+        if (valid.isEmpty() && episodeTracking != null) {
+            // On-demand episode resolution (Samehadaku/Anoboy/VidPrime): fetch the stream
+            // for the tapped episode right now, store it, then continue playback.
+            scope.launch {
+                val epId = episodeTracking.episodeId
+                val resolved = runCatching { ProviderManager.resolveSources(epId) }.getOrDefault(emptyList())
+                if (resolved.isNotEmpty()) {
+                    movieViewModel.updateEpisodeSources(epId, resolved)
+                    // Signed HLS URLs have no .m3u8 extension, so hand the resolved list
+                    // straight to the player instead of re-filtering it here.
+                    val prepared = resolved.filter { it.url.startsWith("http", ignoreCase = true) }
+                    if (prepared.isNotEmpty()) launchPlayback(prepared, title, episodeTracking)
+                } else {
+                    Toast.makeText(context, "Sumber video belum tersedia.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
         }
         when (valid.size) {
             0 -> Toast.makeText(context, "Sumber video belum tersedia.", Toast.LENGTH_SHORT).show()
@@ -836,7 +928,8 @@ fun DetailsScreen(
                                             val progress = state.episodeProgress[tracking.progressKey]
                                             val isCurrentNext = primaryEpisodeTracking?.progressKey == tracking.progressKey
                                             val isWatched = progress?.watched == true
-                                            val playable = ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                                            val playable = ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) } ||
+                                                ProviderManager.ownsId(ep.id)
 
                                             Surface(
                                                 modifier = Modifier
@@ -1084,7 +1177,8 @@ fun DetailsScreen(
                             episodeNumber = index + 1
                         )
                         val progress = state.episodeProgress[tracking.progressKey]
-                        val playable = ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                        val playable = ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) } ||
+                            ProviderManager.ownsId(ep.id)
                         EpisodeSheetRow(
                             episode = ep,
                             episodeNumber = index + 1,

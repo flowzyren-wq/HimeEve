@@ -327,7 +327,7 @@ fun PlayerScreen(
 
     val coroutineScope = rememberCoroutineScope()
 
-    val exoPlayer = remember(context, isOfflinePlayback) {
+    val exoPlayer = remember(context, isOfflinePlayback, activeSource?.url) {
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 15_000,
@@ -336,11 +336,32 @@ fun PlayerScreen(
                 2_500
             )
             .build()
+        // VidPrime CDN streams (*.hakunaymatata.com) require the Edge-Cache-Cookie header
+        // embedded in the source URL; other providers keep the default data source.
+        val activeUrl = activeSource?.url.orEmpty()
+        val vidPrimeCookie = if (activeUrl.contains("vcookie=", ignoreCase = true)) {
+            extractVidPrimeCookie(activeUrl)
+        } else ""
+        val vidPrimeHost = when {
+            activeUrl.contains("hakunaymatata.com", ignoreCase = true) -> "hakunaymatata.com"
+            // Signed HLS playlists (hscow CDN) also need the VidPrime referer/origin.
+            activeUrl.contains("hscow.com", ignoreCase = true) -> "hscow.com"
+            else -> ""
+        }
+        val dataSourceFactory = if (vidPrimeHost.isNotEmpty() || vidPrimeCookie.isNotEmpty()) {
+            HimeEveDownloadManager.playbackDataSourceFactoryWithHeaders(
+                context = context,
+                forceOffline = isOfflinePlayback,
+                cookieHeader = vidPrimeCookie,
+                hostPrefix = vidPrimeHost,
+                referer = if (vidPrimeHost.isNotEmpty()) "https://vidprime.top/" else ""
+            )
+        } else {
+            HimeEveDownloadManager.playbackDataSourceFactory(context, isOfflinePlayback)
+        }
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(
-                    HimeEveDownloadManager.playbackDataSourceFactory(context, isOfflinePlayback)
-                )
+                DefaultMediaSourceFactory(dataSourceFactory)
             )
             .setLoadControl(loadControl)
             .build()
@@ -704,7 +725,14 @@ fun PlayerScreen(
             return@LaunchedEffect
         }
 
-        val mediaUri = runCatching { android.net.Uri.parse(sourceUrl) }.getOrNull()
+        // VidPrime DASH URLs carry the CDN cookie as `vcookie=` — strip it from the
+        // media URI (the data source already sends it as the Cookie header).
+        val mediaUri = runCatching {
+            // `vcookie` only exists so the data source can rebuild the Cookie header; the
+            // player itself must never send it to the CDN.
+            val base = sourceUrl.substringBefore("vcookie=").trimEnd('?', '&')
+            android.net.Uri.parse(base)
+        }.getOrNull()
         if (mediaUri == null || mediaUri.scheme?.lowercase() !in setOf("http", "https")) {
             isLoading = false
             playbackError = "Unsupported stream URL. Expected an HTTP or HTTPS media link."
@@ -1524,4 +1552,25 @@ private fun formatTime(millis: Long): String {
     val remainingMinutes = minutes % 60
     return if (hours > 0) String.format("%d:%02d:%02d", hours, remainingMinutes, seconds)
     else String.format("%02d:%02d", remainingMinutes, seconds)
+}
+
+/**
+ * Extracts the `Edge-Cache-Cookie` header required by the VidPrime CDN from the
+ * resolved stream URL. The cookie is stored in the `vcookie` query parameter
+ * (URL-encoded); older wrapper URLs carry it as base64 JSON in `blob`.
+ */
+private fun extractVidPrimeCookie(url: String): String {
+    return runCatching {
+        // `vcookie` carries the cookie URL-encoded (see VidPrimeAdapter.appendCookieParam).
+        val vcookie = url.substringAfter("vcookie=", "").substringBefore("&")
+        if (vcookie.isNotBlank()) {
+            val cookie = java.net.URLDecoder.decode(vcookie, "UTF-8").trim()
+            if (cookie.isNotBlank()) return@runCatching cookie
+        }
+        // Legacy format: blob= base64 JSON in the original wrapper URL.
+        val blob = url.substringAfter("blob=", "").substringBefore("&")
+        if (blob.isBlank()) return@runCatching ""
+        val decoded = String(android.util.Base64.decode(blob, android.util.Base64.DEFAULT), Charsets.UTF_8)
+        org.json.JSONObject(decoded).optString("cookie", "").trim()
+    }.getOrDefault("")
 }

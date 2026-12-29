@@ -203,10 +203,28 @@ fun TvPlayerScreen(
     var bottomControlsHaveFocus by remember { mutableStateOf(false) }
 
     val player = remember(context, offline) {
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(HimeEveDownloadManager.playbackDataSourceFactory(context, offline))
+        val activeUrl = activeSource?.url.orEmpty()
+        val vidPrimeCookie = if (activeUrl.contains("vcookie=", ignoreCase = true)) {
+            extractVidPrimeCookieForTv(activeUrl)
+        } else ""
+        val vidPrimeHost = when {
+            activeUrl.contains("hakunaymatata.com", ignoreCase = true) -> "hakunaymatata.com"
+            activeUrl.contains("hscow.com", ignoreCase = true) -> "hscow.com"
+            else -> ""
+        }
+        val dataSourceFactory = if (vidPrimeHost.isNotEmpty() || vidPrimeCookie.isNotEmpty()) {
+            HimeEveDownloadManager.playbackDataSourceFactoryWithHeaders(
+                context = context,
+                forceOffline = offline,
+                cookieHeader = vidPrimeCookie,
+                hostPrefix = vidPrimeHost,
+                referer = if (vidPrimeHost.isNotEmpty()) "https://vidprime.top/" else ""
             )
+        } else {
+            HimeEveDownloadManager.playbackDataSourceFactory(context, offline)
+        }
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .build()
             .apply {
                 setSeekParameters(SeekParameters.CLOSEST_SYNC)
@@ -273,7 +291,9 @@ fun TvPlayerScreen(
             isBuffering = false
             return@LaunchedEffect
         }
-        val uri = runCatching { Uri.parse(source.url) }.getOrNull()
+        // Strip the `vcookie` query param; the data source sends it as the Cookie header.
+        val playableUrl = source.url.substringBefore("vcookie=").trimEnd('?', '&')
+        val uri = runCatching { Uri.parse(playableUrl) }.getOrNull()
         if (uri == null || uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https")) {
             errorMessage = "Unsupported stream URL. An HTTP or HTTPS media link is required."
             isBuffering = false
@@ -872,4 +892,13 @@ private fun saveTvSubtitlePrefs(context: Context, textColor: Int, backgroundColo
         .putInt("background_color", backgroundColor)
         .putFloat("size_sp", sizeSp)
         .apply()
+}
+
+/** Extracts the VidPrime CDN cookie from a `vcookie=` query param (URL-encoded). */
+private fun extractVidPrimeCookieForTv(url: String): String {
+    return runCatching {
+        val vcookie = url.substringAfter("vcookie=", "").substringBefore("&")
+        if (vcookie.isBlank()) return@runCatching ""
+        java.net.URLDecoder.decode(vcookie, "UTF-8").trim()
+    }.getOrDefault("")
 }

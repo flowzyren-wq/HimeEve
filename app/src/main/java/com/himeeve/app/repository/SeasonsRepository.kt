@@ -27,6 +27,8 @@ class SeasonsRepository : BaseRepository() {
                     com.himeeve.app.providers.SamehadakuAdapter.getSeasons(seriesId)
                 com.himeeve.app.providers.AnoboyAdapter.ownsId(seriesId) ->
                     com.himeeve.app.providers.AnoboyAdapter.getSeasons(seriesId)
+                com.himeeve.app.providers.VidPrimeAdapter.ownsId(seriesId) ->
+                    com.himeeve.app.providers.VidPrimeAdapter.getSeasons(seriesId)
                 seriesId >= 3_000_000 && seriesId < 4_000_000 -> fetchTvMazeSeasons(seriesId - 3_000_000)
                 seriesId >= 2_000_000 && seriesId < 3_000_000 -> fetchAniListEpisodes(seriesId - 2_000_000)
                 seriesId >= 4_000_000 -> fetchKitsuEpisodes(seriesId - 4_000_000)
@@ -141,6 +143,11 @@ class SeasonsRepository : BaseRepository() {
 
     companion object {
         private val DIRECT_VIDEO_REGEX = Regex("\\.(m3u8|mp4|mpd|webm)(\\?.*)?$", RegexOption.IGNORE_CASE)
+        // Signed HLS playlists served by a CDN path that has no .m3u8 extension
+        // (e.g. https://img1.hscow.com/hls/240845052/720/index_287.m3u8?...)
+        private val SIGNED_HLS_REGEX = Regex("/hls/[^?#]+\\?.*(?:Expires|Signature|KeyName)=", RegexOption.IGNORE_CASE)
+        // DASH MPD wrapper that carries the CDN cookie in a base64 blob.
+        private val DASH_BLOB_REGEX = Regex("dash-mpd\\?blob=", RegexOption.IGNORE_CASE)
         private val PIXELDRAIN_FILE_REGEX = Regex("^https://pixeldrain\\.com/api/file/[a-zA-Z0-9]+", RegexOption.IGNORE_CASE)
         private val GOOGLEVIDEO_REGEX = Regex("^https://[^/]+\\.googlevideo\\.com/videoplayback", RegexOption.IGNORE_CASE)
         private val imdbIdCache = java.util.concurrent.ConcurrentHashMap<Int, String>()
@@ -163,6 +170,8 @@ class SeasonsRepository : BaseRepository() {
             val isHttp = url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
             if (!isHttp) return false
             return DIRECT_VIDEO_REGEX.containsMatchIn(url) ||
+                SIGNED_HLS_REGEX.containsMatchIn(url) ||
+                DASH_BLOB_REGEX.containsMatchIn(url) ||
                 PIXELDRAIN_FILE_REGEX.containsMatchIn(url) ||
                 GOOGLEVIDEO_REGEX.containsMatchIn(url)
         }

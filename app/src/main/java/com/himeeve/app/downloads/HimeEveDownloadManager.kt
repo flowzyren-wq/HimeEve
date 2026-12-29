@@ -98,6 +98,42 @@ object HimeEveDownloadManager {
             .setUpstreamDataSourceFactory(upstreamFactory)
     }
 
+    /**
+     * Data source factory that injects the `Edge-Cache-Cookie` required by the VidPrime
+     * CDN (`*.hakunaymatata.com`) for a resolved stream. Only applies to the given host
+     * prefix, so all other providers keep their normal headers.
+     */
+    fun playbackDataSourceFactoryWithHeaders(
+        context: Context,
+        forceOffline: Boolean,
+        cookieHeader: String,
+        hostPrefix: String,
+        referer: String = ""
+    ): androidx.media3.datasource.DataSource.Factory {
+        val appContext = context.applicationContext
+        val baseFactory: androidx.media3.datasource.DataSource.Factory = if (forceOffline) {
+            PlaceholderDataSource.FACTORY
+        } else {
+            DefaultHttpDataSource.Factory()
+                .setUserAgent("HimeEve/1.4 (https://github.com/flowzyren-wq/HimeEve)")
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(20_000)
+                .setReadTimeoutMs(30_000)
+                .setDefaultRequestProperties(
+                    buildMap {
+                        if (cookieHeader.isNotBlank()) put("Cookie", cookieHeader)
+                        if (referer.isNotBlank()) put("Referer", referer)
+                    }
+                )
+        }
+        val upstreamFactory = DefaultDataSource.Factory(appContext, baseFactory)
+
+        return CacheDataSource.Factory()
+            .setCache(getCache(appContext))
+            .setCacheWriteDataSinkFactory(null)
+            .setUpstreamDataSourceFactory(upstreamFactory)
+    }
+
     @Synchronized
     fun getDownloadManager(context: Context): DownloadManager {
         mediaDownloadManager?.let { return it }

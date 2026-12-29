@@ -253,6 +253,17 @@ class MovieViewModel : ViewModel() {
                 seasons = emptyList()
             )
             try {
+                // VidPrime catalogs are vetted lazily, so re-remember the movie when the
+                // details screen opens from a cold process and its map is empty.
+                if (com.himeeve.app.providers.VidPrimeAdapter.ownsId(id) &&
+                    com.himeeve.app.providers.VidPrimeAdapter.getMovie(id) == null
+                ) {
+                    // Cold process / deep link: rebuild the Movie from the cached catalog
+                    // page so the adapter can resolve streams for this id.
+                    val fromCatalog = com.himeeve.app.providers.VidPrimeAdapter
+                        .findInCatalog(id)
+                    com.himeeve.app.providers.VidPrimeAdapter.remember(fromCatalog)
+                }
                 val seasonsList = seasonsRepository.getSeasons(id)
                 state = state.copy(seasons = seasonsList, isDetailsLoading = false)
             } catch (cancelled: CancellationException) {
@@ -267,11 +278,29 @@ class MovieViewModel : ViewModel() {
     }
 
     fun setDetailsMovie(movie: Movie) {
+        com.himeeve.app.providers.VidPrimeAdapter.remember(movie)
         state = state.copy(selectedMovie = movie)
+    }
+
+    /** Remember a VidPrime catalog item so its details screen can resolve streams later. */
+    fun rememberVidPrime(movie: Movie) {
+        com.himeeve.app.providers.VidPrimeAdapter.remember(movie)
     }
 
     fun setDetailsSeries(series: Series) {
         state = state.copy(selectedSeries = series)
+    }
+
+    /** Stores resolved stream sources for a specific episode (on-demand resolution). */
+    fun updateEpisodeSources(episodeId: Int, sources: List<com.himeeve.app.models.Source>) {
+        val updated = state.seasons.map { season ->
+            season.copy(
+                episodes = season.episodes.map { ep ->
+                    if (ep.id == episodeId) ep.copy(sources = sources) else ep
+                }
+            )
+        }
+        state = state.copy(seasons = updated)
     }
 
     fun refreshAfterManifestSync() {
