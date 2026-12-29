@@ -53,6 +53,7 @@ class OpenVideoAndUrlValidationTest {
         assertTrue(com.himeeve.app.providers.DailymotionAdapter.ownsId(23_000_001))
         assertTrue(com.himeeve.app.providers.PeerTubeFederatedAdapter.ownsId(24_000_001))
         assertTrue(com.himeeve.app.providers.AnirakuAdapter.ownsId(25_000_001))
+        assertTrue(com.himeeve.app.providers.DonghubAnimekompiAdapter.ownsId(26_000_001))
 
         assertFalse(OpenVideoRepository.isOpenVideoId(10_000_001))
         assertFalse(IptvOrgAdapter.ownsId(12_000_001))
@@ -65,6 +66,7 @@ class OpenVideoAndUrlValidationTest {
         assertFalse(com.himeeve.app.providers.NimegamiWinbuAdapter.ownsId(22_000_001))
         assertFalse(com.himeeve.app.providers.PlutoVodAdapter.ownsId(23_000_001))
         assertFalse(com.himeeve.app.providers.DailymotionAdapter.ownsId(24_000_001))
+        assertFalse(com.himeeve.app.providers.DonghubAnimekompiAdapter.ownsId(25_000_001))
     }
 
     @Test

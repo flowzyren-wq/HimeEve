@@ -40,7 +40,8 @@ object ProviderManager {
         NimegamiWinbuAdapter,
         PlutoVodAdapter,
         DailymotionAdapter,
-        PeerTubeFederatedAdapter
+        PeerTubeFederatedAdapter,
+        DonghubAnimekompiAdapter
     )
 
     fun ownsId(numericId: Int): Boolean =
@@ -67,7 +68,12 @@ object ProviderManager {
         if (config.sourceType == "archive_org" || config.baseUrl.contains("archive.org", ignoreCase = true)) {
             return@runCatching emptyList()
         }
-        val normalizedType = if (config.sourceType == "anoboy") "anoboy_api" else config.sourceType
+        val normalizedType = when (config.sourceType) {
+            "anoboy" -> "anoboy_api"
+            "samehadaku" -> "samehadaku_api"
+            "donghub", "animekompi" -> "donghub_kompi"
+            else -> config.sourceType
+        }
         registeredAdapters.firstOrNull { it.sourceType == normalizedType }?.let { adapter ->
             return@runCatching adapter.fetchCatalog(config, page, category)
         }
@@ -99,18 +105,23 @@ object ProviderManager {
             runCatching { VidPrimeAdapter.search(clean) }.getOrDefault(emptyList())
         }
         val samehadakuDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+            kotlinx.coroutines.withTimeoutOrNull(10_000L) {
                 runCatching { SamehadakuAdapter.search(clean) }.getOrDefault(emptyList())
             }.orEmpty()
         }
         val anirakuDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_500L) {
+            kotlinx.coroutines.withTimeoutOrNull(12_000L) {
                 runCatching { AnirakuAdapter.search(clean) }.getOrDefault(emptyList())
             }.orEmpty()
         }
         val donghuaDef = async {
             kotlinx.coroutines.withTimeoutOrNull(8_000L) {
                 runCatching { DonghuaAdapter.search(clean) }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
+        val donghubKompiDef = async {
+            kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                runCatching { DonghubAnimekompiAdapter.search(clean) }.getOrDefault(emptyList())
             }.orEmpty()
         }
         val nimegamiWinbuDef = async {
@@ -189,6 +200,7 @@ object ProviderManager {
             vidPrimeDef.await() +
                 anirakuDef.await() +
                 samehadakuDef.await() +
+                donghubKompiDef.await() +
                 donghuaDef.await() +
                 nimegamiWinbuDef.await() +
                 anoboyDef.await() +

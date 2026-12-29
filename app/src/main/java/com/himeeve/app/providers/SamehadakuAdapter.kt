@@ -98,54 +98,66 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
 
     private suspend fun searchFromListIndex(queries: List<String>): List<Movie> = runCatching {
         if (cachedIndexList.isEmpty()) {
-            val raw = executeRequest("$BASE/list")
-            val sections = JSONObject(raw).optJSONObject("data")?.optJSONArray("list") ?: return@runCatching emptyList()
             val parsed = mutableListOf<Movie>()
-            for (s in 0 until sections.length()) {
-                val arr = sections.optJSONObject(s)?.optJSONArray("animeList") ?: continue
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    val title = obj.optString("title", "").trim().ifBlank { continue }
-                    val animeId = obj.optString("animeId", "").trim().ifBlank { continue }
-                    val numericId = ID_MIN + (abs("samehadaku:$animeId".hashCode()) % 450_000)
-                    animeIdCache[numericId] = animeId
-                    val isToku = isTokusatsuTitle(title)
-                    parsed.add(
-                        Movie(
-                            id = numericId,
-                            type = "serie",
-                            title = title,
-                            image = obj.optString("poster", "").trim(),
-                            cover = obj.optString("poster", "").trim(),
-                            genres = if (isToku) listOf(Genre(102, "Tokusatsu"), Genre(101, "Anime")) else listOf(Genre(101, "Anime")),
-                            status = "Samehadaku Sub Indo",
-                            hasPlayableStream = true,
-                            streamHealth = "active"
-                        )
-                    )
+            runCatching {
+                val raw = executeRequest("$BASE/list")
+                val sections = JSONObject(raw).optJSONObject("data")?.optJSONArray("list")
+                if (sections != null) {
+                    for (s in 0 until sections.length()) {
+                        val arr = sections.optJSONObject(s)?.optJSONArray("animeList") ?: continue
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.optJSONObject(i) ?: continue
+                            val title = obj.optString("title", "").trim().ifBlank { continue }
+                            val animeId = obj.optString("animeId", "").trim().ifBlank { continue }
+                            val numericId = ID_MIN + (abs("samehadaku:$animeId".hashCode()) % 450_000)
+                            animeIdCache[numericId] = animeId
+                            val isToku = isTokusatsuTitle(title)
+                            parsed.add(
+                                Movie(
+                                    id = numericId,
+                                    type = "serie",
+                                    title = title,
+                                    image = obj.optString("poster", "").trim(),
+                                    cover = obj.optString("poster", "").trim(),
+                                    genres = if (isToku) listOf(Genre(102, "Tokusatsu"), Genre(101, "Anime")) else listOf(Genre(101, "Anime")),
+                                    status = "Samehadaku Sub Indo",
+                                    hasPlayableStream = true,
+                                    streamHealth = "active"
+                                )
+                            )
+                        }
+                    }
                 }
             }
-            if (parsed.isNotEmpty()) cachedIndexList = parsed
+            for (p in 1..2) {
+                runCatching { parsed.addAll(fetchAnimeList("$BASE/movies?page=$p")) }
+            }
+            if (parsed.isNotEmpty()) cachedIndexList = parsed.distinctBy { it.id }
         }
-        val tokens = queries.flatMap { it.lowercase().split(Regex("\\s+")) }.filter { it.length >= 2 }
+        val queryTokenSets = queries.map { q ->
+            q.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
+        }.filter { it.isNotEmpty() }
         cachedIndexList.filter { item ->
             val hay = "${item.title} ${animeIdCache[item.id].orEmpty()}".lowercase()
-            tokens.all { hay.contains(it) }
+            queryTokenSets.any { qt -> qt.all { hay.contains(it) } }
         }.ifEmpty {
+            val flatTokens = queryTokenSets.flatten().filter { it.length >= 4 }.distinct()
             cachedIndexList.filter { item ->
                 val hay = "${item.title} ${animeIdCache[item.id].orEmpty()}".lowercase()
-                tokens.any { it.length >= 4 && hay.contains(it) }
+                flatTokens.any { hay.contains(it) }
             }
         }.take(10)
     }.getOrDefault(emptyList())
 
     private fun buildSearchQueries(query: String): List<String> {
         val lower = query.lowercase().trim()
-        val aliases = mutableListOf(query)
+        val aliases = mutableListOf(query.trim())
         val aliasMap = mapOf(
             "kimi no na wa" to "kimi no nawa",
             "kimi no nawa" to "kimi no na wa",
             "your name" to "kimi no na wa",
+            "class no daikirai" to "class no daikirai na joshi",
+            "girl i hate" to "class no daikirai",
             "shingeki no kyojin" to "attack on titan",
             "attack on titan" to "shingeki no kyojin",
             "kimetsu no yaiba" to "demon slayer",

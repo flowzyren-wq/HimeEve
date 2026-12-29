@@ -51,12 +51,17 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
 
     suspend fun fetchPopular(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         val p = page + 1
-        val otaku = runCatching {
-            val raw = executeRequest("$OTAKU_BASE/ongoing-anime?page=$p")
-            parseOtakuList(raw).take(10)
-        }.getOrDefault(emptyList())
-        val egg = if (page == 0) runCatching { fetchAnimeGGRecent().take(8) }.getOrDefault(emptyList()) else emptyList()
-        (otaku + egg).distinctBy { it.id }
+        val otakuDef = async {
+            runCatching {
+                val ongoing = parseOtakuList(executeRequest("$OTAKU_BASE/ongoing-anime?page=$p")).take(8)
+                val complete = parseOtakuList(executeRequest("$OTAKU_BASE/complete-anime?page=$p")).take(8)
+                ongoing + complete
+            }.getOrDefault(emptyList())
+        }
+        val eggDef = async {
+            runCatching { fetchAnimeGGRecent(page).take(10) }.getOrDefault(emptyList())
+        }
+        (otakuDef.await() + eggDef.await()).distinctBy { it.id }
     }
 
     override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
@@ -64,24 +69,38 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
-        val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+        val otakuQueries = buildSearchAliases(clean)
+        val ggSlugs = buildAnimeGGDirectSlugs(clean)
 
         val otakuDef = async {
-            withTimeoutOrNull(7_000L) {
-                runCatching { parseOtakuList(executeRequest("$OTAKU_BASE/search/$enc")) }.getOrDefault(emptyList())
+            withTimeoutOrNull(10_000L) {
+                otakuQueries.flatMap { q ->
+                    val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+                    runCatching { parseOtakuList(executeRequest("$OTAKU_BASE/search/$enc")) }.getOrDefault(emptyList())
+                }.distinctBy { it.id }
             }.orEmpty()
         }
-        val ggDef = async {
-            withTimeoutOrNull(7_000L) {
-                runCatching { searchAnimeGG(clean) }.getOrDefault(emptyList())
+        val ggSearchDef = async {
+            withTimeoutOrNull(10_000L) {
+                otakuQueries.take(2).flatMap { q ->
+                    runCatching { searchAnimeGG(q) }.getOrDefault(emptyList())
+                }.distinctBy { it.id }
+            }.orEmpty()
+        }
+        val ggDirectDef = async {
+            withTimeoutOrNull(10_000L) {
+                ggSlugs.mapNotNull { slugPath ->
+                    runCatching { fetchAnimeGGSeriesByPath(slugPath) }.getOrNull()
+                }
             }.orEmpty()
         }
 
-        val candidates = (otakuDef.await().take(5) + ggDef.await().take(6)).distinctBy { it.id }
+        val candidates = (ggDirectDef.await() + otakuDef.await().take(6) + ggSearchDef.await().take(6))
+            .distinctBy { it.id }
         coroutineScope {
             candidates.map { item ->
                 async {
-                    val resolved = withTimeoutOrNull(7_500L) {
+                    val resolved = withTimeoutOrNull(12_000L) {
                         runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (resolved.isNotEmpty()) {
@@ -90,6 +109,42 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
                 }
             }.awaitAll().filterNotNull()
         }
+    }
+
+    private fun buildSearchAliases(query: String): List<String> {
+        val lower = query.lowercase().trim()
+        val out = mutableListOf(query.trim())
+        val map = listOf(
+            "kimi no nawa" to listOf("kimi no na wa", "your name"),
+            "kimi no na wa" to listOf("your name"),
+            "your name" to listOf("kimi no na wa"),
+            "class no daikirai" to listOf("class no daikirai na joshi"),
+            "girl i hate" to listOf("class no daikirai"),
+            "shingeki no kyojin" to listOf("attack on titan"),
+            "attack on titan" to listOf("shingeki no kyojin"),
+            "kimetsu no yaiba" to listOf("demon slayer"),
+            "demon slayer" to listOf("kimetsu no yaiba"),
+            "koe no katachi" to listOf("a silent voice"),
+            "a silent voice" to listOf("koe no katachi")
+        )
+        map.forEach { (needle, alts) ->
+            if (lower.contains(needle)) out.addAll(alts)
+        }
+        return out.distinct().take(3)
+    }
+
+    private fun buildAnimeGGDirectSlugs(query: String): List<String> {
+        val lower = query.lowercase().trim()
+        val slugs = mutableListOf<String>()
+        if (lower.contains("kimi no nawa") || lower.contains("kimi no na wa") || lower.contains("your name")) {
+            slugs.add("/series/kimi-no-na-wa")
+        }
+        if (lower.contains("daikirai") || lower.contains("girl i hate")) {
+            slugs.add("/series/class-no-daikirai-na-joshi-to-kekkon-suru-koto-ni-natta")
+        }
+        val autoSlug = lower.replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        if (autoSlug.length >= 4) slugs.add("/series/$autoSlug")
+        return slugs.distinct().take(3)
     }
 
     private fun parseOtakuList(raw: String): List<Movie> = runCatching {
@@ -123,8 +178,9 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         out
     }.getOrDefault(emptyList())
 
-    private fun fetchAnimeGGRecent(): List<Movie> = runCatching {
-        val html = executeAnimeGGGet("$ANIMEGG_BASE/popular-series")
+    private fun fetchAnimeGGRecent(page: Int = 0): List<Movie> = runCatching {
+        val suffix = if (page > 0) "?page=${page + 1}" else ""
+        val html = executeAnimeGGGet("$ANIMEGG_BASE/popular-series$suffix")
         parseAnimeGGCards(html)
     }.getOrDefault(emptyList())
 
@@ -134,21 +190,74 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         parseAnimeGGCards(html)
     }.getOrDefault(emptyList())
 
+    private fun fetchAnimeGGSeriesByPath(path: String): Movie? = runCatching {
+        val cleanPath = if (path.startsWith("/")) path else "/$path"
+        val html = executeAnimeGGGet("$ANIMEGG_BASE$cleanPath")
+        val hasEpisode = Regex("""/(?:[a-z0-9-]+-episode-\d+)""", RegexOption.IGNORE_CASE).containsMatchIn(html)
+        if (!hasEpisode) return@runCatching null
+
+        val rawTitle = Regex("""<h1[^>]*>([\s\S]*?)</h1>""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.getOrNull(1)?.replace(Regex("<[^>]+>"), "")?.trim()
+            ?: Regex("""<title>\s*(?:Watch\s+)?([^<]+?)(?:\s+Episodes)?\s*</title>""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.getOrNull(1)?.trim()
+            ?: cleanPath.removePrefix("/series/").replace("-", " ")
+        val title = rawTitle.replace(Regex("\\s+"), " ").trim()
+        if (title.length < 2) return@runCatching null
+
+        val rawPoster = Regex("""property="og:image"\s+content="([^"]+)"""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.getOrNull(1)
+            ?: Regex("""<img[^>]+src="([^"]+(?:jpg|jpeg|png|webp)[^"]*)"[^>]*>""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.getOrNull(1).orEmpty()
+        val poster = when {
+            rawPoster.startsWith("http") -> rawPoster
+            rawPoster.startsWith("/") -> "$ANIMEGG_BASE$rawPoster"
+            else -> ""
+        }
+        val desc = Regex("""<p[^>]*class="[^"]*ptext[^"]*"[^>]*>([\s\S]*?)</p>""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.getOrNull(1)?.replace(Regex("<[^>]+>"), " ")?.replace(Regex("\\s+"), " ")?.trim()
+            ?.takeIf { it.length >= 10 }
+            ?: "Tersedia via Aniraku Multi-Engine (Direct HD MP4)."
+
+        val numId = ID_MIN + (abs("aniraku:gg:$cleanPath".hashCode()) % 450_000)
+        slugCache[numId] = "gg:$cleanPath"
+        val isMovie = cleanPath.contains("kimi-no-na-wa") || !Regex("episode-2", RegexOption.IGNORE_CASE).containsMatchIn(html)
+        Movie(
+            id = numId,
+            type = if (isMovie) "movie" else "serie",
+            title = title,
+            description = desc,
+            image = poster,
+            cover = poster,
+            genres = inferGenres(title),
+            status = "Aniraku HD",
+            hasPlayableStream = true,
+            streamHealth = "active"
+        )
+    }.getOrNull()
+
     private fun parseAnimeGGCards(html: String): List<Movie> {
         val seen = HashSet<String>()
         val out = mutableListOf<Movie>()
         val blockRegex = Regex("""<a[^>]+href="(/series/[^"]+)"[^>]*>([\s\S]*?)</a>""", RegexOption.IGNORE_CASE)
-        val imgRegex = Regex("""src="(https?://[^"]+)"""", RegexOption.IGNORE_CASE)
+        val imgRegex = Regex("""src="([^"]+(?:jpg|jpeg|png|webp)[^"]*)"""", RegexOption.IGNORE_CASE)
+        val h2Regex = Regex("""<h[23][^>]*>([\s\S]*?)</h[23]>""", RegexOption.IGNORE_CASE)
         for (m in blockRegex.findAll(html)) {
             val path = m.groupValues[1].trim()
             if (!seen.add(path)) continue
             val inner = m.groupValues[2]
-            val title = inner.replace(Regex("<[^>]+>"), " ")
+            val title = (h2Regex.find(inner)?.groupValues?.getOrNull(1)
+                ?: inner.replace(Regex("<[^>]+>"), " "))
+                .replace(Regex("<[^>]+>"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()
                 .ifBlank { path.removePrefix("/series/").replace("-", " ") }
             if (title.length < 2) continue
-            val poster = imgRegex.find(inner)?.groupValues?.getOrNull(1).orEmpty()
+            val rawPoster = imgRegex.find(inner)?.groupValues?.getOrNull(1).orEmpty()
+            val poster = when {
+                rawPoster.startsWith("http") -> rawPoster
+                rawPoster.startsWith("/") -> "$ANIMEGG_BASE$rawPoster"
+                else -> ""
+            }
             val numId = ID_MIN + (abs("aniraku:gg:$path".hashCode()) % 450_000)
             slugCache[numId] = "gg:$path"
             out.add(

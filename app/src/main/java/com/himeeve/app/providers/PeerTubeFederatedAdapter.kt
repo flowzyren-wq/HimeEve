@@ -50,22 +50,43 @@ object PeerTubeFederatedAdapter : BaseRepository(), ProviderAdapter {
     }
 
     suspend fun fetchTokusatsuCatalog(page: Int = 0): List<Movie> = coroutineScope {
-        if (page > 1) return@coroutineScope emptyList()
-        val queries = if (page == 0) listOf("kamen rider", "super sentai") else listOf("ultraman")
+        val queries = when (page) {
+            0 -> listOf("kamen rider", "super sentai")
+            1 -> listOf("ultraman", "garo")
+            2 -> listOf("godzilla", "metal hero")
+            else -> return@coroutineScope emptyList()
+        }
         queries.map { q ->
-            async { fetchQuery(q, category = "tokusatsu", minDurationSec = 600, page = 0, count = 6) }
+            async { fetchQuery(q, category = "tokusatsu", minDurationSec = 480, page = 0, count = 8) }
         }.awaitAll().flatten().distinctBy { it.id }
     }
 
-    suspend fun fetchFilmCatalog(page: Int = 0): List<Movie> =
-        if (page > 1) emptyList() else fetchQuery("full movie", category = "film", minDurationSec = 2400, page = page, count = 8)
+    suspend fun fetchFilmCatalog(page: Int = 0): List<Movie> = coroutineScope {
+        val queries = when (page) {
+            0 -> listOf("full movie", "film indonesia")
+            1 -> listOf("feature film", "action full movie")
+            2 -> listOf("horror movie", "animated film")
+            else -> return@coroutineScope emptyList()
+        }
+        queries.map { q ->
+            async { fetchQuery(q, category = "film", minDurationSec = 2400, page = 0, count = 8) }
+        }.awaitAll().flatten().distinctBy { it.id }
+    }
+
+    suspend fun fetchAnimeCatalog(page: Int = 0): List<Movie> =
+        if (page > 1) emptyList() else fetchQuery("anime", category = "anime", minDurationSec = 600, page = page, count = 10)
 
     override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
 
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
-        val cat = if (clean.contains("kamen", true) || clean.contains("sentai", true) || clean.contains("ultraman", true)) "tokusatsu" else "film"
+        val lower = clean.lowercase()
+        val cat = when {
+            lower.contains("kamen") || lower.contains("sentai") || lower.contains("ultraman") || lower.contains("garo") || lower.contains("godzilla") -> "tokusatsu"
+            lower.contains("anime") || lower.contains("kimi no") || lower.contains("daikirai") -> "anime"
+            else -> "film"
+        }
         fetchQuery(clean, category = cat, minDurationSec = 300, page = 0, count = 8)
     }
 

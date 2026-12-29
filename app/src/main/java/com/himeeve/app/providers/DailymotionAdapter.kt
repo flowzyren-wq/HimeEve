@@ -51,6 +51,8 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         val queries = when (page) {
             0 -> listOf("kamen rider full episode", "ultraman full episode", "super sentai full episode")
             1 -> listOf("metal hero gavan episode", "garo full episode", "godzilla full movie")
+            2 -> listOf("kamen rider geats", "kamen rider build", "power rangers full episode")
+            3 -> listOf("ultraman tiga episode", "ultraman zero movie", "kamen rider black")
             else -> return@coroutineScope emptyList()
         }
         queries.map { q ->
@@ -61,11 +63,24 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
     suspend fun fetchFilmCatalog(page: Int = 0): List<Movie> = coroutineScope {
         val queries = when (page) {
             0 -> listOf("film indonesia full movie", "full movie sub indonesia")
-            1 -> listOf("action full movie", "horror indonesia full movie")
+            1 -> listOf("film horor indonesia full", "film laga indonesia full movie")
+            2 -> listOf("asian action full movie", "korean action full movie")
+            3 -> listOf("animated full movie", "sci fi full movie")
             else -> return@coroutineScope emptyList()
         }
         queries.map { q ->
             async { fetchQuery(q, category = "film", minMinutes = 40, page = 0, limit = 6) }
+        }.awaitAll().flatten().distinctBy { it.id }
+    }
+
+    suspend fun fetchAnimeCatalog(page: Int = 0): List<Movie> = coroutineScope {
+        val queries = when (page) {
+            0 -> listOf("anime sub indo full episode", "anime movie sub indo")
+            1 -> listOf("anime action full episode", "donghua sub indo full")
+            else -> return@coroutineScope emptyList()
+        }
+        queries.map { q ->
+            async { fetchQuery(q, category = "anime", minMinutes = 14, page = 0, limit = 6) }
         }.awaitAll().flatten().distinctBy { it.id }
     }
 
@@ -99,6 +114,7 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
             val v = arr.optJSONObject(i) ?: continue
             val vid = v.optString("id", "").trim().ifBlank { continue }
             val title = v.optString("title", "").trim().ifBlank { continue }
+            if (isNoisyTitle(title)) continue
             val thumb = v.optString("thumbnail_720_url", "").trim()
             val durMin = v.optInt("duration", 0) / 60
             val numId = ID_MIN + (abs("dm:$vid".hashCode()) % 900_000)
@@ -175,10 +191,19 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         resolveMetadataAndStream(vid, dummy)?.sources.orEmpty()
     }
 
+    private fun isNoisyTitle(text: String): Boolean {
+        val t = text.lowercase()
+        return listOf(
+            "unboxing", "toy review", "reaction", "roblox", "minecraft", "gameplay",
+            "trailer", "teaser", "soundtrack", "amv", "relaxing vibe", "ost "
+        ).any { t.contains(it) }
+    }
+
     private fun isTokusatsu(text: String): Boolean {
         val t = text.lowercase()
         return t.contains("kamen rider") || t.contains("super sentai") || t.contains("ultraman") ||
             t.contains("metal hero") || t.contains("gavan") || t.contains("sharivan") ||
-            t.contains("shaider") || t.contains("garo") || t.contains("godzilla") || t.contains("tokusatsu")
+            t.contains("shaider") || t.contains("garo") || t.contains("godzilla") ||
+            t.contains("power rangers") || t.contains("tokusatsu")
     }
 }
