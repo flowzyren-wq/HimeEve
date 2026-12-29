@@ -31,9 +31,7 @@ object ProviderManager {
         WikimediaCommonsAdapter,
         IptvOrgAdapter,
         CustomJsonProviderAdapter,
-        JikanAnimeAdapter,
-        CinemetaCatalogAdapter,
-        TvMazeTokusatsuAdapter
+        SamehadakuAdapter
     )
 
     fun ownsId(numericId: Int): Boolean =
@@ -82,6 +80,9 @@ object ProviderManager {
                 )
             }.getOrDefault(emptyList())
         }
+        val samehadakuDef = async {
+            runCatching { SamehadakuAdapter.search(clean) }.getOrDefault(emptyList())
+        }
         val blenderDef = async {
             runCatching {
                 val needle = clean.lowercase()
@@ -116,15 +117,6 @@ object ProviderManager {
                 )
             }.getOrDefault(emptyList())
         }
-        val jikanDef = async {
-            runCatching { JikanAnimeAdapter.search(clean, limit = 15) }.getOrDefault(emptyList())
-        }
-        val cinemetaDef = async {
-            runCatching { CinemetaCatalogAdapter.search(clean) }.getOrDefault(emptyList())
-        }
-        val tvmazeDef = async {
-            runCatching { TvMazeTokusatsuAdapter.search(clean) }.getOrDefault(emptyList())
-        }
         val customConfigs = ProviderRegistry.getCachedBySourceType("custom_json")
         val customDefs = customConfigs.map { cfg ->
             async {
@@ -132,17 +124,16 @@ object ProviderManager {
             }
         }
 
-        val playableFirst = curatedDef.await() +
-            blenderDef.await() +
-            customDefs.flatMap { it.await() } +
-            locDef.await() +
-            wikiDef.await() +
-            iptvDef.await()
+        val combined = (
+            samehadakuDef.await() +
+                curatedDef.await() +
+                blenderDef.await() +
+                customDefs.flatMap { it.await() } +
+                locDef.await() +
+                wikiDef.await() +
+                iptvDef.await()
+            ).filter { it.hasPlayableStream }
 
-        val metadataCatalog = jikanDef.await() +
-            cinemetaDef.await() +
-            tvmazeDef.await()
-
-        ContentDeduplicator.deduplicate(playableFirst + metadataCatalog)
+        ContentDeduplicator.deduplicate(combined)
     }
 }

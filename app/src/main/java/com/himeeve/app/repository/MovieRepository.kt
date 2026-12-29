@@ -3,15 +3,13 @@ package com.himeeve.app.repository
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
-import com.himeeve.app.providers.CinemetaCatalogAdapter
 import com.himeeve.app.providers.CuratedCatalogAdapter
 import com.himeeve.app.providers.IptvOrgAdapter
-import com.himeeve.app.providers.JikanAnimeAdapter
 import com.himeeve.app.providers.LocScreeningRoomAdapter
 import com.himeeve.app.providers.ProviderConfig
 import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.providers.ProviderRegistry
-import com.himeeve.app.providers.TvMazeTokusatsuAdapter
+import com.himeeve.app.providers.SamehadakuAdapter
 import com.himeeve.app.providers.WikimediaCommonsAdapter
 import com.himeeve.app.utils.ContentDeduplicator
 import kotlinx.coroutines.CancellationException
@@ -128,37 +126,29 @@ class MovieRepository : BaseRepository() {
                 } else emptyList()
             }
             val dynamicAnimeDef = async {
-                fetchCategorySample("anime", Genre(101, "Anime"), maxConfigs = 6, perConfigLimit = 5)
+                fetchCategorySample("anime", Genre(101, "Anime"), maxConfigs = 8, perConfigLimit = 6)
             }
             val dynamicFilmDef = async {
-                fetchCategorySample("film", Genre(103, "Film"), maxConfigs = 6, perConfigLimit = 5)
+                fetchCategorySample("film", Genre(103, "Film"), maxConfigs = 8, perConfigLimit = 6)
             }
             val dynamicTokuDef = async {
-                fetchCategorySample("tokusatsu", Genre(102, "Tokusatsu"), maxConfigs = 4, perConfigLimit = 6)
+                fetchCategorySample("tokusatsu", Genre(102, "Tokusatsu"), maxConfigs = 4, perConfigLimit = 8)
             }
-            val trendingAnimeDef = async {
-                runCatching { JikanAnimeAdapter.fetchTrending(limit = 10) }.getOrDefault(emptyList())
-            }
-            val trendingFilmDef = async {
-                runCatching { CinemetaCatalogAdapter.fetchTopMovies(0).take(10) }.getOrDefault(emptyList())
-            }
-            val trendingTokuDef = async {
-                runCatching { TvMazeTokusatsuAdapter.fetchTokusatsuCatalog(0).take(10) }.getOrDefault(emptyList())
+            val samehadakuDef = async {
+                runCatching { SamehadakuAdapter.fetchPopular(0).take(12) }.getOrDefault(emptyList())
             }
             val liveExtras = interleave(
                 listOf(
+                    samehadakuDef.await(),
                     dynamicAnimeDef.await(),
                     dynamicFilmDef.await(),
                     dynamicTokuDef.await(),
-                    trendingAnimeDef.await(),
-                    trendingFilmDef.await(),
-                    trendingTokuDef.await(),
                     blenderDef.await(),
                     locDef.await(),
                     wikiDef.await(),
                     liveDef.await()
                 )
-            )
+            ).filter { it.hasPlayableStream }
             return@coroutineScope if (curated.isNotEmpty()) curated + liveExtras else liveExtras
         }
 
@@ -180,7 +170,11 @@ class MovieRepository : BaseRepository() {
                 ).take(8)
             }.getOrDefault(emptyList())
         }
-        interleave(listOf(locDef.await(), iptvDef.await()))
+        val samehadakuRecentDef = async {
+            runCatching { SamehadakuAdapter.fetchRecent(page).take(8) }.getOrDefault(emptyList())
+        }
+        interleave(listOf(samehadakuRecentDef.await(), locDef.await(), iptvDef.await()))
+            .filter { it.hasPlayableStream }
     }
 
     private suspend fun fetchCategorySample(
@@ -233,16 +227,16 @@ class MovieRepository : BaseRepository() {
             } else emptyList()
         }
 
-        val metadataDef = async {
+        val samehadakuDef = async {
             when (category.lowercase()) {
-                "anime" -> runCatching { JikanAnimeAdapter.fetchPopular(page, limit = 15) }.getOrDefault(emptyList())
-                "tokusatsu" -> runCatching { TvMazeTokusatsuAdapter.fetchTokusatsuCatalog(page) }.getOrDefault(emptyList())
-                "film" -> runCatching { CinemetaCatalogAdapter.fetchTopMovies(page).take(15) }.getOrDefault(emptyList())
+                "anime" -> runCatching {
+                    if (page == 0) SamehadakuAdapter.fetchPopular(0) else SamehadakuAdapter.fetchRecent(page)
+                }.getOrDefault(emptyList())
                 else -> emptyList()
             }
         }
 
-        curated + liveDef.await() + metadataDef.await()
+        (curated + samehadakuDef.await() + liveDef.await()).filter { it.hasPlayableStream }
     }
 
     private fun <T> interleave(lists: List<List<T>>): List<T> {

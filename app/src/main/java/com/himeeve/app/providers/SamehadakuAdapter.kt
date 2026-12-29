@@ -1,0 +1,265 @@
+package com.himeeve.app.providers
+
+import com.himeeve.app.models.Episode
+import com.himeeve.app.models.Genre
+import com.himeeve.app.models.Movie
+import com.himeeve.app.models.Season
+import com.himeeve.app.models.Source
+import com.himeeve.app.repository.BaseRepository
+import com.himeeve.app.repository.SeasonsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+
+/**
+ * Playable Samehadaku adapter (`https://www.sankavollerei.web.id/anime/samehadaku`)
+ * providing Indonesian-subbed Anime & Movies with full episode lists and direct
+ * playable Pixeldrain / Blogspot MP4 streams.
+ */
+object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
+
+    override val sourceType: String = "samehadaku_api"
+
+    private const val ID_MIN = 16_000_000
+    private const val ID_MAX = 16_999_999
+    private const val BASE = "https://www.sankavollerei.web.id/anime/samehadaku"
+
+    private val animeIdCache = ConcurrentHashMap<Int, String>()
+    private val episodeIdCache = ConcurrentHashMap<Int, String>()
+    private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+
+    override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
+
+    override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> =
+        when {
+            category.equals("tokusatsu", ignoreCase = true) -> search("kamen rider")
+            page == 0 -> fetchPopular(0)
+            else -> fetchRecent(page)
+        }
+
+    suspend fun fetchPopular(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val p = page + 1
+        fetchAnimeList("$BASE/popular?page=$p")
+    }
+
+    suspend fun fetchRecent(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val p = page + 1
+        fetchAnimeList("$BASE/recent?page=$p")
+    }
+
+    suspend fun fetchMovies(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val p = page + 1
+        fetchAnimeList("$BASE/movies?page=$p")
+    }
+
+    override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
+
+    suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
+        val clean = query.trim()
+        if (clean.length < 2) return@withContext emptyList()
+        val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+        fetchAnimeList("$BASE/search?q=$enc")
+    }
+
+    suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
+        val animeId = animeIdCache[numericId] ?: return@withContext emptyList()
+        runCatching {
+            val raw = executeRequest("$BASE/anime/$animeId")
+            val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
+            val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
+            val poster = data.optString("poster", "").trim()
+            val episodes = mutableListOf<Episode>()
+            val total = epArr.length()
+            for (i in total - 1 downTo 0) {
+                val ep = epArr.optJSONObject(i) ?: continue
+                val epIdStr = ep.optString("episodeId", "").trim().ifBlank { continue }
+                val epNum = ep.optString("title", "${total - i}").trim()
+                val epNumericId = ID_MIN + 500_000 + (abs(epIdStr.hashCode()) % 450_000)
+                episodeIdCache[epNumericId] = epIdStr
+                episodes.add(
+                    Episode(
+                        id = epNumericId,
+                        title = if (epNum.startsWith("Episode", ignoreCase = true)) epNum else "Episode $epNum",
+                        image = poster,
+                        sources = emptyList()
+                    )
+                )
+            }
+            // Resolve streams in parallel (up to 12 episodes) and only keep verified playable episodes
+            val enriched = coroutineScope {
+                episodes.take(12).map { ep ->
+                    async {
+                        val resolved = resolveEpisodeSources(ep.id)
+                        ep.copy(sources = resolved)
+                    }
+                }.awaitAll()
+            }.filter { it.sources.isNotEmpty() }
+            if (enriched.isEmpty()) emptyList() else listOf(Season(id = 1, title = "Episode (Sub Indo)", episodes = enriched))
+        }.getOrDefault(emptyList())
+    }
+
+    override suspend fun resolveSources(numericId: Int): List<Source> = withContext(Dispatchers.IO) {
+        sourcesCache[numericId]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
+        if (episodeIdCache.containsKey(numericId)) {
+            return@withContext resolveEpisodeSources(numericId)
+        }
+        val animeId = animeIdCache[numericId] ?: return@withContext emptyList()
+        runCatching {
+            val raw = executeRequest("$BASE/anime/$animeId")
+            val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
+            val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
+            if (epArr.length() == 0) return@runCatching emptyList()
+            val epObj = epArr.optJSONObject(epArr.length() - 1) ?: return@runCatching emptyList()
+            val epIdStr = epObj.optString("episodeId", "").trim().ifBlank { return@runCatching emptyList() }
+            val sources = fetchEpisodeStreamsBySlug(epIdStr)
+            if (sources.isNotEmpty()) sourcesCache[numericId] = sources
+            sources
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun resolveEpisodeSources(epNumericId: Int): List<Source> = withContext(Dispatchers.IO) {
+        sourcesCache[epNumericId]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
+        val epSlug = episodeIdCache[epNumericId] ?: return@withContext emptyList()
+        val sources = fetchEpisodeStreamsBySlug(epSlug)
+        if (sources.isNotEmpty()) sourcesCache[epNumericId] = sources
+        sources
+    }
+
+    private suspend fun fetchEpisodeStreamsBySlug(episodeSlug: String): List<Source> = runCatching {
+        val raw = executeRequest("$BASE/episode/$episodeSlug")
+        val root = JSONObject(raw)
+        val data = root.optJSONObject("data") ?: root
+        val sources = mutableListOf<Source>()
+
+        // 1. Pixeldrain direct video streams from download list
+        val dlFormats = data.optJSONObject("downloadUrl")?.optJSONArray("formats")
+            ?: data.optJSONArray("download")
+        if (dlFormats != null) {
+            for (fi in 0 until dlFormats.length()) {
+                val fmt = dlFormats.optJSONObject(fi) ?: continue
+                val qualities = fmt.optJSONArray("qualities") ?: continue
+                for (qi in 0 until qualities.length()) {
+                    val qObj = qualities.optJSONObject(qi) ?: continue
+                    val qTitle = qObj.optString("title", "720p").trim()
+                    val urls = qObj.optJSONArray("urls") ?: continue
+                    for (ui in 0 until urls.length()) {
+                        val uObj = urls.optJSONObject(ui) ?: continue
+                        val href = uObj.optString("url", "").trim()
+                        val match = Regex("pixeldrain\\.com/u/([a-zA-Z0-9]+)", RegexOption.IGNORE_CASE).find(href)
+                        if (match != null) {
+                            val directUrl = "https://pixeldrain.com/api/file/${match.groupValues[1]}"
+                            if (SeasonsRepository.isDirectPlayableVideoUrl(directUrl)) {
+                                sources.add(
+                                    Source(
+                                        id = sources.size + 1,
+                                        quality = "Pixeldrain $qTitle".trim(),
+                                        type = "mp4",
+                                        url = directUrl
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Blogspot -> Googlevideo direct MP4 stream
+        val serverArr = data.optJSONObject("server")?.optJSONArray("qualities")
+            ?: data.optJSONArray("server")
+        if (serverArr != null) {
+            for (si in 0 until serverArr.length()) {
+                val qObj = serverArr.optJSONObject(si) ?: continue
+                val srvList = qObj.optJSONArray("serverList") ?: continue
+                for (li in 0 until srvList.length()) {
+                    val srv = srvList.optJSONObject(li) ?: continue
+                    if (srv.optString("title", "").contains("Blogspot", ignoreCase = true)) {
+                        val serverId = srv.optString("serverId", "").trim()
+                        if (serverId.isNotBlank()) {
+                            runCatching {
+                                val sRaw = executeRequest("$BASE/server/$serverId")
+                                val embedUrl = JSONObject(sRaw).optJSONObject("data")?.optString("url", "").orEmpty()
+                                if (embedUrl.contains("blogger.com")) {
+                                    val html = executeRequest(embedUrl)
+                                    val gv = Regex("https://[^\"'\\s\\\\]*googlevideo\\.com/videoplayback[^\"'\\s\\\\]*")
+                                        .find(html)?.value?.replace("\\u0026", "&")
+                                    if (!gv.isNullOrBlank() && SeasonsRepository.isDirectPlayableVideoUrl(gv)) {
+                                        sources.add(
+                                            Source(
+                                                id = sources.size + 1,
+                                                quality = "Samehadaku MP4",
+                                                type = "mp4",
+                                                url = gv
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        sources.distinctBy { it.url }
+    }.getOrDefault(emptyList())
+
+    private suspend fun fetchAnimeList(url: String): List<Movie> = runCatching {
+        val raw = executeRequest(url)
+        val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
+        val arr = data.optJSONArray("animeList")
+            ?: data.optJSONObject("recent")?.optJSONArray("animeList")
+            ?: return@runCatching emptyList()
+        val out = mutableListOf<Movie>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val title = obj.optString("title", "").trim().ifBlank { continue }
+            val animeId = obj.optString("animeId", "").trim().ifBlank { continue }
+            if (animeId.contains("-episode-") && !animeId.contains("-batch")) continue
+            val poster = obj.optString("poster", "").trim()
+            val scoreStr = obj.optString("score", "").replace(Regex("[^0-9.]"), "")
+            val score = scoreStr.toDoubleOrNull()?.let { if (it in 0.1..9.9) it else 0.0 } ?: 0.0
+            val status = obj.optString("status", "").trim()
+            val rawType = obj.optString("type", "").trim()
+            val typeStr = if (rawType.equals("Movie", ignoreCase = true)) "movie" else "serie"
+            val genres = mutableListOf(Genre(101, "Anime"))
+            val gArr = obj.optJSONArray("genreList")
+            if (gArr != null) {
+                for (gi in 0 until gArr.length()) {
+                    val gTitle = gArr.optJSONObject(gi)?.optString("title", "")?.trim().orEmpty()
+                    if (gTitle.isNotBlank() && genres.none { it.title.equals(gTitle, ignoreCase = true) }) {
+                        val gid = 500 + (abs(gTitle.lowercase().hashCode()) % 400)
+                        genres.add(Genre(gid, gTitle))
+                    }
+                }
+            }
+            val numericId = ID_MIN + (abs(animeId.hashCode()) % 490_000)
+            animeIdCache[numericId] = animeId
+            out.add(
+                Movie(
+                    id = numericId,
+                    type = typeStr,
+                    title = title,
+                    description = "$title — Anime Subtitle Indonesia via Samehadaku.",
+                    imdb = score,
+                    rating = score,
+                    image = poster,
+                    cover = poster,
+                    genres = genres,
+                    sources = emptyList(),
+                    status = status,
+                    hasPlayableStream = true,
+                    streamHealth = "active"
+                )
+            )
+        }
+        out
+    }.getOrDefault(emptyList())
+}

@@ -23,6 +23,8 @@ class SeasonsRepository : BaseRepository() {
         require(seriesId > 0) { "Invalid series id" }
         return withContext(Dispatchers.IO) {
             when {
+                com.himeeve.app.providers.SamehadakuAdapter.ownsId(seriesId) ->
+                    com.himeeve.app.providers.SamehadakuAdapter.getSeasons(seriesId)
                 seriesId >= 3_000_000 && seriesId < 4_000_000 -> fetchTvMazeSeasons(seriesId - 3_000_000)
                 seriesId >= 2_000_000 && seriesId < 3_000_000 -> fetchAniListEpisodes(seriesId - 2_000_000)
                 seriesId >= 4_000_000 -> fetchKitsuEpisodes(seriesId - 4_000_000)
@@ -137,6 +139,8 @@ class SeasonsRepository : BaseRepository() {
 
     companion object {
         private val DIRECT_VIDEO_REGEX = Regex("\\.(m3u8|mp4|mpd|webm)(\\?.*)?$", RegexOption.IGNORE_CASE)
+        private val PIXELDRAIN_FILE_REGEX = Regex("^https://pixeldrain\\.com/api/file/[a-zA-Z0-9]+", RegexOption.IGNORE_CASE)
+        private val GOOGLEVIDEO_REGEX = Regex("^https://[^/]+\\.googlevideo\\.com/videoplayback", RegexOption.IGNORE_CASE)
         private val imdbIdCache = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
         fun registerImdbId(numericId: Int, imdbId: String?) {
@@ -153,8 +157,12 @@ class SeasonsRepository : BaseRepository() {
          */
         fun isDirectPlayableVideoUrl(url: String?): Boolean {
             if (url.isNullOrBlank()) return false
-            return (url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)) &&
-                DIRECT_VIDEO_REGEX.containsMatchIn(url)
+            if (url.contains("archive.org", ignoreCase = true)) return false
+            val isHttp = url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
+            if (!isHttp) return false
+            return DIRECT_VIDEO_REGEX.containsMatchIn(url) ||
+                PIXELDRAIN_FILE_REGEX.containsMatchIn(url) ||
+                GOOGLEVIDEO_REGEX.containsMatchIn(url)
         }
     }
 }

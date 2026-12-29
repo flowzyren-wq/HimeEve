@@ -162,6 +162,6 @@ data class SearchResult(
 
 fun isAllowedImdbScore(score: Double): Boolean = score.isFinite() && score < 10.0
 
-fun Movie.isAllowedCatalogueItem(): Boolean = isAllowedImdbScore(imdb)
-fun Series.isAllowedCatalogueItem(): Boolean = isAllowedImdbScore(imdb)
-fun Poster.isAllowedCatalogueItem(): Boolean = isAllowedImdbScore(imdb)
+fun Movie.isAllowedCatalogueItem(): Boolean = isAllowedImdbScore(imdb) && hasPlayableStream
+fun Series.isAllowedCatalogueItem(): Boolean = isAllowedImdbScore(imdb) && hasPlayableStream
+fun Poster.isAllowedCatalogueItem(): Boolean = isAllowedImdbScore(imdb) && hasPlayableStream

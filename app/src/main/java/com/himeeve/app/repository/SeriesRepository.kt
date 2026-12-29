@@ -4,14 +4,12 @@ import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Series
-import com.himeeve.app.providers.CinemetaCatalogAdapter
 import com.himeeve.app.providers.CuratedCatalogAdapter
 import com.himeeve.app.providers.IptvOrgAdapter
-import com.himeeve.app.providers.JikanAnimeAdapter
 import com.himeeve.app.providers.ProviderConfig
 import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.providers.ProviderRegistry
-import com.himeeve.app.providers.TvMazeTokusatsuAdapter
+import com.himeeve.app.providers.SamehadakuAdapter
 import com.himeeve.app.utils.ContentDeduplicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -20,8 +18,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
- * Modular series/episodic repository combining playable anime/tokusatsu streams
- * and rich metadata catalogs from Jikan, Cinemeta, and TVMaze.
+ * Modular series/episodic repository backed strictly by playable providers
+ * (Samehadaku, Curated, Blender, IPTV-org, and active custom_json providers).
  */
 class SeriesRepository : BaseRepository() {
 
@@ -38,35 +36,40 @@ class SeriesRepository : BaseRepository() {
                     101 -> {
                         val curated = if (page == 0) CuratedCatalogAdapter.getByCategory("anime") else emptyList()
                         val blender = if (page == 0) runCatching { openVideo.fetchBlenderOpenMovies(12) }.getOrDefault(emptyList()) else emptyList()
+                        val samehadakuDef = async {
+                            runCatching {
+                                if (page == 0) SamehadakuAdapter.fetchPopular(0) else SamehadakuAdapter.fetchRecent(page)
+                            }.getOrDefault(emptyList())
+                        }
                         val dynamicAnime = fetchCategoryDynamic("anime", Genre(101, "Anime"), page)
-                        val jikanDef = async { runCatching { JikanAnimeAdapter.fetchPopular(page, limit = 15) }.getOrDefault(emptyList()) }
-                        curated + blender + dynamicAnime + jikanDef.await()
+                        curated + samehadakuDef.await() + blender + dynamicAnime
                     }
                     102 -> {
                         val curated = if (page == 0) CuratedCatalogAdapter.getByCategory("tokusatsu") else emptyList()
                         val dynamicToku = fetchCategoryDynamic("tokusatsu", Genre(102, "Tokusatsu"), page)
-                        val tvMazeDef = async { runCatching { TvMazeTokusatsuAdapter.fetchTokusatsuCatalog(page) }.getOrDefault(emptyList()) }
-                        curated + dynamicToku + tvMazeDef.await()
+                        curated + dynamicToku
                     }
                     103 -> {
-                        val dynamicFilm = fetchCategoryDynamic("film", Genre(103, "Film"), page)
-                        val cinemetaDef = async { runCatching { CinemetaCatalogAdapter.fetchTopSeries(page) }.getOrDefault(emptyList()) }
-                        dynamicFilm + cinemetaDef.await()
+                        fetchCategoryDynamic("film", Genre(103, "Film"), page)
                     }
                     else -> {
                         val curated = if (page == 0) CuratedCatalogAdapter.getByCategory("anime") else emptyList()
+                        val samehadakuDef = async {
+                            runCatching {
+                                if (page == 0) SamehadakuAdapter.fetchPopular(0).take(12) else SamehadakuAdapter.fetchRecent(page).take(10)
+                            }.getOrDefault(emptyList())
+                        }
+                        val dynamicAnime = async { fetchCategoryDynamic("anime", Genre(101, "Anime"), page) }
+                        val dynamicToku = async { fetchCategoryDynamic("tokusatsu", Genre(102, "Tokusatsu"), page) }
                         val liveAnim = async {
                             runCatching {
                                 IptvOrgAdapter.fetchCatalog(ProviderConfig("IPTV", "iptv", type = "anime", sourceType = "iptv_org"), page, "anime")
                             }.getOrDefault(emptyList())
                         }
-                        val jikanDef = async { runCatching { JikanAnimeAdapter.fetchTrending(10) }.getOrDefault(emptyList()) }
-                        val cinemetaDef = async { runCatching { CinemetaCatalogAdapter.fetchTopSeries(page).take(10) }.getOrDefault(emptyList()) }
-                        val tokuDef = async { runCatching { TvMazeTokusatsuAdapter.fetchTokusatsuCatalog(page).take(8) }.getOrDefault(emptyList()) }
-                        curated + liveAnim.await() + jikanDef.await() + cinemetaDef.await() + tokuDef.await()
+                        curated + samehadakuDef.await() + dynamicAnime.await() + dynamicToku.await() + liveAnim.await()
                     }
                 }
-            }
+            }.filter { it.hasPlayableStream }
             val result = ContentDeduplicator.deduplicate(movies)
                 .map { m ->
                     Series(
