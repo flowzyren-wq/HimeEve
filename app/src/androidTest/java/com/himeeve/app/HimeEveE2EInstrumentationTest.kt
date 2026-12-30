@@ -2,6 +2,7 @@ package com.himeeve.app
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -26,6 +27,19 @@ class HimeEveE2EInstrumentationTest {
             "Cold start must go directly to Home without showing Banner Screen",
             composeRule.onAllNodesWithText("Mulai menjelajah").fetchSemanticsNodes().isEmpty()
         )
+
+        // Verify Quick Access pill opens CatalogScreen 3-column grid without crash
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("Anime").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Anime").onFirst().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("Rekomendasi").fetchSemanticsNodes().isNotEmpty()
+        }
+        androidx.test.espresso.Espresso.pressBack()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Navigate to Search tab
         composeRule.onNodeWithText("Cari").performClick()

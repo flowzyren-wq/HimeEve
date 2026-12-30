@@ -18,7 +18,7 @@ data class CachedCatalogSnapshot(
  * from the last verified snapshot while fresh provider catalogs revalidate silently in the background.
  */
 object HomeCatalogDiskCache {
-    private const val PREFS_NAME = "himeeve_catalog_swr_v1"
+    private const val PREFS_NAME = "himeeve_catalog_swr_v2"
     private const val MAX_ITEMS_PER_BUCKET = 40
     private const val DEFAULT_FRESH_TTL_MS = 5L * 60 * 1000L
     private const val MAX_DISK_STALE_MS = 24L * 60 * 60 * 1000L
@@ -37,9 +37,25 @@ object HomeCatalogDiskCache {
         val ts = prefs.getLong("${key}_ts", 0L)
         if (ts <= 0L || (System.currentTimeMillis() - ts) > MAX_DISK_STALE_MS) return null
         val raw = prefs.getString("${key}_json", null) ?: return null
+        @Suppress("USELESS_ELVIS")
         val parsed = runCatching {
             gson.fromJson<List<Movie>>(raw, listType)
-        }.getOrNull()?.filter { it.id > 0 && it.title.isNotBlank() }.orEmpty()
+        }.getOrNull()?.mapNotNull { m ->
+            if (m.id <= 0 || (m.title as String?).isNullOrBlank()) return@mapNotNull null
+            m.copy(
+                type = (m.type as String?).orEmpty().ifBlank { "movie" },
+                description = (m.description as String?).orEmpty(),
+                image = (m.image as String?).orEmpty(),
+                cover = (m.cover as String?).orEmpty(),
+                genres = m.genres ?: emptyList(),
+                sources = m.sources ?: emptyList(),
+                country = m.country ?: emptyList(),
+                originalTitle = (m.originalTitle as String?).orEmpty(),
+                status = (m.status as String?).orEmpty(),
+                streamHealth = (m.streamHealth as String?).orEmpty().ifBlank { "active" },
+                releaseDate = (m.releaseDate as String?).orEmpty()
+            )
+        }.orEmpty()
         if (parsed.isEmpty()) return null
         val snap = CachedCatalogSnapshot(items = parsed, updatedAtMs = ts)
         memoryCache[key] = snap

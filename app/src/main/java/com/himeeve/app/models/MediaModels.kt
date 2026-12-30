@@ -209,14 +209,18 @@ fun Movie.isStrictNewRelease(nowMs: Long = System.currentTimeMillis()): Boolean 
         val age = nowMs - releaseTimestampMs
         return age in -86_400_000L..NEW_RELEASE_WINDOW_MS
     }
-    if (releaseDate.isNotBlank()) {
-        val parsed = parseReleaseDateMs(releaseDate)
+    @Suppress("USELESS_ELVIS")
+    val safeDate = (releaseDate as String?).orEmpty()
+    if (safeDate.isNotBlank()) {
+        val parsed = parseReleaseDateMs(safeDate)
         if (parsed > 0L) {
             val age = nowMs - parsed
             return age in -86_400_000L..NEW_RELEASE_WINDOW_MS
         }
     }
-    return status.startsWith("NEW ·", ignoreCase = true) ||
-        status.equals("NEW", ignoreCase = true) ||
-        status.startsWith("Rilis Baru", ignoreCase = true)
+    @Suppress("USELESS_ELVIS")
+    val safeStatus = (status as String?).orEmpty()
+    return safeStatus.startsWith("NEW ·", ignoreCase = true) ||
+        safeStatus.equals("NEW", ignoreCase = true) ||
+        safeStatus.startsWith("Rilis Baru", ignoreCase = true)
 }

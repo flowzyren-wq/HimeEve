@@ -358,20 +358,22 @@ class MovieRepository : BaseRepository() {
                 if (isValid) {
                     if (rawImg.isBlank()) item.copy(image = best) else item
                 } else {
-                    val cat = item.genres.firstOrNull()?.title.orEmpty()
-                    val resolved = withTimeoutOrNull(2_400L) {
-                        runCatching {
-                            com.himeeve.app.utils.PosterArtworkResolver.resolveOfficialPoster(
-                                title = item.title,
-                                year = item.year,
-                                category = cat,
-                                type = item.type
-                            )
-                        }.getOrNull()
+                    val cached = com.himeeve.app.utils.PosterArtworkResolver.getCached(item.title, item.year)
+                    val resolvedUrl = cached?.posterUrl?.trim().takeIf { !it.isNullOrBlank() } ?: run {
+                        val cat = item.genres.firstOrNull()?.title.orEmpty()
+                        withTimeoutOrNull(1_200L) {
+                            runCatching {
+                                com.himeeve.app.utils.PosterArtworkResolver.resolveOfficialPoster(
+                                    title = item.title,
+                                    year = item.year,
+                                    category = cat,
+                                    type = item.type
+                                )?.posterUrl?.trim()
+                            }.getOrNull()
+                        }.orEmpty()
                     }
-                    val url = resolved?.posterUrl?.trim().orEmpty()
-                    if (url.startsWith("http", ignoreCase = true)) {
-                        item.copy(image = url, cover = rawCover.ifBlank { url })
+                    if (resolvedUrl.startsWith("http", ignoreCase = true)) {
+                        item.copy(image = resolvedUrl, cover = rawCover.ifBlank { resolvedUrl })
                     } else {
                         null
                     }
