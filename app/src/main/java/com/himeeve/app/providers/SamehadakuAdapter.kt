@@ -47,12 +47,16 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
 
     suspend fun fetchPopular(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         val p = page + 1
-        fetchAnimeList("$BASE/popular?page=$p")
+        fetchAnimeList("$BASE/popular?page=$p").ifEmpty {
+            if (page == 0) fetchDirectSamehadakuHome() else emptyList()
+        }
     }
 
     suspend fun fetchRecent(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         val p = page + 1
-        fetchAnimeList("$BASE/recent?page=$p")
+        fetchAnimeList("$BASE/recent?page=$p").ifEmpty {
+            if (page == 0) fetchDirectSamehadakuHome() else emptyList()
+        }
     }
 
     suspend fun fetchMovies(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
@@ -70,14 +74,22 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
 
         val queries = buildSearchQueries(clean)
         val combined = coroutineScope {
-            queries.map { q ->
-                async {
-                    val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-                    kotlinx.coroutines.withTimeoutOrNull(3_000L) {
-                        fetchAnimeList("$BASE/search?q=$enc")
-                    }.orEmpty()
-                }
-            }.awaitAll().flatten()
+            val apiJob = async {
+                queries.map { q ->
+                    async {
+                        val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+                        kotlinx.coroutines.withTimeoutOrNull(3_000L) {
+                            fetchAnimeList("$BASE/search?q=$enc")
+                        }.orEmpty()
+                    }
+                }.awaitAll().flatten()
+            }
+            val directJob = async {
+                kotlinx.coroutines.withTimeoutOrNull(3_500L) {
+                    searchDirectSamehadakuHtml(clean)
+                }.orEmpty()
+            }
+            (directJob.await() + apiJob.await())
         }.distinctBy { it.id }.toMutableList()
 
         // Fallback: search full Samehadaku A-Z catalog list when /search?q crashes (500) or returns empty
@@ -193,6 +205,9 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
 
     suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
         val animeId = animeIdCache[numericId] ?: return@withContext emptyList()
+        if (animeId.startsWith("web:")) {
+            return@withContext fetchDirectWebSeasons(animeId.removePrefix("web:"))
+        }
         runCatching {
             val raw = executeRequest("$BASE/anime/$animeId")
             val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
@@ -234,6 +249,13 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             return@withContext resolveEpisodeSources(numericId)
         }
         val animeId = animeIdCache[numericId] ?: return@withContext emptyList()
+        if (animeId.startsWith("web:")) {
+            val seasons = fetchDirectWebSeasons(animeId.removePrefix("web:"))
+            val firstEp = seasons.firstOrNull()?.episodes?.firstOrNull() ?: return@withContext emptyList()
+            val found = firstEp.sources.ifEmpty { resolveEpisodeSources(firstEp.id) }
+            if (found.isNotEmpty()) sourcesCache[numericId] = found
+            return@withContext found
+        }
         runCatching {
             val raw = executeRequest("$BASE/anime/$animeId")
             val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
@@ -250,7 +272,11 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
     suspend fun resolveEpisodeSources(epNumericId: Int): List<Source> = withContext(Dispatchers.IO) {
         sourcesCache[epNumericId]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
         val epSlug = episodeIdCache[epNumericId] ?: return@withContext emptyList()
-        val sources = fetchEpisodeStreamsBySlug(epSlug)
+        val sources = if (epSlug.startsWith("web:")) {
+            resolveDirectWebEpisode(epSlug.removePrefix("web:"))
+        } else {
+            fetchEpisodeStreamsBySlug(epSlug)
+        }
         if (sources.isNotEmpty()) sourcesCache[epNumericId] = sources
         sources
     }
@@ -431,5 +457,139 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             )
         }
         out
+    }.getOrDefault(emptyList())
+
+    private fun executeWebGet(url: String, referer: String = "https://v1.samehadaku.how/"): String {
+        val req = okhttp3.Request.Builder()
+            .url(url)
+            .header("User-Agent", com.himeeve.app.network.HimeEveHttpClient.BROWSER_USER_AGENT)
+            .header("Referer", referer)
+            .header("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
+            .build()
+        fastClient.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) throw Exception("HTTP ${res.code} for $url")
+            return res.body?.string().orEmpty()
+        }
+    }
+
+    private fun fetchDirectSamehadakuHome(): List<Movie> = runCatching {
+        val html = executeWebGet("https://v1.samehadaku.how/")
+        parseSamehadakuSearchOrHomeHtml(html)
+    }.getOrDefault(emptyList())
+
+    private fun searchDirectSamehadakuHtml(query: String): List<Movie> = runCatching {
+        val enc = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.toString())
+        val html = executeWebGet("https://v1.samehadaku.how/?s=$enc")
+        parseSamehadakuSearchOrHomeHtml(html)
+    }.getOrDefault(emptyList())
+
+    private fun parseSamehadakuSearchOrHomeHtml(html: String): List<Movie> {
+        val out = mutableListOf<Movie>()
+        val seen = HashSet<String>()
+        val cardRegex = Regex(
+            """<a[^>]+href=["'](https?://[^"']+/anime/([^/"']+)/?)["'][^>]*>([\s\S]*?)</a>""",
+            RegexOption.IGNORE_CASE
+        )
+        val imgRegex = Regex("""src=["']([^"']+wp-content/uploads/[^"']+)["']""", RegexOption.IGNORE_CASE)
+        val titleAttrRegex = Regex("""title=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        val headingRegex = Regex("""<h[234][^>]*>([\s\S]*?)</h[234]>""", RegexOption.IGNORE_CASE)
+
+        for (m in cardRegex.findAll(html)) {
+            val fullUrl = m.groupValues[1].trim()
+            val slug = m.groupValues[2].trim()
+            if (!seen.add(slug)) continue
+            val inner = m.groupValues[3]
+            val rawTitle = headingRegex.find(inner)?.groupValues?.getOrNull(1)
+                ?: titleAttrRegex.find(m.value)?.groupValues?.getOrNull(1)
+                ?: inner.replace(Regex("<[^>]+>"), " ")
+            val title = rawTitle.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
+                .ifBlank { slug.replace("-", " ").replaceFirstChar { it.uppercase() } }
+            if (title.length < 2) continue
+            val poster = imgRegex.find(inner)?.groupValues?.getOrNull(1).orEmpty()
+                .ifBlank {
+                    com.himeeve.app.utils.PosterArtworkResolver.getCached(title, 0)?.posterUrl.orEmpty()
+                }
+            val numericId = ID_MIN + (abs("web:$slug".hashCode()) % 490_000)
+            animeIdCache[numericId] = "web:$fullUrl"
+            val genres = mutableListOf(Genre(101, "Anime"))
+            if (isTokusatsuTitle(title)) genres.add(Genre(102, "Tokusatsu"))
+            out.add(
+                Movie(
+                    id = numericId,
+                    type = "serie",
+                    title = title,
+                    description = "$title — Anime Subtitle Indonesia via Samehadaku.",
+                    image = poster,
+                    cover = poster,
+                    genres = genres,
+                    sources = listOf(Source(1, "Samehadaku HD", "mp4", fullUrl)),
+                    status = "Samehadaku Sub Indo",
+                    hasPlayableStream = true,
+                    streamHealth = "active"
+                )
+            )
+            if (out.size >= 16) break
+        }
+        return out
+    }
+
+    private suspend fun fetchDirectWebSeasons(animeUrl: String): List<Season> = runCatching {
+        val html = executeWebGet(animeUrl)
+        val poster = Regex("""<img[^>]+class=["'][^"']*anmsa[^"']*["'][^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.getOrNull(1)
+            ?: Regex("""<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.getOrNull(1).orEmpty()
+        val epRegex = Regex("""href=["'](https?://[^"']+episode[^"']*)["']""", RegexOption.IGNORE_CASE)
+        val seen = HashSet<String>()
+        val rawEps = mutableListOf<Episode>()
+        for (m in epRegex.findAll(html)) {
+            val epUrl = m.groupValues[1].trim()
+            if (epUrl.contains("/batch/")) continue
+            if (!seen.add(epUrl)) continue
+            val epNum = Regex("""episode[-/](\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                .find(epUrl)?.groupValues?.getOrNull(1) ?: (rawEps.size + 1).toString()
+            val epNumId = ID_MIN + 500_000 + (abs("web_ep:$epUrl".hashCode()) % 450_000)
+            episodeIdCache[epNumId] = "web:$epUrl"
+            rawEps.add(
+                Episode(
+                    id = epNumId,
+                    title = "Episode $epNum",
+                    image = poster,
+                    sources = emptyList()
+                )
+            )
+        }
+        if (rawEps.isEmpty()) return@runCatching emptyList()
+        val sorted = rawEps.sortedBy {
+            it.title.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 9999.0
+        }
+        val firstResolved = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+            resolveDirectWebEpisode(episodeIdCache[sorted.first().id]!!.removePrefix("web:"))
+        }.orEmpty()
+        val updated = sorted.mapIndexed { idx, ep ->
+            if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+        }
+        listOf(Season(id = 1, title = "Episode (Samehadaku Sub Indo)", episodes = updated))
+    }.getOrDefault(emptyList())
+
+    private fun resolveDirectWebEpisode(epUrl: String): List<Source> = runCatching {
+        val html = executeWebGet(epUrl)
+        val out = mutableListOf<Source>()
+        val embedRegex = Regex("""data-embed=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        var idx = 1
+        for (m in embedRegex.findAll(html)) {
+            val decoded = m.groupValues[1]
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&amp;", "&")
+            val srcUrl = Regex("""src=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(decoded)?.groupValues?.getOrNull(1)?.trim() ?: continue
+            if (com.himeeve.app.repository.SeasonsRepository.isDirectPlayableVideoUrl(srcUrl)) {
+                val type = if (srcUrl.contains(".m3u8", ignoreCase = true)) "m3u8" else "mp4"
+                out.add(Source(idx++, "Samehadaku Direct HD", type, srcUrl))
+            }
+        }
+        out.distinctBy { it.url }
     }.getOrDefault(emptyList())
 }
