@@ -12,8 +12,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Locale
@@ -26,6 +28,7 @@ import java.util.Locale
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = HimeEveApplication::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class LiveStreamVerificationTest {
 
     private data class ProbeResult(
