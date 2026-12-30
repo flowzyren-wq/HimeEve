@@ -333,7 +333,7 @@ class MovieViewModel : ViewModel() {
     }
 
     fun onSearchQueryChanged(query: String) {
-        executeSearch(query = query, debounceMs = 220L)
+        executeSearch(query = query, debounceMs = 250L)
     }
 
     fun submitSearch(query: String) {

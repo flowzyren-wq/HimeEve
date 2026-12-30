@@ -1005,10 +1005,34 @@ fun PlayerScreen(
 
     LaunchedEffect(exoPlayer, episodeTracking, historyMetadataJson) {
         var lastEpisodeCheckpointAt = 0L
+        var preResolvedNextEpId = -1
         while (true) {
             currentPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
             duration = exoPlayer.duration.coerceAtLeast(0L)
             if (!isSeeking) seekDraft = currentPosition.toFloat()
+
+            val nextEp = latestNextEpisode
+            if (isPlaying &&
+                nextEp != null &&
+                duration > 0L &&
+                currentPosition >= (duration * 4L) / 5L &&
+                nextEp.episode.id != preResolvedNextEpId
+            ) {
+                preResolvedNextEpId = nextEp.episode.id
+                val alreadyHasHttp = nextEp.episode.sources.any { it.url.startsWith("http", true) }
+                if (!alreadyHasHttp && ProviderManager.ownsId(nextEp.episode.id)) {
+                    coroutineScope.launch(Dispatchers.IO) {
+                        val found = runCatching { ProviderManager.resolveSources(nextEp.episode.id) }
+                            .getOrDefault(emptyList())
+                            .filter { it.url.startsWith("http", true) }
+                        if (found.isNotEmpty()) {
+                            withContext(Dispatchers.Main) {
+                                movieViewModel?.updateEpisodeSources(nextEp.episode.id, found)
+                            }
+                        }
+                    }
+                }
+            }
 
             val tracking = episodeTracking
             val now = android.os.SystemClock.elapsedRealtime()

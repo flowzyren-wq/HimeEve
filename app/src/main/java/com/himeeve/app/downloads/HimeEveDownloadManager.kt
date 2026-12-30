@@ -56,15 +56,15 @@ object HimeEveDownloadManager {
     private val downloadExecutor by lazy { Executors.newFixedThreadPool(3) }
 
     /**
-     * Tuned LoadControl for fast Time-To-First-Frame (500ms initial buffer) while keeping
-     * healthy forward buffering (12s-45s) and back-buffer (15s) for smooth seeking.
+     * Tuned LoadControl for fast Time-To-First-Frame (600ms initial buffer) while keeping
+     * healthy forward buffering (10s-35s) and back-buffer (15s) for smooth seeking.
      */
     fun createFastLoadControl(): DefaultLoadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
             /* minBufferMs = */ 10_000,
             /* maxBufferMs = */ 35_000,
-            /* bufferForPlaybackMs = */ 1_000,
-            /* bufferForPlaybackAfterRebufferMs = */ 2_000
+            /* bufferForPlaybackMs = */ 600,
+            /* bufferForPlaybackAfterRebufferMs = */ 1_500
         )
         .setPrioritizeTimeOverSizeThresholds(true)
         .setBackBuffer(15_000, true)

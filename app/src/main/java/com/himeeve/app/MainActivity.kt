@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching {
+                        com.himeeve.app.network.HimeEveHttpClient.prewarmConnections()
                         com.himeeve.app.utils.PosterArtworkResolver.warmFromDisk(applicationContext)
                         CuratedCatalogAdapter.warmFromLocal(applicationContext)
                         IptvOrgAdapter.warmFromLocal(applicationContext)

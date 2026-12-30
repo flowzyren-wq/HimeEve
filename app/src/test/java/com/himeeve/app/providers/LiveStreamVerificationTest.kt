@@ -196,12 +196,13 @@ class LiveStreamVerificationTest {
 
         println("=== LIVE PROVIDER STREAM VERIFICATION REPORT ===")
         results.forEach { r ->
+            val timeToPlay = r.resolveMs + r.probeMs
             println(
                 String.format(
                     Locale.US,
-                    "[%s] %-24s | %-15s | HTTP=%d (%s) | resolve=%dms probe=%dms | %s (%s)",
+                    "[%s] %-24s | %-15s | HTTP=%d (%s) | resolve=%dms probe=%dms timeToPlay=%dms | %s (%s)",
                     if (r.playable) "PASS" else "FAIL",
-                    r.provider, r.category, r.httpCode, r.contentType, r.resolveMs, r.probeMs, r.title.take(32), r.reason
+                    r.provider, r.category, r.httpCode, r.contentType, r.resolveMs, r.probeMs, timeToPlay, r.title.take(32), r.reason
                 )
             )
         }
@@ -214,29 +215,57 @@ class LiveStreamVerificationTest {
     @Test
     fun verifyPopularSearchChipsReturnPlayableResults() = runBlocking {
         assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
+        HimeEveHttpClient.prewarmConnections()
+        ProviderManager.resetCircuitBreakers()
 
         val chips = listOf("Kimi no Na wa", "One Piece", "Kamen Rider", "Ultraman", "Naruto", "Godzilla")
         val report = mutableListOf<String>()
+        val ttfrValues = mutableListOf<Long>()
         var failures = 0
 
         for (chip in chips) {
             val t0 = System.currentTimeMillis()
-            val hits = withTimeoutOrNull(14_000L) {
-                ProviderManager.searchStreaming(chip).lastOrNull().orEmpty()
-            }.orEmpty()
+            var ttfrMs = -1L
+            var latestHits: List<Movie> = emptyList()
+            withTimeoutOrNull(5_000L) {
+                ProviderManager.searchStreaming(chip).collect { batch ->
+                    latestHits = batch
+                    if (ttfrMs < 0L && batch.any { it.hasPlayableStream && it.sources.isNotEmpty() }) {
+                        ttfrMs = System.currentTimeMillis() - t0
+                    }
+                }
+            }
             val elapsed = System.currentTimeMillis() - t0
-            val playableHits = hits.filter { it.hasPlayableStream && it.sources.isNotEmpty() }
+            val playableHits = latestHits.filter { it.hasPlayableStream && it.sources.isNotEmpty() }
             if (playableHits.isEmpty()) failures++
+            if (ttfrMs >= 0L) ttfrValues += ttfrMs
             report += String.format(
                 Locale.US,
-                "[%s] Chip='%s' -> total=%d, playable=%d (%dms)",
+                "[%s] Chip='%s' -> total=%d, playable=%d, TTFR=%dms, totalTime=%dms",
                 if (playableHits.isNotEmpty()) "PASS" else "FAIL",
-                chip, hits.size, playableHits.size, elapsed
+                chip, latestHits.size, playableHits.size, ttfrMs, elapsed
             )
         }
 
-        println("=== POPULAR SEARCH CHIPS REPORT ===")
+        println("=== POPULAR SEARCH CHIPS REPORT (STREAMING TTFR) ===")
         report.forEach(::println)
+        val avgTtfr = if (ttfrValues.isNotEmpty()) ttfrValues.average().toLong() else -1L
+        println("=== AVERAGE TTFR: ${avgTtfr}ms (target < 1000ms) ===")
         assertTrue("Some popular search chips returned 0 playable results:\n${report.joinToString("\n")}", failures == 0)
+        assertTrue("Expected average TTFR < 1000ms, got ${avgTtfr}ms", avgTtfr in 0..1000)
+    }
+
+    @Test
+    fun circuitBreakerOpensAfterTwoFailuresAndResetsOnSuccess() {
+        ProviderManager.resetCircuitBreakers()
+        val key = "test_flaky_provider"
+        assertTrue(!ProviderManager.isCircuitOpen(key))
+        ProviderManager.recordProviderFailure(key)
+        assertTrue(!ProviderManager.isCircuitOpen(key))
+        ProviderManager.recordProviderFailure(key)
+        assertTrue(ProviderManager.isCircuitOpen(key))
+        ProviderManager.recordProviderSuccess(key)
+        assertTrue(!ProviderManager.isCircuitOpen(key))
+        ProviderManager.resetCircuitBreakers()
     }
 }

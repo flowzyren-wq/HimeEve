@@ -133,4 +133,32 @@ object HimeEveHttpClient {
 
         fun clear() = map.clear()
     }
+
+    @Volatile
+    private var prewarmed = false
+
+    /**
+     * Performs lightweight async HEAD requests against primary provider & metadata hosts so
+     * DNS resolution and TLS/HTTP2 handshakes are already pooled before the user searches or plays.
+     */
+    fun prewarmConnections() {
+        if (prewarmed) return
+        prewarmed = true
+        val hosts = listOf(
+            "https://www.sankavollerei.com/",
+            "https://api.jikan.moe/",
+            "https://api.themoviedb.org/",
+            "https://service-api.pluto.tv/",
+            "https://video.blender.org/"
+        )
+        hosts.forEach { url ->
+            val req = okhttp3.Request.Builder().url(url).head().build()
+            fastProbeClient.newCall(req).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {}
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    response.close()
+                }
+            })
+        }
+    }
 }

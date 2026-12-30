@@ -47,6 +47,48 @@ object ProviderManager {
             ttlMs = 30L * 60 * 1000L
         )
 
+    private const val CIRCUIT_FAILURE_THRESHOLD = 2
+    private const val CIRCUIT_COOLDOWN_MS = 5L * 60 * 1000L
+
+    private data class CircuitState(
+        val consecutiveFailures: Int = 0,
+        val openUntilMs: Long = 0L
+    )
+
+    private val circuitStates = java.util.concurrent.ConcurrentHashMap<String, CircuitState>()
+
+    fun isCircuitOpen(providerKey: String): Boolean {
+        val state = circuitStates[providerKey] ?: return false
+        val now = System.currentTimeMillis()
+        if (state.openUntilMs > now) return true
+        if (state.openUntilMs > 0L) {
+            circuitStates.remove(providerKey)
+        }
+        return false
+    }
+
+    fun recordProviderSuccess(providerKey: String) {
+        circuitStates.remove(providerKey)
+    }
+
+    fun recordProviderFailure(providerKey: String) {
+        circuitStates.compute(providerKey) { _, prev ->
+            val nextFailures = (prev?.consecutiveFailures ?: 0) + 1
+            if (nextFailures >= CIRCUIT_FAILURE_THRESHOLD) {
+                CircuitState(
+                    consecutiveFailures = nextFailures,
+                    openUntilMs = System.currentTimeMillis() + CIRCUIT_COOLDOWN_MS
+                )
+            } else {
+                CircuitState(consecutiveFailures = nextFailures, openUntilMs = 0L)
+            }
+        }
+    }
+
+    fun resetCircuitBreakers() {
+        circuitStates.clear()
+    }
+
     fun markUnavailable(numericId: Int) {
         if (numericId > 0) {
             resolvedSourcesCache.remove(numericId)
@@ -85,10 +127,15 @@ object ProviderManager {
         resolvedSourcesCache.get(numericId)?.takeIf { it.isNotEmpty() }?.let { return it }
 
         registeredAdapters.firstOrNull { it.ownsId(numericId) }?.let { adapter ->
-            val found = adapter.resolveSources(numericId)
-            if (found.isNotEmpty()) {
-                resolvedSourcesCache.put(numericId, found)
-                return found
+            if (!isCircuitOpen(adapter.sourceType)) {
+                val found = runCatching { adapter.resolveSources(numericId) }.getOrNull()
+                if (!found.isNullOrEmpty()) {
+                    recordProviderSuccess(adapter.sourceType)
+                    resolvedSourcesCache.put(numericId, found)
+                    return found
+                } else {
+                    recordProviderFailure(adapter.sourceType)
+                }
             }
         }
         if (OpenVideoRepository.isOpenVideoId(numericId)) {
@@ -127,10 +174,16 @@ object ProviderManager {
         }
     }.getOrDefault(emptyList())
 
+    private data class SearchTask(
+        val key: String,
+        val timeoutMs: Long,
+        val block: suspend () -> List<Movie>
+    )
+
     /**
      * Streams search results progressively as fastest providers respond (Curated / Backend / Pluto /
-     * Dailymotion / AnimeGG / Samehadaku / VidPrime / etc.), enforcing strict per-provider timeouts
-     * so slow or stalled providers never block fast results.
+     * Dailymotion / Samehadaku / Aniraku / etc.), enforcing a hard 3.3s cap and per-provider circuit
+     * breakers so slow or stalled providers never block fast results.
      */
     fun searchStreaming(query: String): Flow<List<Movie>> = channelFlow {
         val clean = query.trim()
@@ -139,24 +192,24 @@ object ProviderManager {
             return@channelFlow
         }
 
-        val tasks: List<Pair<Long, suspend () -> List<Movie>>> = buildList {
+        val tasks: List<SearchTask> = buildList {
             // Instant / Local in-memory providers
-            add(1_500L to {
+            add(SearchTask("curated_catalog", 900L) {
                 CuratedCatalogAdapter.search(
                     ProviderConfig(displayName = "Curated", value = "curated", type = "all", sourceType = "curated_catalog"),
                     clean
                 )
             })
-            add(1_500L to {
+            add(SearchTask("iptv_org", 900L) {
                 IptvOrgAdapter.search(
                     ProviderConfig(displayName = "IPTV", value = "iptv", type = "film", sourceType = "iptv_org"),
                     clean
                 )
             })
             // Fast centralized Cloudflare Worker catalog
-            add(4_500L to { BackendCatalogAdapter.search(clean) })
+            add(SearchTask("backend_catalog", 2_500L) { BackendCatalogAdapter.search(clean) })
             // Open / VOD / Federated adapters
-            add(4_500L to {
+            add(SearchTask("open_video", 2_500L) {
                 val needle = clean.lowercase()
                 openVideo.fetchBlenderOpenMovies(25).filter {
                     it.title.lowercase().contains(needle) ||
@@ -164,25 +217,25 @@ object ProviderManager {
                         needle == "blender" || needle == "anime" || needle == "animasi"
                 }
             })
-            add(5_500L to { PlutoVodAdapter.search(clean) })
-            add(5_500L to { DailymotionAdapter.search(clean) })
-            add(5_500L to { PeerTubeFederatedAdapter.search(clean) })
-            add(5_500L to { VidPrimeAdapter.search(clean) })
+            add(SearchTask("pluto_vod", 3_000L) { PlutoVodAdapter.search(clean) })
+            add(SearchTask("dailymotion", 3_000L) { DailymotionAdapter.search(clean) })
+            add(SearchTask("peertube_federated", 2_800L) { PeerTubeFederatedAdapter.search(clean) })
+            add(SearchTask("vidprime", 3_000L) { VidPrimeAdapter.search(clean) })
             // Anime / Donghua / Sub-Indo adapters
-            add(6_500L to { AnirakuAdapter.search(clean) })
-            add(6_500L to { SamehadakuAdapter.search(clean) })
-            add(6_000L to { DonghubAnimekompiAdapter.search(clean) })
-            add(5_500L to { DonghuaAdapter.search(clean) })
-            add(6_000L to { NimegamiWinbuAdapter.search(clean) })
-            add(5_500L to { AnoboyAdapter.search(clean) })
+            add(SearchTask("aniraku", 3_200L) { AnirakuAdapter.search(clean) })
+            add(SearchTask("samehadaku_api", 3_200L) { SamehadakuAdapter.search(clean) })
+            add(SearchTask("donghub_kompi", 3_200L) { DonghubAnimekompiAdapter.search(clean) })
+            add(SearchTask("donghua", 3_000L) { DonghuaAdapter.search(clean) })
+            add(SearchTask("nimegami_winbu", 3_000L) { NimegamiWinbuAdapter.search(clean) })
+            add(SearchTask("anoboy_api", 3_000L) { AnoboyAdapter.search(clean) })
             // Archive-free public domain adapters
-            add(4_500L to {
+            add(SearchTask("loc_screening_room", 2_800L) {
                 LocScreeningRoomAdapter.search(
                     ProviderConfig(displayName = "LOC", value = "loc", type = "film", sourceType = "loc_screening_room"),
                     clean
                 )
             })
-            add(4_500L to {
+            add(SearchTask("wikimedia_commons", 2_800L) {
                 WikimediaCommonsAdapter.search(
                     ProviderConfig(
                         displayName = "Wikimedia",
@@ -195,7 +248,7 @@ object ProviderManager {
                 )
             })
             ProviderRegistry.getCachedBySourceType("custom_json").forEach { cfg ->
-                add(4_500L to { CustomJsonProviderAdapter.search(cfg, clean) })
+                add(SearchTask("custom_json_${cfg.value}", 2_800L) { CustomJsonProviderAdapter.search(cfg, clean) })
             }
         }
 
@@ -212,21 +265,32 @@ object ProviderManager {
             }
         }
 
-        coroutineScope {
-            tasks.map { (timeoutMs, block) ->
-                launch {
-                    val found = withTimeoutOrNull(timeoutMs) {
-                        runCatching { block() }.getOrDefault(emptyList())
-                    }.orEmpty().filter {
-                        !isMarkedUnavailable(it.id) &&
-                            com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it)
+        withTimeoutOrNull(3_300L) {
+            coroutineScope {
+                tasks.filter { !isCircuitOpen(it.key) }.map { task ->
+                    launch {
+                        var timedOutOrFailed = false
+                        val found = withTimeoutOrNull(task.timeoutMs) {
+                            runCatching { task.block() }
+                                .onFailure { timedOutOrFailed = true }
+                                .getOrDefault(emptyList())
+                        }
+                        if (found == null || timedOutOrFailed) {
+                            recordProviderFailure(task.key)
+                        } else {
+                            recordProviderSuccess(task.key)
+                        }
+                        val valid = found.orEmpty().filter {
+                            !isMarkedUnavailable(it.id) &&
+                                com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it)
+                        }
+                        if (valid.isNotEmpty()) {
+                            mutex.withLock { accumulated.addAll(valid) }
+                            notifyChannel.trySend(Unit)
+                        }
                     }
-                    if (found.isNotEmpty()) {
-                        mutex.withLock { accumulated.addAll(found) }
-                        notifyChannel.trySend(Unit)
-                    }
-                }
-            }.forEach { it.join() }
+                }.forEach { it.join() }
+            }
         }
 
         notifyChannel.close()
