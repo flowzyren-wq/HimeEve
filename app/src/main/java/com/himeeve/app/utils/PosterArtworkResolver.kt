@@ -40,6 +40,69 @@ object PosterArtworkResolver {
     private val missCache = ConcurrentHashMap<String, Long>()
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<ResolvedArtwork?>>()
     private const val MISS_TTL_MS = 5L * 60 * 1000
+    private const val PREFS_NAME = "himeeve_poster_artwork_cache_v1"
+    private const val KEY_ARTWORK_MAP = "artwork_entries_json"
+    private const val MAX_DISK_ENTRIES = 320
+
+    @Volatile
+    private var appContext: android.content.Context? = null
+
+    fun warmFromDisk(context: android.content.Context) {
+        val ctx = context.applicationContext
+        appContext = ctx
+        if (cache.isNotEmpty()) return
+        val raw = runCatching {
+            ctx.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_ARTWORK_MAP, null)
+        }.getOrNull() ?: return
+        runCatching {
+            val root = JSONObject(raw)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val obj = root.optJSONObject(k) ?: continue
+                val poster = obj.optString("p")
+                if (poster.startsWith("https://") && !isLowQualityVideoThumbnail(poster)) {
+                    cache.putIfAbsent(
+                        k,
+                        ResolvedArtwork(
+                            posterUrl = poster,
+                            backgroundUrl = obj.optString("b"),
+                            imdbRating = obj.optDouble("r", 0.0)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearDiskCache(context: android.content.Context) {
+        cache.clear()
+        missCache.clear()
+        runCatching {
+            context.applicationContext.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                .edit().clear().apply()
+        }
+    }
+
+    private fun persistToDiskAsync() {
+        val ctx = appContext ?: return
+        runCatching {
+            val root = JSONObject()
+            var count = 0
+            for ((k, v) in cache.entries) {
+                if (count >= MAX_DISK_ENTRIES) break
+                val item = JSONObject()
+                    .put("p", v.posterUrl)
+                    .put("b", v.backgroundUrl)
+                    .put("r", v.imdbRating)
+                root.put(k, item)
+                count++
+            }
+            ctx.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                .edit().putString(KEY_ARTWORK_MAP, root.toString()).apply()
+        }
+    }
 
     private val LOW_QUALITY_THUMB_REGEX = Regex(
         pattern = "(archive\\.org/services/img|__ia_thumb|\\.webm\\.jpg|\\.ogv\\.jpg|startup_screen|_thumb\\.jpg\\?.*video|tile\\.loc\\.gov/storage-services/.*\\.gif$|dmcdn\\.net/|/lazy-static/thumbnails/|/static/thumbnails/|animegg-logo)",
@@ -94,7 +157,7 @@ object PosterArtworkResolver {
         try {
             val cat = category.lowercase()
             val primaryVariant = variants.first()
-            val resolved: ResolvedArtwork? = withTimeoutOrNull(4_500L) {
+            val resolved: ResolvedArtwork? = withTimeoutOrNull(2_500L) {
                 coroutineScope {
                     val probes = when {
                         cat.contains("anime") || cat.contains("animasi") -> listOf(
@@ -124,6 +187,7 @@ object PosterArtworkResolver {
             val valid = resolved?.takeIf { !isLowQualityVideoThumbnail(it.posterUrl) }
             if (valid != null) {
                 cache[key] = valid
+                persistToDiskAsync()
             } else {
                 missCache[key] = System.currentTimeMillis() + MISS_TTL_MS
             }

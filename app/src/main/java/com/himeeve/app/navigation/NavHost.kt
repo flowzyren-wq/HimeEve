@@ -88,10 +88,8 @@ fun navigation(manifestSyncEpoch: Int = 0) {
     val isPlayerRoute = currentRoute == "Player screen"
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    val startDestination = remember(context) {
-        val seen = context.getSharedPreferences(HIMEEVE_PREFERENCES, android.content.Context.MODE_PRIVATE)
-            .getBoolean(HAS_SEEN_BANNER, false)
-        if (seen) "Home screen" else "Banner Screen"
+    androidx.compose.runtime.LaunchedEffect(context) {
+        movieViewModel.attachContext(context)
     }
 
     Scaffold(
@@ -121,7 +119,7 @@ fun navigation(manifestSyncEpoch: Int = 0) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = startDestination,
+            startDestination = "Splash",
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (isPlayerRoute) Modifier else Modifier.padding(innerPadding))

@@ -1,11 +1,10 @@
 package com.himeeve.app.ui.components
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,13 +26,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.SubcomposeAsyncImage
+import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
+import coil.size.Precision
+import coil.size.Scale
 import com.himeeve.app.R
 import com.himeeve.app.utils.PosterArtworkResolver
 import com.himeeve.app.ui.components.AppText as Text
@@ -42,11 +46,9 @@ import com.himeeve.app.ui.components.AppText as Text
  * Unified poster artwork component used across Home, Search, Details, Watchlist,
  * Collections, and Downloads.
  *
- * - Prefers official portrait poster URLs.
- * - Rejects raw video-frame thumbnails (`archive.org/services/img`, `*.webm.jpg`, etc.)
- *   and asynchronously upgrades them via [PosterArtworkResolver].
- * - Renders a clean, branded HimeEve editorial fallback card whenever no official poster
- *   is available or loading fails (never a blurry screenshot or blank grey box).
+ * - Downsamples remote posters strictly to the card's pixel dimensions via Coil [ImageRequest].
+ * - Uses RAM + Disk caching and eliminates SubcomposeAsyncImage overhead during fast scrolling.
+ * - Rejects raw video-frame thumbnails and asynchronously upgrades them via [PosterArtworkResolver].
  */
 @Composable
 fun HimeEvePoster(
@@ -59,10 +61,12 @@ fun HimeEvePoster(
     contentScale: ContentScale = ContentScale.Crop,
     resolveRemoteIfMissing: Boolean = true
 ) {
+    val context = LocalContext.current
     val cleanInitial = remember(posterUrl) {
         posterUrl?.takeIf { !PosterArtworkResolver.isLowQualityVideoThumbnail(it) }.orEmpty()
     }
     var loadFailed by remember(cleanInitial) { mutableStateOf(false) }
+    var imageLoaded by remember(cleanInitial) { mutableStateOf(false) }
     var resolvedUrl by remember(title, year, cleanInitial) {
         mutableStateOf(
             cleanInitial.ifBlank {
@@ -83,30 +87,52 @@ fun HimeEvePoster(
             if (found != null && found.posterUrl.isNotBlank() && found.posterUrl != resolvedUrl) {
                 resolvedUrl = found.posterUrl
                 loadFailed = false
+                imageLoaded = false
             }
         }
     }
 
-    Crossfade(
-        targetState = resolvedUrl,
-        animationSpec = tween(durationMillis = 240),
-        label = "himeeve-poster-fade",
-        modifier = modifier
-    ) { url ->
-        if (url.isBlank()) {
-            EditorialPosterFallback(title = title, year = year, category = category)
-        } else {
-            SubcomposeAsyncImage(
-                model = url,
+    BoxWithConstraints(modifier = modifier) {
+        val targetWidthPx = if (constraints.hasBoundedWidth && constraints.maxWidth > 0) {
+            constraints.maxWidth.coerceAtMost(960)
+        } else 420
+        val targetHeightPx = if (constraints.hasBoundedHeight && constraints.maxHeight > 0) {
+            constraints.maxHeight.coerceAtMost(1280)
+        } else 630
+
+        if (resolvedUrl.isBlank() || !imageLoaded) {
+            EditorialPosterFallback(
+                title = title,
+                year = year,
+                category = category,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        if (resolvedUrl.isNotBlank()) {
+            val imageRequest = remember(resolvedUrl, targetWidthPx, targetHeightPx) {
+                ImageRequest.Builder(context)
+                    .data(resolvedUrl)
+                    .size(targetWidthPx, targetHeightPx)
+                    .precision(Precision.INEXACT)
+                    .scale(Scale.FILL)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .allowRgb565(true)
+                    .crossfade(140)
+                    .build()
+            }
+            AsyncImage(
+                model = imageRequest,
                 contentDescription = title,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
-                loading = { EditorialPosterFallback(title = title, year = year, category = category) },
-                error = {
-                    if (url == cleanInitial && !loadFailed) {
+                onSuccess = { imageLoaded = true },
+                onError = {
+                    imageLoaded = false
+                    if (resolvedUrl == cleanInitial && !loadFailed) {
                         loadFailed = true
                     }
-                    EditorialPosterFallback(title = title, year = year, category = category)
                 }
             )
         }

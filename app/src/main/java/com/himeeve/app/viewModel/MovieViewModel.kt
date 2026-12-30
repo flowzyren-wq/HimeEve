@@ -50,6 +50,8 @@ class MovieViewModel : ViewModel() {
     var state by mutableStateOf(ScreenState())
         private set
 
+    @Volatile
+    private var appContext: Context? = null
     private var searchJob: Job? = null
     private var contentJob: Job? = null
     private var detailsJob: Job? = null
@@ -70,6 +72,44 @@ class MovieViewModel : ViewModel() {
         loadGenres()
         loadNextItems()
     }
+
+    fun attachContext(context: Context) {
+        val ctx = context.applicationContext
+        val firstAttach = (appContext == null)
+        appContext = ctx
+        if (firstAttach) {
+            viewModelScope.launch(Dispatchers.IO) {
+                com.himeeve.app.utils.PosterArtworkResolver.warmFromDisk(ctx)
+            }
+            if (state.movies.isEmpty() && state.page == 0) {
+                val key = currentCatalogCacheKey()
+                val cached = com.himeeve.app.repository.HomeCatalogDiskCache.load(ctx, key)
+                val safeCached = cached?.items?.filter { it.isAllowedCatalogueItem() }.orEmpty().take(maxHomeItems)
+                if (cached != null && safeCached.isNotEmpty()) {
+                    safeCached.forEach { com.himeeve.app.providers.VidPrimeAdapter.remember(it) }
+                    if (!com.himeeve.app.repository.HomeCatalogDiskCache.isStale(cached)) {
+                        contentJob?.cancel()
+                    }
+                    state = state.copy(
+                        movies = safeCached,
+                        page = 1,
+                        isLoading = false,
+                        error = null
+                    )
+                }
+            }
+        }
+    }
+
+    private fun currentCatalogCacheKey(
+        type: ContentType = state.contentType,
+        genreId: Int = state.selectedGenreId,
+        filterType: FilterType = state.filterType
+    ): String = com.himeeve.app.repository.HomeCatalogDiskCache.key(
+        contentType = type.name,
+        genreId = genreId,
+        filterType = filterType.name
+    )
 
     private fun loadGenres() {
         viewModelScope.launch {
@@ -116,15 +156,15 @@ class MovieViewModel : ViewModel() {
 
     fun retryCatalog() {
         if (state.isLoading) return
-        if (state.isEndReached) {
+        if (state.isEndReached || state.page > 0) {
             contentRequestVersion++
             consecutiveFilteredPages = 0
             state = state.copy(page = 0, isEndReached = false, error = null)
         }
-        loadNextItems()
+        loadNextItems(forceRefresh = true)
     }
 
-    fun loadNextItems() {
+    fun loadNextItems(forceRefresh: Boolean = false) {
         if (state.isLoading || state.isEndReached) return
         if (state.page >= maxHomePages || state.movies.size >= maxHomeItems) {
             state = state.copy(isEndReached = true, isLoading = false)
@@ -136,10 +176,95 @@ class MovieViewModel : ViewModel() {
         val requestedType = state.contentType
         val requestedGenre = state.selectedGenreId
         val requestedFilter = state.filterType
+        val cacheKey = currentCatalogCacheKey(requestedType, requestedGenre, requestedFilter)
+
+        if (requestedPage == 0 && !forceRefresh) {
+            val cached = com.himeeve.app.repository.HomeCatalogDiskCache.load(appContext, cacheKey)
+            val safeCached = cached?.items?.filter { it.isAllowedCatalogueItem() }.orEmpty().take(maxHomeItems)
+            if (cached != null && safeCached.isNotEmpty()) {
+                safeCached.forEach { com.himeeve.app.providers.VidPrimeAdapter.remember(it) }
+                state = state.copy(
+                    movies = safeCached,
+                    page = 1,
+                    isLoading = false,
+                    error = null
+                )
+                if (!com.himeeve.app.repository.HomeCatalogDiskCache.isStale(cached)) {
+                    return
+                }
+                // Stale cache displayed immediately: revalidate quietly in the background
+                contentJob = viewModelScope.launch {
+                    runCatching {
+                        val freshItems = if (requestedType == ContentType.MOVIES) {
+                            movieRepository.getMovies(page = 0, genreId = requestedGenre, filterType = requestedFilter)
+                        } else {
+                            seriesRepository.getSeries(page = 0, genreId = requestedGenre, filterType = requestedFilter)
+                                .map { it.toMovie() }
+                        }
+                        if (requestVersion != contentRequestVersion) return@runCatching
+                        val mergedFresh = deduplicateItems(freshItems).take(maxHomeItems)
+                        if (mergedFresh.isNotEmpty()) {
+                            com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, cacheKey, mergedFresh)
+                            if (state.page <= 1) {
+                                state = state.copy(movies = mergedFresh, page = 1, isLoading = false, error = null)
+                            }
+                        }
+                    }
+                }
+                return
+            }
+        }
 
         contentJob = viewModelScope.launch {
             state = state.copy(isLoading = true, error = null)
             try {
+                if (requestedPage == 0) {
+                    var finalItems = emptyList<Movie>()
+                    val stream = if (requestedType == ContentType.MOVIES) {
+                        movieRepository.getMoviesStreaming(
+                            page = 0,
+                            genreId = requestedGenre,
+                            filterType = requestedFilter
+                        )
+                    } else {
+                        kotlinx.coroutines.flow.flow {
+                            seriesRepository.getSeriesStreaming(
+                                page = 0,
+                                genreId = requestedGenre,
+                                filterType = requestedFilter
+                            ).collect { list -> emit(list.map { it.toMovie() }) }
+                        }
+                    }
+                    stream.collect { wave ->
+                        if (requestVersion != contentRequestVersion) return@collect
+                        val cleanWave = deduplicateItems(wave).take(maxHomeItems)
+                        if (cleanWave.isNotEmpty()) {
+                            finalItems = cleanWave
+                            state = state.copy(
+                                movies = cleanWave,
+                                page = 1,
+                                isLoading = false,
+                                isEndReached = false,
+                                error = null
+                            )
+                        }
+                    }
+                    if (requestVersion != contentRequestVersion) return@launch
+                    if (finalItems.isNotEmpty()) {
+                        com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, cacheKey, finalItems)
+                        consecutiveFilteredPages = 0
+                        state = state.copy(
+                            movies = finalItems,
+                            page = 1,
+                            isLoading = false,
+                            isEndReached = finalItems.size >= maxHomeItems
+                        )
+                    } else {
+                        state = state.copy(isLoading = false, isEndReached = true)
+                    }
+                    return@launch
+                }
+
                 val newItems: List<Movie> = if (requestedType == ContentType.MOVIES) {
                     movieRepository.getMovies(
                         page = requestedPage,
@@ -156,20 +281,7 @@ class MovieViewModel : ViewModel() {
 
                 if (requestVersion != contentRequestVersion) return@launch
 
-                val safeItems = newItems.filter { it.isAllowedCatalogueItem() }
-                val knownKeys = state.movies.mapTo(mutableSetOf()) { "${it.type}_${it.id}" }
-                val knownTitles = state.movies.mapTo(mutableSetOf()) { it.title.trim().lowercase() }
-                val uniqueItems = mutableListOf<Movie>()
-                for (item in safeItems) {
-                    val key = "${item.type}_${item.id}"
-                    val normTitle = item.title.trim().lowercase()
-                    if (key !in knownKeys && (normTitle.isBlank() || normTitle !in knownTitles)) {
-                        knownKeys.add(key)
-                        if (normTitle.isNotBlank()) knownTitles.add(normTitle)
-                        uniqueItems.add(item)
-                    }
-                }
-
+                val uniqueItems = deduplicateItems(newItems, existing = state.movies)
                 if (uniqueItems.isEmpty() && newItems.isNotEmpty() && consecutiveFilteredPages < maxConsecutiveFilteredPages && requestedPage + 1 < maxHomePages) {
                     consecutiveFilteredPages++
                     state = state.copy(page = requestedPage + 1, isLoading = false, error = null)
@@ -198,6 +310,26 @@ class MovieViewModel : ViewModel() {
                 }
             }
         }
+    }
+
+    private fun deduplicateItems(
+        candidates: List<Movie>,
+        existing: List<Movie> = emptyList()
+    ): List<Movie> {
+        val safeItems = candidates.filter { it.isAllowedCatalogueItem() }
+        val knownKeys = existing.mapTo(mutableSetOf()) { "${it.type}_${it.id}" }
+        val knownTitles = existing.mapTo(mutableSetOf()) { it.title.trim().lowercase() }
+        val uniqueItems = mutableListOf<Movie>()
+        for (item in safeItems) {
+            val key = "${item.type}_${item.id}"
+            val normTitle = item.title.trim().lowercase()
+            if (key !in knownKeys && (normTitle.isBlank() || normTitle !in knownTitles)) {
+                knownKeys.add(key)
+                if (normTitle.isNotBlank()) knownTitles.add(normTitle)
+                uniqueItems.add(item)
+            }
+        }
+        return uniqueItems
     }
 
     fun onSearchQueryChanged(query: String) {

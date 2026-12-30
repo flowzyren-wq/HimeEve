@@ -47,7 +47,8 @@ fun SplashScreen(navController: NavHostController) {
     val alpha = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        alpha.animateTo(1f, animationSpec = tween(220))
+        alpha.animateTo(1f, animationSpec = tween(260))
+        delay(220)
         val hasSeenBanner = context.getSharedPreferences(HIMEEVE_PREFERENCES, Context.MODE_PRIVATE)
             .getBoolean(HAS_SEEN_BANNER, false)
         navController.navigate(if (hasSeenBanner) "Home screen" else "Banner Screen") {

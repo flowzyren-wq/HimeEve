@@ -97,4 +97,17 @@ class PerformanceOptimizationTest {
             com.himeeve.app.utils.AppUpdateChecker.findPreferredApkUrl(releaseAssets, listOf("x86_64"))
         )
     }
+
+    @Test
+    fun homeCatalogDiskCacheStalenessAndKeysWork() {
+        val k1 = com.himeeve.app.repository.HomeCatalogDiskCache.key("MOVIES", 101, "DEFAULT")
+        val k2 = com.himeeve.app.repository.HomeCatalogDiskCache.key("SERIES", 101, "DEFAULT")
+        assertTrue(k1 != k2)
+
+        val now = System.currentTimeMillis()
+        val fresh = com.himeeve.app.repository.CachedCatalogSnapshot(items = emptyList(), updatedAtMs = now)
+        val stale = com.himeeve.app.repository.CachedCatalogSnapshot(items = emptyList(), updatedAtMs = now - 400_000L)
+        assertTrue(!com.himeeve.app.repository.HomeCatalogDiskCache.isStale(fresh))
+        assertTrue(com.himeeve.app.repository.HomeCatalogDiskCache.isStale(stale))
+    }
 }

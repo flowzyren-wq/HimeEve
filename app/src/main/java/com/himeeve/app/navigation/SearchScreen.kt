@@ -245,9 +245,9 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                                     Icon(Icons.Rounded.Search, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(32.dp))
                                 }
                             }
-                            Text("What are you in the mood for?", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
+                            Text("Mau nonton apa hari ini?", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
                             Text(
-                                "Search the catalog and use filters to narrow down your next watch.",
+                                "Cari anime, film, atau tokusatsu, lalu pakai filter untuk hasil lebih akurat.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = HimeEveMuted
                             )

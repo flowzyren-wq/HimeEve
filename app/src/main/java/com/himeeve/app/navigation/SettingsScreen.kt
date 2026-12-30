@@ -90,7 +90,7 @@ fun SettingsScreen(
     }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
-            .getOrDefault("1.7.3")
+            .getOrDefault("1.7.4")
     }
 
     Scaffold(
@@ -165,6 +165,8 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable {
                             runCatching { context.cacheDir.deleteRecursively() }
+                            runCatching { com.himeeve.app.repository.HomeCatalogDiskCache.clear(context) }
+                            runCatching { com.himeeve.app.utils.PosterArtworkResolver.clearDiskCache(context) }
                             runCatching { ProviderRegistry.resetHealth(context) }
                             movieViewModel.retryCatalog()
                             Toast.makeText(context, "Cache dibersihkan & katalog dimuat ulang", Toast.LENGTH_SHORT).show()

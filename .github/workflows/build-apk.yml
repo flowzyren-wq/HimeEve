@@ -102,10 +102,34 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
             echo "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > app/google-services.json
+            python3 -c 'import json, sys; d=json.load(open("app/google-services.json")); cs=d.get("client",[]); ok=any(o.get("client_type")==3 for c in cs for o in c.get("oauth_client",[])); print("google-services.json clients:", len(cs), "has_web_oauth(client_type=3):", ok); sys.exit(0 if ok else 1)' || { echo "ERROR: google-services.json has NO oauth_client with client_type == 3; default_web_client_id will NOT be generated! Re-download google-services.json from Firebase Console after enabling Google Sign-In." >&2; exit 1; }
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "ERROR: GOOGLE_SERVICES_JSON_B64 secret is missing for release tag!" >&2
+            exit 1
+          else
+            echo "No GOOGLE_SERVICES_JSON_B64 secret found; building without google-services.json."
           fi
 
       - name: Build Release APK
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Verify default_web_client_id in Release APKs
+        run: |
+          if [ -f app/google-services.json ]; then
+            VALUES_XML="app/build/generated/res/google-services/release/values/values.xml"
+            if [ ! -f "$VALUES_XML" ] || ! grep -q "default_web_client_id" "$VALUES_XML"; then
+              echo "ERROR: default_web_client_id was NOT generated in $VALUES_XML!" >&2
+              exit 1
+            fi
+            echo "Verified default_web_client_id in $VALUES_XML"
+            for APK in app/build/outputs/apk/release/*-unsigned.apk; do
+              if ! "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump resources "$APK" | grep -q "default_web_client_id"; then
+                echo "ERROR: R8 shrinkResources stripped default_web_client_id from $APK!" >&2
+                exit 1
+              fi
+              echo "Verified default_web_client_id inside $APK"
+            done
+          fi
 
       - name: Sign Release APKs (all ABI splits if secrets set)
         env:

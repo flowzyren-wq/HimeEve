@@ -21,18 +21,21 @@ class HimeEveApplication : Application(), ImageLoaderFactory {
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .respectCacheHeaders(false)
+            .allowHardware(true)
+            .allowRgb565(true)
+            .bitmapConfig(android.graphics.Bitmap.Config.RGB_565)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.22)
+                    .maxSizePercent(0.28)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("himeeve_image_cache"))
-                    .maxSizeBytes(120L * 1024L * 1024L)
+                    .maxSizeBytes(256L * 1024L * 1024L)
                     .build()
             }
-            .crossfade(true)
+            .crossfade(140)
             .build()
     }
 }

@@ -28,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import com.himeeve.app.navigation.navigation
 import com.himeeve.app.providers.CuratedCatalogAdapter
@@ -42,7 +41,6 @@ import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
@@ -57,6 +55,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching {
+                        com.himeeve.app.utils.PosterArtworkResolver.warmFromDisk(applicationContext)
                         CuratedCatalogAdapter.warmFromLocal(applicationContext)
                         IptvOrgAdapter.warmFromLocal(applicationContext)
                         ProviderRegistry.warmCache(applicationContext)
@@ -73,7 +72,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val currentVersion = runCatching {
                     packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-                }.getOrDefault("1.7.3")
+                }.getOrDefault("1.7.4")
                 val info = AppUpdateChecker.checkLatest(currentVersion)
                 if (info?.isNewer == true) {
                     availableUpdate = info

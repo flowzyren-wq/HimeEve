@@ -58,9 +58,9 @@ object HimeEveHttpClient {
 
     /** Image loader client sharing the warm connection pool for Coil poster fetching. */
     val imageClient: OkHttpClient = coreClient.newBuilder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(14, TimeUnit.SECONDS)
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .callTimeout(8, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val req = chain.request().newBuilder()
                 .header("User-Agent", BROWSER_USER_AGENT)
