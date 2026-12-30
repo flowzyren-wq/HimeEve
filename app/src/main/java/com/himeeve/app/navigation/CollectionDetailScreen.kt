@@ -100,9 +100,9 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
             ) {
                 Icon(Icons.Rounded.Movie, contentDescription = null, tint = HimeEveMuted, modifier = Modifier.size(36.dp))
                 Spacer(Modifier.height(12.dp))
-                Text("This collection isn't available", color = HimeEveInk, style = MaterialTheme.typography.titleLarge)
-                Text("It may have been deleted.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { navController.popBackStack() }) { Text("Back to library", color = HimeEveAccent) }
+                Text("Koleksi ini tidak tersedia", color = HimeEveInk, style = MaterialTheme.typography.titleLarge)
+                Text("Mungkin sudah dihapus.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { navController.popBackStack() }) { Text("Kembali ke Koleksi", color = HimeEveAccent) }
             }
         } else {
             Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
@@ -111,17 +111,17 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = HimeEveInk)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = HimeEveInk)
                     }
                     Column(modifier = Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(collection!!.name, color = HimeEveInk, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${collection!!.movies.size} titles", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
+                        Text("${collection!!.movies.size} judul", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
                     }
                     IconButton(onClick = { editedName = collection!!.name; renameError = null; showRenameDialog = true }) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Rename collection", tint = HimeEveMuted)
+                        Icon(Icons.Rounded.Edit, contentDescription = "Ubah nama koleksi", tint = HimeEveMuted)
                     }
                     IconButton(onClick = { showDeleteDialog = true }) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete collection", tint = HimeEveMuted)
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus koleksi", tint = HimeEveMuted)
                     }
                 }
 
@@ -137,13 +137,13 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
                             }
                         }
                         Spacer(Modifier.height(13.dp))
-                        Text("Your list is ready", color = HimeEveInk, style = MaterialTheme.typography.titleLarge)
-                        Text("Open any movie or series and use Add to collection to put it here.", color = HimeEveMuted, style = MaterialTheme.typography.bodyMedium)
+                        Text("Daftar siap diisi", color = HimeEveInk, style = MaterialTheme.typography.titleLarge)
+                        Text("Buka film atau serial lalu pilih Tambah ke Koleksi untuk menyimpannya di sini.", color = HimeEveMuted, style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(17.dp))
                         Button(onClick = { navController.navigate("Search screen") }, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)) {
                             Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(7.dp))
-                            Text("Find a title", color = Color.White)
+                            Text("Cari Judul", color = Color.White)
                         }
                     }
                 } else {
@@ -173,7 +173,7 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
     if (showRenameDialog && collection != null) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename collection", color = HimeEveInk) },
+            title = { Text("Ubah Nama Koleksi", color = HimeEveInk) },
             text = {
                 OutlinedTextField(
                     value = editedName,
@@ -189,12 +189,12 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
                     if (success) {
                         showRenameDialog = false
                         refresh()
-                    } else renameError = "Enter a unique collection name."
+                    } else renameError = "Masukkan nama koleksi yang unik."
                 }, colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)) {
-                    Text("Save", color = Color.White)
+                    Text("Simpan", color = Color.White)
                 }
             },
-            dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text("Cancel", color = HimeEveMuted) } },
+            dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text("Batal", color = HimeEveMuted) } },
             containerColor = HimeEveSurface
         )
     }
@@ -202,18 +202,18 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
     if (showDeleteDialog && collection != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete collection?", color = HimeEveInk) },
-            text = { Text("\"${collection!!.name}\" will be deleted. The titles themselves won't be removed from your Watchlist.", color = HimeEveMuted) },
+            title = { Text("Hapus Koleksi?", color = HimeEveInk) },
+            text = { Text("\"${collection!!.name}\" akan dihapus. Judul di Daftar Tonton tidak akan ikut terhapus.", color = HimeEveMuted) },
             confirmButton = {
                 Button(onClick = {
                     CustomCollectionManager.deleteCollection(context, collectionId)
                     showDeleteDialog = false
                     navController.popBackStack()
                 }, colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)) {
-                    Text("Delete", color = Color.White)
+                    Text("Hapus", color = Color.White)
                 }
             },
-            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel", color = HimeEveMuted) } },
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Batal", color = HimeEveMuted) } },
             containerColor = HimeEveSurface
         )
     }
@@ -247,12 +247,12 @@ private fun CollectionMoviePoster(movie: Movie, onOpen: () -> Unit, onRemove: ()
                 onClick = onRemove,
                 modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(29.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
             ) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove from collection", tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus dari koleksi", tint = Color.White, modifier = Modifier.size(16.dp))
             }
         }
         Text(movie.title, color = HimeEveInk, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
-            listOfNotNull(movie.year.takeIf { it > 0 }?.toString(), if (movie.type == "serie") "Series" else "Movie").joinToString(" · "),
+            listOfNotNull(movie.year.takeIf { it > 0 }?.toString(), if (movie.type == "serie") "Serial" else "Film").joinToString(" · "),
             color = HimeEveMuted,
             style = MaterialTheme.typography.labelSmall
         )

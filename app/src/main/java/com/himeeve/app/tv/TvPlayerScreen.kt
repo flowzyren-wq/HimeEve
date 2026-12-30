@@ -202,16 +202,16 @@ fun TvPlayerScreen(
     var backButtonHasFocus by remember { mutableStateOf(false) }
     var bottomControlsHaveFocus by remember { mutableStateOf(false) }
 
-    val player = remember(context, offline) {
-        val activeUrl = activeSource?.url.orEmpty()
-        val vidPrimeCookie = if (activeUrl.contains("vcookie=", ignoreCase = true)) {
-            extractVidPrimeCookieForTv(activeUrl)
-        } else ""
-        val vidPrimeHost = when {
-            activeUrl.contains("hakunaymatata.com", ignoreCase = true) -> "hakunaymatata.com"
-            activeUrl.contains("hscow.com", ignoreCase = true) -> "hscow.com"
-            else -> ""
-        }
+    val activeUrl = activeSource?.url.orEmpty()
+    val vidPrimeCookie = if (activeUrl.contains("vcookie=", ignoreCase = true)) {
+        extractVidPrimeCookieForTv(activeUrl)
+    } else ""
+    val vidPrimeHost = when {
+        activeUrl.contains("hakunaymatata.com", ignoreCase = true) -> "hakunaymatata.com"
+        activeUrl.contains("hscow.com", ignoreCase = true) -> "hscow.com"
+        else -> ""
+    }
+    val player = remember(context, offline, vidPrimeHost, vidPrimeCookie) {
         val dataSourceFactory = if (vidPrimeHost.isNotEmpty() || vidPrimeCookie.isNotEmpty()) {
             HimeEveDownloadManager.playbackDataSourceFactoryWithHeaders(
                 context = context,
@@ -225,6 +225,7 @@ fun TvPlayerScreen(
         }
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setLoadControl(HimeEveDownloadManager.createFastLoadControl())
             .build()
             .apply {
                 setSeekParameters(SeekParameters.CLOSEST_SYNC)

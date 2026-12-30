@@ -42,6 +42,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
     // Value format: "ng_url:<berkasUrl>" | "wb_ep:<epId>"
     private val epKeyCache = ConcurrentHashMap<Int, String>()
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+    private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -58,7 +59,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
     suspend fun fetchWinbuFilms(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         val p = page + 1
         val rawList = runCatching {
-            val raw = executeRequest("$SANKA_BASE/winbu/film?page=$p")
+            val raw = executeRequestFast("$SANKA_BASE/winbu/film?page=$p")
             val arr = JSONObject(raw).optJSONArray("data") ?: JSONArray()
             mapWinbuList(arr, defaultType = "movie", isFilm = true).take(8)
         }.getOrDefault(emptyList())
@@ -68,7 +69,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
     suspend fun fetchWinbuAnime(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         if (page > 0) return@withContext emptyList()
         val rawList = runCatching {
-            val raw = executeRequest("$SANKA_BASE/winbu/home")
+            val raw = executeRequestFast("$SANKA_BASE/winbu/home")
             val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
             val arr = data.optJSONArray("latest_anime") ?: JSONArray()
             mapWinbuList(arr, defaultType = "serie", isFilm = false).take(8)
@@ -78,7 +79,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
 
     suspend fun fetchNimegamiHome(): List<Movie> = withContext(Dispatchers.IO) {
         val rawList = runCatching {
-            val raw = executeRequest("$SANKA_BASE/nimegami/home")
+            val raw = executeRequestFast("$SANKA_BASE/nimegami/home")
             val arr = JSONObject(raw).optJSONArray("anime_list") ?: JSONArray()
             mapNimegamiList(arr, isTokuForce = false).take(8)
         }.getOrDefault(emptyList())
@@ -91,20 +92,20 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                 async {
                     runCatching {
                         val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-                        val raw = executeRequest("$SANKA_BASE/nimegami/search/$enc")
+                        val raw = executeRequestFast("$SANKA_BASE/nimegami/search/$enc")
                         val arr = JSONObject(raw).optJSONArray("anime_list") ?: JSONArray()
                         mapNimegamiList(arr, isTokuForce = true)
                     }.getOrDefault(emptyList())
                 }
             }.awaitAll().flatten().distinctBy { it.id }
         }
-        filterPlayable(rawList.take(10))
+        filterPlayable(rawList.take(8))
     }
 
     private suspend fun filterPlayable(candidates: List<Movie>): List<Movie> = coroutineScope {
         candidates.map { item ->
             async {
-                val resolved = withTimeoutOrNull(6_500L) {
+                val resolved = withTimeoutOrNull(4_500L) {
                     runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
                 }.orEmpty()
                 if (resolved.isNotEmpty()) {
@@ -119,6 +120,9 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
+        val cacheKey = clean.lowercase()
+        searchCache.get(cacheKey)?.let { return@withContext it }
+
         val lower = clean.lowercase()
         val queries = linkedSetOf(clean)
         if (lower.contains("kimi no nawa") || lower.contains("your name")) {
@@ -129,35 +133,35 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
 
         val nimeDef = async {
-            withTimeoutOrNull(7_000L) {
-                val out = mutableListOf<Movie>()
-                for (q in queries) {
-                    val qEnc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-                    val part = runCatching {
-                        val raw = executeRequest("$SANKA_BASE/nimegami/search/$qEnc")
-                        mapNimegamiList(JSONObject(raw).optJSONArray("anime_list") ?: JSONArray(), false)
-                    }.getOrDefault(emptyList())
-                    out.addAll(part)
-                    if (out.isNotEmpty()) break
+            withTimeoutOrNull(4_500L) {
+                coroutineScope {
+                    queries.map { q ->
+                        async {
+                            val qEnc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+                            runCatching {
+                                val raw = executeRequestFast("$SANKA_BASE/nimegami/search/$qEnc")
+                                mapNimegamiList(JSONObject(raw).optJSONArray("anime_list") ?: JSONArray(), false)
+                            }.getOrDefault(emptyList())
+                        }
+                    }.awaitAll().flatten().distinctBy { it.id }
                 }
-                out
             }.orEmpty()
         }
         val winbuDef = async {
-            withTimeoutOrNull(7_000L) {
+            withTimeoutOrNull(4_500L) {
                 runCatching {
-                    val raw = executeRequest("$SANKA_BASE/winbu/search?q=$enc")
+                    val raw = executeRequestFast("$SANKA_BASE/winbu/search?q=$enc")
                     val arr = JSONObject(raw).optJSONArray("results") ?: JSONArray()
                     mapWinbuList(arr, defaultType = "serie", isFilm = false)
                 }.getOrDefault(emptyList())
             }.orEmpty()
         }
 
-        val candidates = (nimeDef.await().take(5) + winbuDef.await().take(5)).distinctBy { it.id }
-        coroutineScope {
+        val candidates = (nimeDef.await().take(4) + winbuDef.await().take(4)).distinctBy { it.id }.take(6)
+        val verified = coroutineScope {
             candidates.map { item ->
                 async {
-                    val resolved = withTimeoutOrNull(7_500L) {
+                    val resolved = withTimeoutOrNull(4_500L) {
                         runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (resolved.isNotEmpty()) {
@@ -166,6 +170,8 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                 }
             }.awaitAll().filterNotNull()
         }
+        if (verified.isNotEmpty()) searchCache.put(cacheKey, verified)
+        verified
     }
 
     private fun mapNimegamiList(arr: JSONArray, isTokuForce: Boolean): List<Movie> {
@@ -237,7 +243,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         if (key.startsWith("ng:")) {
             val slug = key.removePrefix("ng:")
             return@withContext runCatching {
-                val raw = executeRequest("$SANKA_BASE/nimegami/detail/$slug")
+                val raw = executeRequestFast("$SANKA_BASE/nimegami/detail/$slug")
                 val root = JSONObject(raw)
                 val poster = root.optJSONObject("detail")?.optString("poster", "").orEmpty()
                 val sbe = root.optJSONObject("streams_by_episode") ?: return@runCatching emptyList()
@@ -278,17 +284,19 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                     epKeyCache[epNum] = "ng_url:$targetUrl"
                     rawEps.add(Episode(id = epNum, title = label, image = poster, sources = emptyList()))
                 }
-                val enriched = coroutineScope {
-                    rawEps.take(12).map { ep -> async { ep.copy(sources = resolveEpisode(ep.id)) } }.awaitAll()
-                }.filter { it.sources.isNotEmpty() }
-                if (enriched.isEmpty()) emptyList() else listOf(Season(1, "Episodes (Nimegami)", enriched))
+                if (rawEps.isEmpty()) return@runCatching emptyList()
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
+                val updated = rawEps.mapIndexed { idx, ep ->
+                    if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+                }
+                listOf(Season(1, "Episodes (Nimegami)", updated))
             }.getOrDefault(emptyList())
         }
 
         if (key.startsWith("wb_anime:")) {
             val wid = key.removePrefix("wb_anime:")
             return@withContext runCatching {
-                val raw = executeRequest("$SANKA_BASE/winbu/anime/$wid")
+                val raw = executeRequestFast("$SANKA_BASE/winbu/anime/$wid")
                 val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
                 val poster = data.optString("image", "")
                 val epArr = data.optJSONArray("episodes") ?: return@runCatching emptyList()
@@ -300,10 +308,12 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                     epKeyCache[epNum] = "wb_ep:$eid"
                     rawEps.add(Episode(id = epNum, title = ep.optString("title", "Episode ${rawEps.size + 1}"), image = poster, sources = emptyList()))
                 }
-                val enriched = coroutineScope {
-                    rawEps.take(12).map { ep -> async { ep.copy(sources = resolveEpisode(ep.id)) } }.awaitAll()
-                }.filter { it.sources.isNotEmpty() }
-                if (enriched.isEmpty()) emptyList() else listOf(Season(1, "Episodes (Winbu)", enriched))
+                if (rawEps.isEmpty()) return@runCatching emptyList()
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
+                val updated = rawEps.mapIndexed { idx, ep ->
+                    if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+                }
+                listOf(Season(1, "Episodes (Winbu)", updated))
             }.getOrDefault(emptyList())
         }
         emptyList()
@@ -324,7 +334,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
     }
 
     private suspend fun resolveNimegamiFirst(slug: String): List<Source> = runCatching {
-        val raw = executeRequest("$SANKA_BASE/nimegami/detail/$slug")
+        val raw = executeRequestFast("$SANKA_BASE/nimegami/detail/$slug")
         val sbe = JSONObject(raw).optJSONObject("streams_by_episode") ?: return@runCatching emptyList()
         val keys = sbe.keys()
         val cands = mutableListOf<Pair<Int, String>>()
@@ -349,27 +359,29 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
             }
             if (cands.isNotEmpty()) break
         }
-        for ((_, url) in cands.sortedByDescending { it.first }) {
-            val epSources = resolveNimegamiStreamPage(url)
-            if (epSources.isNotEmpty()) return@runCatching epSources
-        }
-        emptyList()
+        withTimeoutOrNull(3_500L) {
+            coroutineScope {
+                cands.sortedByDescending { it.first }.take(2).map { (_, url) ->
+                    async { resolveNimegamiStreamPage(url) }
+                }.awaitAll().flatten().distinctBy { it.url }.mapIndexed { idx, s -> s.copy(id = idx + 1) }
+            }
+        }.orEmpty()
     }.getOrDefault(emptyList())
 
     private suspend fun resolveWinbuFilm(wid: String): List<Source> = runCatching {
-        val raw = executeRequest("$SANKA_BASE/winbu/film/$wid")
+        val raw = executeRequestFast("$SANKA_BASE/winbu/film/$wid")
         val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
         extractWinbuPayloadSources(data)
     }.getOrDefault(emptyList())
 
     private suspend fun resolveWinbuAnimeFirst(wid: String): List<Source> = runCatching {
-        val raw = executeRequest("$SANKA_BASE/winbu/anime/$wid")
+        val raw = executeRequestFast("$SANKA_BASE/winbu/anime/$wid")
         val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
         val eps = data.optJSONArray("episodes") ?: return@runCatching emptyList()
         if (eps.length() == 0) return@runCatching emptyList()
         val firstEp = eps.optJSONObject(eps.length() - 1)?.optString("id", "").orEmpty()
         if (firstEp.isBlank()) return@runCatching emptyList()
-        val epRaw = executeRequest("$SANKA_BASE/winbu/episode/$firstEp")
+        val epRaw = executeRequestFast("$SANKA_BASE/winbu/episode/$firstEp")
         extractWinbuPayloadSources(JSONObject(epRaw).optJSONObject("data") ?: return@runCatching emptyList())
     }.getOrDefault(emptyList())
 
@@ -379,7 +391,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         val found = when {
             key.startsWith("ng_url:") -> resolveNimegamiStreamPage(key.removePrefix("ng_url:"))
             key.startsWith("wb_ep:") -> runCatching {
-                val raw = executeRequest("$SANKA_BASE/winbu/episode/${key.removePrefix("wb_ep:")}")
+                val raw = executeRequestFast("$SANKA_BASE/winbu/episode/${key.removePrefix("wb_ep:")}")
                 extractWinbuPayloadSources(JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList())
             }.getOrDefault(emptyList())
             else -> emptyList()
@@ -388,7 +400,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         return found
     }
 
-    private fun resolveNimegamiStreamPage(streamPageUrl: String): List<Source> = runCatching {
+    private suspend fun resolveNimegamiStreamPage(streamPageUrl: String): List<Source> = runCatching {
         if (streamPageUrl.contains("pixeldrain.com", ignoreCase = true)) {
             val id = Regex("""pixeldrain\.com/(?:u|api/file)/([a-zA-Z0-9]+)""", RegexOption.IGNORE_CASE)
                 .find(streamPageUrl)?.groupValues?.getOrNull(1)
@@ -404,25 +416,27 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
             .header("User-Agent", "Mozilla/5.0")
             .header("Referer", "https://nimegami.id/")
             .build()
-        val html = client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string().orEmpty() else "" }
-        val out = mutableListOf<Source>()
+        val html = fastClient.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string().orEmpty() else "" }
         val matches = Regex("""https?://direct-stor\.berkasdrive\.com[^\s"'<>\\]+\.mp4[^\s"'<>\\]*""", RegexOption.IGNORE_CASE)
-            .findAll(html).map { it.value }.distinct()
-        for (mp4 in matches) {
-            if (checkHead200(mp4, referer = "https://nimegami.id/")) {
-                val q = when {
-                    mp4.contains("1080p") -> "1080p"
-                    mp4.contains("720p") -> "720p"
-                    else -> "480p"
+            .findAll(html).map { it.value }.distinct().take(3).toList()
+        coroutineScope {
+            matches.mapIndexed { idx, mp4 ->
+                async {
+                    if (SeasonsRepository.isDirectPlayableVideoUrl(mp4) && checkHead200(mp4, referer = "https://nimegami.id/")) {
+                        val q = when {
+                            mp4.contains("1080p") -> "1080p"
+                            mp4.contains("720p") -> "720p"
+                            else -> "480p"
+                        }
+                        Source(idx + 1, "Berkasdrive $q", "mp4", mp4)
+                    } else null
                 }
-                out.add(Source(out.size + 1, "Berkasdrive $q", "mp4", mp4))
-            }
+            }.awaitAll().filterNotNull()
         }
-        out.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
     }.getOrDefault(emptyList())
 
-    private fun extractWinbuPayloadSources(data: JSONObject): List<Source> {
-        val out = mutableListOf<Source>()
+    private suspend fun extractWinbuPayloadSources(data: JSONObject): List<Source> {
+        val pdrainCandidates = mutableListOf<Pair<String, String>>()
         val dlArr = data.optJSONArray("downloads")
         if (dlArr != null) {
             for (i in 0 until dlArr.length()) {
@@ -438,16 +452,22 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                             .find(href)?.groupValues?.getOrNull(1)
                         if (!id.isNullOrBlank()) {
                             val apiUrl = "https://pixeldrain.com/api/file/$id"
-                            if (checkHead200(apiUrl)) {
-                                out.add(Source(out.size + 1, "Winbu Pixeldrain $resLabel", "mp4", apiUrl))
+                            if (pdrainCandidates.none { it.second == apiUrl }) {
+                                pdrainCandidates.add(resLabel to apiUrl)
                             }
                         }
                     }
                 }
-                if (out.size >= 2) break
             }
         }
-        if (out.isNotEmpty()) return out
+        val verifiedPdrain = coroutineScope {
+            pdrainCandidates.take(3).mapIndexed { idx, (resLabel, apiUrl) ->
+                async {
+                    if (checkHead200(apiUrl)) Source(idx + 1, "Winbu Pixeldrain $resLabel", "mp4", apiUrl) else null
+                }
+            }.awaitAll().filterNotNull()
+        }
+        if (verifiedPdrain.isNotEmpty()) return verifiedPdrain
 
         // Fallback: Winbu AJAX Blogger embed -> googlevideo
         val streamOptions = data.optJSONObject("stream_options")
@@ -475,15 +495,17 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                 }
             }
         }
-        for ((post, nume, stype) in blogPostTargets.take(2)) {
-            if (post.isBlank() || nume.isBlank()) continue
-            val gv = resolveWinbuBlogspot(post, nume, stype) ?: continue
-            if (SeasonsRepository.isDirectPlayableVideoUrl(gv) && checkHead200(gv)) {
-                out.add(Source(out.size + 1, "Winbu Stream", "mp4", gv))
-                break
-            }
+        return coroutineScope {
+            blogPostTargets.take(2).mapIndexed { idx, (post, nume, stype) ->
+                async {
+                    if (post.isBlank() || nume.isBlank()) return@async null
+                    val gv = resolveWinbuBlogspot(post, nume, stype) ?: return@async null
+                    if (SeasonsRepository.isDirectPlayableVideoUrl(gv) && checkHead200(gv)) {
+                        Source(idx + 1, "Winbu Stream", "mp4", gv)
+                    } else null
+                }
+            }.awaitAll().filterNotNull()
         }
-        return out
     }
 
     private fun resolveWinbuBlogspot(post: String, nume: String, stype: String): String? = runCatching {
@@ -499,11 +521,11 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
             .header("User-Agent", "Mozilla/5.0")
             .header("Referer", "https://winbu.org/")
             .build()
-        val ajaxHtml = client.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string().orEmpty() else "" }
+        val ajaxHtml = fastClient.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string().orEmpty() else "" }
         val iframeUrl = Regex("""src="(https://www\.blogger\.com/video\.g\?[^"]+)"""", RegexOption.IGNORE_CASE)
             .find(ajaxHtml)?.groupValues?.getOrNull(1)?.replace("&amp;", "&") ?: return@runCatching null
         val bReq = Request.Builder().url(iframeUrl).header("User-Agent", "Mozilla/5.0").build()
-        val bHtml = client.newCall(bReq).execute().use { res -> if (res.isSuccessful) res.body?.string().orEmpty() else "" }
+        val bHtml = fastClient.newCall(bReq).execute().use { res -> if (res.isSuccessful) res.body?.string().orEmpty() else "" }
             .replace("&quot;", "\"")
             .replace("&amp;", "&")
             .replace("\\u0026", "&")
@@ -516,7 +538,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
     private fun checkHead200(url: String, referer: String? = null): Boolean = runCatching {
         val b = Request.Builder().url(url).head().header("User-Agent", "Mozilla/5.0")
         if (!referer.isNullOrBlank()) b.header("Referer", referer)
-        client.newCall(b.build()).execute().use { res -> res.code in 200..299 }
+        fastClient.newCall(b.build()).execute().use { res -> res.code in 200..299 }
     }.getOrDefault(false)
 
     private fun isTokusatsuTitle(title: String): Boolean {

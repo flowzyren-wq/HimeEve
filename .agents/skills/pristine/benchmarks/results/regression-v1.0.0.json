@@ -1,0 +1,56 @@
+{
+  "version": "1.0.0",
+  "overall_status": "PASS",
+  "passed": 8,
+  "total": 8,
+  "suites": [
+    {
+      "id": "REG-01",
+      "name": "Strict agentskills.io Frontmatter & Block-YAML",
+      "status": "PASS",
+      "details": []
+    },
+    {
+      "id": "REG-02",
+      "name": "Progressive Disclosure Token Budget (<500L, <5k tok)",
+      "status": "PASS",
+      "details": "130 lines, ~3090 est tokens"
+    },
+    {
+      "id": "REG-03",
+      "name": "Referential Integrity & Hermes Index Coverage",
+      "status": "PASS",
+      "details": "Indexed 54/54 files; warnings=[\"Repository directory is 'PRISTINE' (uppercase); install_skill.py normalizes target folder to 'pristine' for strict skills-ref directory matching.\"]"
+    },
+    {
+      "id": "REG-04",
+      "name": "WCAG 2.x Luminance & Alpha-Compositing Math",
+      "status": "PASS",
+      "details": "Boundary cases (#767676 vs #777777, alpha scrims)"
+    },
+    {
+      "id": "REG-05",
+      "name": "Slop True-Positive Sensitivity",
+      "status": "PASS",
+      "details": "ASCI=11, P0=7"
+    },
+    {
+      "id": "REG-06",
+      "name": "Craft False-Positive Immunity (Dark Cinema UI)",
+      "status": "PASS",
+      "details": "ASCI=100, findings=[]"
+    },
+    {
+      "id": "REG-07",
+      "name": "Headless Multi-Viewport Visual QA & SHA-256 Receipt",
+      "status": "PASS",
+      "details": "overall=PASS, viewports=2"
+    },
+    {
+      "id": "REG-08",
+      "name": "Cross-Agent Install & Strict Lowercase Folder Match (`pristine`)",
+      "status": "PASS",
+      "details": "Installed & validated .claude/skills/pristine, .agents/skills/pristine (+openai.yaml), .cursor/skills/pristine"
+    }
+  ]
+}

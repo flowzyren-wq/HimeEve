@@ -70,18 +70,14 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
     private val catalogCache = ConcurrentHashMap<String, List<Movie>>()
     private val vetCache = ConcurrentHashMap<Int, Boolean>()
     private val popularityCache = ConcurrentHashMap<Int, Double>()  // numericId -> TMDB popularity
+    private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
 
     /**
-     * Vidora keys fail in two ways: fast 5xx/520 or a socket that simply never answers.
-     * The shared BaseRepository client waits 12s+15s, so a dead key could stall a whole
-     * lookup; this client caps connect/read at 4s.
+     * Shares HimeEve's warm connection pool with tight fast-fail timeouts (3s connect / 4s read / 5s call)
+     * so flaky vidora keys fail fast without stalling search or stream lookup.
      */
-    private val vidoraClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
-            .build()
-    }
+    private val vidoraClient: OkHttpClient
+        get() = com.himeeve.app.network.HimeEveHttpClient.fastProbeClient
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -165,41 +161,49 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
+        val cacheKey = clean.lowercase()
+        searchCache.get(cacheKey)?.let { return@withContext it }
+
         runCatching {
+            val encQ = enc(clean)
+            val (multi, movRes, tvRes) = coroutineScope {
+                val mDef = async { runCatching { tmdb("/search/multi?query=$encQ&include_adult=false&language=id-ID") }.getOrNull() }
+                val fDef = async { runCatching { tmdb("/search/movie?query=$encQ&include_adult=false&language=id-ID") }.getOrNull() }
+                val tDef = async { runCatching { tmdb("/search/tv?query=$encQ&include_adult=false&language=id-ID") }.getOrNull() }
+                Triple(mDef.await(), fDef.await(), tDef.await())
+            }
             val candidates = mutableListOf<Movie>()
             val seen = mutableSetOf<Int>()
             fun add(obj: JSONObject, mediaType: String) {
                 val movie = toMovie(obj, mediaType)
                 if (seen.add(movie.id)) candidates.add(movie)
             }
-            // /search/multi is ranked by relevance and often puts a person or a
-            // low-rated special first; merge the per-type searches so a popular TV
-            // series still lands inside the vetted window.
-            val multi = tmdb("/search/multi?query=${enc(clean)}&include_adult=false&language=id-ID")
-            multi.optJSONArray("results")?.let { arr ->
+            multi?.optJSONArray("results")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
                     val mediaType = obj.optString("media_type", "")
                     if (mediaType == "movie" || mediaType == "tv") add(obj, mediaType)
                 }
             }
-            for (type in listOf("movie", "tv")) {
-                val res = tmdb("/search/$type?query=${enc(clean)}&include_adult=false&language=id-ID")
-                val arr = res.optJSONArray("results") ?: continue
+            for ((type, res) in listOf("movie" to movRes, "tv" to tvRes)) {
+                val arr = res?.optJSONArray("results") ?: continue
                 val byPopularity = buildList {
                     for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { add(toMovie(it, type)) }
                 }.sortedByDescending { popularityCache[it.id] ?: 0.0 }
-                byPopularity.take(6).forEach { m ->
+                byPopularity.take(4).forEach { m ->
                     if (candidates.none { it.id == m.id }) candidates.add(m)
                 }
             }
-            val vetted = coroutineScope {
-                candidates.take(16).map { movie ->
-                    async {
-                        if (isPlayable(movie)) movie else null
-                    }
-                }.awaitAll().filterNotNull()
-            }
+            val vetted = withTimeoutOrNull(4_500L) {
+                coroutineScope {
+                    candidates.take(8).map { movie ->
+                        async {
+                            if (isPlayable(movie)) movie else null
+                        }
+                    }.awaitAll().filterNotNull()
+                }
+            }.orEmpty()
+            if (vetted.isNotEmpty()) searchCache.put(cacheKey, vetted)
             vetted
         }.getOrDefault(emptyList())
     }
@@ -288,19 +292,25 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
 
     private suspend fun tmdbTokusatsu(page: Int): List<Movie> = withContext(Dispatchers.IO) {
         runCatching {
+            val pages = coroutineScope {
+                TOKUSATSU_KEYWORDS.map { kw ->
+                    async {
+                        runCatching {
+                            tmdb("/search/tv?query=${enc(kw)}&language=id-ID&page=${page + 1}")
+                        }.getOrNull()
+                    }
+                }.awaitAll()
+            }
             val seen = mutableSetOf<Int>()
             val out = mutableListOf<Movie>()
-            for (kw in TOKUSATSU_KEYWORDS) {
-                val json = tmdb("/search/tv?query=${enc(kw)}&language=id-ID&page=${page + 1}")
-                val results = json.optJSONArray("results") ?: continue
+            for (json in pages) {
+                val results = json?.optJSONArray("results") ?: continue
                 for (i in 0 until results.length()) {
                     val obj = results.optJSONObject(i) ?: continue
                     val tmdbId = obj.optInt("id", 0)
                     if (tmdbId <= 0 || !seen.add(tmdbId)) continue
                     val name = obj.optString("name", "")
                     val original = obj.optString("original_name", "")
-                    // TMDB stores many Japanese tokusatsu under their native title
-                    // (ウルトラマン, 仮面ライダー), so match both names.
                     if (!isTokusatsu(name) && !isTokusatsu(original)) continue
                     out.add(toMovie(obj, "tv", Genre(102, "Tokusatsu")))
                 }
@@ -311,10 +321,24 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
 
     private suspend fun tmdbAnime(page: Int): List<Movie> = withContext(Dispatchers.IO) {
         runCatching {
-            val json = tmdb(
-                "/discover/tv?language=id-ID&with_genres=16&with_original_language=ja" +
-                    "&sort_by=popularity.desc&page=${page + 1}"
-            )
+            val (discoverJson, kwResults) = coroutineScope {
+                val discDef = async {
+                    runCatching {
+                        tmdb(
+                            "/discover/tv?language=id-ID&with_genres=16&with_original_language=ja" +
+                                "&sort_by=popularity.desc&page=${page + 1}"
+                        )
+                    }.getOrNull()
+                }
+                val kwDefs = if (page < 2) {
+                    ANIME_KEYWORDS.take(10).map { kw ->
+                        async {
+                            runCatching { tmdb("/search/tv?query=${enc(kw)}&language=id-ID&page=${page + 1}") }.getOrNull()
+                        }
+                    }
+                } else emptyList()
+                discDef.await() to kwDefs.awaitAll()
+            }
             val seen = mutableSetOf<Int>()
             val out = mutableListOf<Movie>()
             fun add(obj: JSONObject) {
@@ -322,17 +346,12 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
                 val movie = toMovie(obj, "tv", Genre(101, "Anime"))
                 if (seen.add(movie.id)) out.add(movie)
             }
-            json.optJSONArray("results")?.let { arr ->
+            discoverJson?.optJSONArray("results")?.let { arr ->
                 for (i in 0 until arr.length()) arr.optJSONObject(i)?.let(::add)
             }
-            // The discover page is a popularity snapshot and can be thin (many titles
-            // have no stream); keyword searches keep the tab populated.
-            if (page < 2) {
-                for (kw in ANIME_KEYWORDS) {
-                    val res = tmdb("/search/tv?query=${enc(kw)}&language=id-ID&page=${page + 1}")
-                    val arr = res.optJSONArray("results") ?: continue
-                    for (i in 0 until minOf(arr.length(), 6)) arr.optJSONObject(i)?.let(::add)
-                }
+            for (res in kwResults) {
+                val arr = res?.optJSONArray("results") ?: continue
+                for (i in 0 until minOf(arr.length(), 6)) arr.optJSONObject(i)?.let(::add)
             }
             out
         }.getOrDefault(emptyList())
@@ -474,14 +493,9 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
                 if (found.isNotEmpty()) winner.complete(found)
             }
         }
-        val first = withTimeoutOrNull(6_000) { winner.await() }
+        val first = withTimeoutOrNull(3_800) { winner.await() }
         jobs.forEach { it.cancel() }
-        if (first != null) return@coroutineScope first
-        // Every key failed or timed out: retry the primary once — the API aborts
-        // intermittently (500 "This operation was aborted") and a second attempt often lands.
-        runCatching {
-            parseSources(vidora("$path?source=${SOURCE_KEYS.first()}")).orEmpty()
-        }.getOrDefault(emptyList())
+        first.orEmpty()
     }
 
     /**

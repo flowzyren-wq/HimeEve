@@ -22,3 +22,7 @@ e2e/node_modules/
 e2e/.e2e/
 e2e-artifacts/
 apk/
+__pycache__/
+*.pyc
+graphify-out/cache/
+.agents/skills/design-taste-frontend/assets/

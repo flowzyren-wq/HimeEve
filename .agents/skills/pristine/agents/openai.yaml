@@ -1,0 +1,6 @@
+interface:
+  display_name: "PRISTINE v2.0 UI/UX, Frontend & Humanizer"
+  short_description: "Autonomous anti-AI-slop design systems, multi-framework UI, accessible data-viz, EN/ID humanizer, and visual QA."
+  default_prompt: "Use $pristine to design, build, refactor, humanize, or audit this interface with verified tokens, accessibility, natural prose, and visual QA."
+policy:
+  allow_implicit_invocation: true

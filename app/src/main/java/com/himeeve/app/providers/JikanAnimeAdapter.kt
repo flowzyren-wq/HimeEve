@@ -67,6 +67,19 @@ object JikanAnimeAdapter : BaseRepository(), ProviderAdapter {
 
     override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
 
+    private val scheduleCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(
+        maxEntries = 10,
+        ttlMs = 30 * 60_000L
+    )
+
+    suspend fun fetchWeeklySchedule(day: String): List<Movie> = withContext(Dispatchers.IO) {
+        val cleanDay = day.trim().lowercase().ifBlank { "monday" }
+        scheduleCache.get(cleanDay)?.let { return@withContext it }
+        val result = fetchJikan("$JIKAN_BASE/schedules?filter=$cleanDay&sfw=true&limit=14")
+        if (result.isNotEmpty()) scheduleCache.put(cleanDay, result)
+        result
+    }
+
     suspend fun search(query: String, limit: Int = 20): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()

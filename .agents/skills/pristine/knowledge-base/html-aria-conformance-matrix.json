@@ -1,0 +1,697 @@
+{
+  "schema_version": "2.0.0",
+  "spec_sources": [
+    "W3C ARIA in HTML 1.0",
+    "W3C WAI-ARIA 1.2 / 1.3",
+    "WCAG 2.2 Level AA"
+  ],
+  "element_count": 44,
+  "attribute_count": 22,
+  "html_elements": [
+    {
+      "selector": "a[href]",
+      "implicit_aria_role": "link",
+      "permitted_explicit_roles": [
+        "button",
+        "checkbox",
+        "menuitem",
+        "menuitemcheckbox",
+        "menuitemradio",
+        "option",
+        " radio",
+        "switch",
+        "tab",
+        "treeitem"
+      ],
+      "accessible_name_from": "contents",
+      "natively_focusable": true,
+      "engineering_rule": "Never omit href on interactive links (`href='#'` is banned MF-01; use `<button>` for actions)."
+    },
+    {
+      "selector": "a:not([href])",
+      "implicit_aria_role": "generic",
+      "permitted_explicit_roles": [
+        "any"
+      ],
+      "accessible_name_from": "prohibited",
+      "natively_focusable": false,
+      "engineering_rule": "Placeholder anchor without href is not keyboard focusable; aria-label is prohibited unless a valid role is added."
+    },
+    {
+      "selector": "article",
+      "implicit_aria_role": "article",
+      "permitted_explicit_roles": [
+        "application",
+        "document",
+        "feed",
+        "main",
+        "none",
+        "presentation",
+        "region"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Self-contained composition (blog post, comment, product card); only add aria-label when distinguishing multiple articles."
+    },
+    {
+      "selector": "aside",
+      "implicit_aria_role": "complementary",
+      "permitted_explicit_roles": [
+        "feed",
+        "none",
+        "note",
+        "presentation",
+        "region",
+        "search"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Top-level landmark when not nested inside article/section/nav; label via aria-label when multiple `<aside>`s exist."
+    },
+    {
+      "selector": "button",
+      "implicit_aria_role": "button",
+      "permitted_explicit_roles": [
+        "checkbox",
+        "combobox",
+        "gridcell",
+        "link",
+        "menuitem",
+        "menuitemcheckbox",
+        "menuitemradio",
+        "option",
+        "radio",
+        "separator",
+        "slider",
+        "switch",
+        "tab",
+        "treeitem"
+      ],
+      "accessible_name_from": "contents",
+      "natively_focusable": true,
+      "engineering_rule": "Always declare explicit `type='button' | 'submit' | 'reset'` (default inside `<form>` is `submit`!). Never nest interactive controls inside `<button>`."
+    },
+    {
+      "selector": "caption",
+      "implicit_aria_role": "caption",
+      "permitted_explicit_roles": [
+        "none"
+      ],
+      "accessible_name_from": "prohibited",
+      "natively_focusable": false,
+      "engineering_rule": "First child of `<table>`; provides accessible table name natively."
+    },
+    {
+      "selector": "details",
+      "implicit_aria_role": "group",
+      "permitted_explicit_roles": [
+        "none"
+      ],
+      "accessible_name_from": "prohibited",
+      "natively_focusable": false,
+      "engineering_rule": "Native disclosure container; interactive trigger must be its `<summary>` first child."
+    },
+    {
+      "selector": "dialog",
+      "implicit_aria_role": "dialog",
+      "permitted_explicit_roles": [
+        "alertdialog"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Invoke via `.showModal()` for top-layer focus trapping, Escape dismissal, and inert background; requires `aria-labelledby`."
+    },
+    {
+      "selector": "div",
+      "implicit_aria_role": "generic",
+      "permitted_explicit_roles": [
+        "any"
+      ],
+      "accessible_name_from": "prohibited",
+      "natively_focusable": false,
+      "engineering_rule": "CRITICAL: `aria-label` and `aria-labelledby` are PROHIBITED by W3C ARIA 1.2/1.3 on `<div>` and `<span>` without an explicit landmark/widget `role`!"
+    },
+    {
+      "selector": "fieldset",
+      "implicit_aria_role": "group",
+      "permitted_explicit_roles": [
+        "none",
+        "presentation",
+        "radiogroup"
+      ],
+      "accessible_name_from": "author (via <legend>)",
+      "natively_focusable": false,
+      "engineering_rule": "Groups related inputs (checkboxes, radios, address fields) with `<legend>` as first child."
+    },
+    {
+      "selector": "figure",
+      "implicit_aria_role": "figure",
+      "permitted_explicit_roles": [
+        "none",
+        "presentation"
+      ],
+      "accessible_name_from": "author (via <figcaption>)",
+      "natively_focusable": false,
+      "engineering_rule": "Self-contained chart, diagram, or code listing paired with `<figcaption>`."
+    },
+    {
+      "selector": "footer",
+      "implicit_aria_role": "contentinfo (if body-scoped)",
+      "permitted_explicit_roles": [
+        "group",
+        "none",
+        "presentation"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Maps to `contentinfo` landmark ONLY when not nested inside `<article>`, `<aside>`, `<main>`, `<nav>`, or `<section>`."
+    },
+    {
+      "selector": "form",
+      "implicit_aria_role": "form",
+      "permitted_explicit_roles": [
+        "none",
+        "presentation",
+        "search"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Becomes a screen-reader landmark primarily when named via `aria-labelledby` or `aria-label`."
+    },
+    {
+      "selector": "h1..h6",
+      "implicit_aria_role": "heading",
+      "permitted_explicit_roles": [
+        "none",
+        "presentation",
+        "tab"
+      ],
+      "accessible_name_from": "contents",
+      "natively_focusable": false,
+      "engineering_rule": "Maintain sequential hierarchy (`h1 -> h2 -> h3`); never pick heading tag purely for font size."
+    },
+    {
+      "selector": "header",
+      "implicit_aria_role": "banner (if body-scoped)",
+      "permitted_explicit_roles": [
+        "group",
+        "none",
+        "presentation"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Maps to `banner` landmark ONLY at document scope; inside `<section>`/`<article>` it is generic."
+    },
+    {
+      "selector": "hr",
+      "implicit_aria_role": "separator",
+      "permitted_explicit_roles": [
+        "none",
+        "presentation"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Thematic break; non-interactive unless explicitly turned into a focusable window splitter (`tabindex='0' aria-valuenow`)."
+    },
+    {
+      "selector": "img[alt!='']",
+      "implicit_aria_role": "img",
+      "permitted_explicit_roles": [
+        "button",
+        "checkbox",
+        "link",
+        "menuitem",
+        "option",
+        "progressbar",
+        "radio",
+        "scrollbar",
+        "separator",
+        "slider",
+        "switch",
+        "tab",
+        "treeitem"
+      ],
+      "accessible_name_from": "author (alt)",
+      "natively_focusable": false,
+      "engineering_rule": "Concise informative `alt` describing content/function (omit redundant words `'image of'` / `'gambar dari'`)."
+    },
+    {
+      "selector": "img[alt='']",
+      "implicit_aria_role": "presentation",
+      "permitted_explicit_roles": [
+        "none"
+      ],
+      "accessible_name_from": "prohibited",
+      "natively_focusable": false,
+      "engineering_rule": "Empty `alt=''` cleanly hides purely decorative imagery from assistive technology."
+    },
+    {
+      "selector": "input[type='checkbox']",
+      "implicit_aria_role": "checkbox",
+      "permitted_explicit_roles": [
+        "button",
+        "menuitemcheckbox",
+        "option",
+        "switch"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "Sync `.indeterminate = true` / `aria-checked='mixed'` on parent bulk-select checkboxes."
+    },
+    {
+      "selector": "input[type='email']",
+      "implicit_aria_role": "textbox",
+      "permitted_explicit_roles": [
+        "combobox"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "Pair with `autocomplete='email'` and `font-size >= 16px` on mobile."
+    },
+    {
+      "selector": "input[type='number']",
+      "implicit_aria_role": "spinbutton",
+      "permitted_explicit_roles": [
+        "NONE"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "WARNING: Only use for quantities (`1..10`)! Never use for credit cards, ZIP/postal codes, phone numbers, or OTPs (use `type='text' inputmode='numeric'`)."
+    },
+    {
+      "selector": "input[type='password']",
+      "implicit_aria_role": "generic (password-masked)",
+      "permitted_explicit_roles": [
+        "NONE"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "Never block paste (`WCAG 3.3.8`); include accessible Show/Hide password `<button>`."
+    },
+    {
+      "selector": "input[type='radio']",
+      "implicit_aria_role": "radio",
+      "permitted_explicit_roles": [
+        "menuitemradio"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "Group related radios inside `<fieldset><legend>` sharing `name`."
+    },
+    {
+      "selector": "input[type='range']",
+      "implicit_aria_role": "slider",
+      "permitted_explicit_roles": [
+        "NONE"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "Provide human-readable `aria-valuetext` when raw number isn't self-explanatory."
+    },
+    {
+      "selector": "input[type='search']",
+      "implicit_aria_role": "searchbox",
+      "permitted_explicit_roles": [
+        "combobox"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "Wrap inside `<search>` or `<form role='search'>` landmark."
+    },
+    {
+      "selector": "input[type='text']",
+      "implicit_aria_role": "textbox",
+      "permitted_explicit_roles": [
+        "combobox",
+        "searchbox",
+        "spinbutton"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "Tune virtual keyboard via `inputmode='numeric' | 'decimal' | 'tel' | 'url'`."
+    },
+    {
+      "selector": "label",
+      "implicit_aria_role": "label (no direct ARIA role)",
+      "permitted_explicit_roles": [
+        "NONE"
+      ],
+      "accessible_name_from": "contents",
+      "natively_focusable": false,
+      "engineering_rule": "Bind explicitly via `for='input-id'` (preferred over implicit wrapping for Dragon NaturallySpeaking voice control compatibility!)."
+    },
+    {
+      "selector": "li",
+      "implicit_aria_role": "listitem",
+      "permitted_explicit_roles": [
+        "menuitem",
+        "menuitemcheckbox",
+        "menuitemradio",
+        "none",
+        "option",
+        "presentation",
+        "radio",
+        "separator",
+        "tab",
+        "treeitem"
+      ],
+      "accessible_name_from": "prohibited (unless widget role)",
+      "natively_focusable": false,
+      "engineering_rule": "Must be owned by `<ul>`, `<ol>`, or `<menu>`."
+    },
+    {
+      "selector": "main",
+      "implicit_aria_role": "main",
+      "permitted_explicit_roles": [
+        "NONE"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Exactly ONE visible non-inert `<main id='main-content'>` per document (`tabindex='-1'` optional for programmatic skip-link focus)."
+    },
+    {
+      "selector": "meter",
+      "implicit_aria_role": "meter",
+      "permitted_explicit_roles": [
+        "NONE"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": false,
+      "engineering_rule": "Use for bounded scalar gauges (disk usage `78%`, password strength)\u2014never use `<meter>` for task completion progress (use `<progress>`!)."
+    },
+    {
+      "selector": "nav",
+      "implicit_aria_role": "navigation",
+      "permitted_explicit_roles": [
+        "menu",
+        "menubar",
+        "none",
+        "presentation",
+        "tablist"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "When `>=2` `<nav>` elements exist (Primary, Sidebar, Breadcrumb, Pagination), each MUST have a distinct `aria-label`!"
+    },
+    {
+      "selector": "ol / ul",
+      "implicit_aria_role": "list",
+      "permitted_explicit_roles": [
+        "directory",
+        "group",
+        "listbox",
+        "menu",
+        "menubar",
+        "none",
+        "presentation",
+        "radiogroup",
+        "tablist",
+        "toolbar",
+        "tree"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Note: Safari VoiceOver removes `list` semantics when `list-style: none` is applied unless inside `<nav>` or explicit `role='list'` is kept!"
+    },
+    {
+      "selector": "output",
+      "implicit_aria_role": "status",
+      "permitted_explicit_roles": [
+        "any"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Implicit `aria-live='polite'` region ideal for live calculator/estimator results!"
+    },
+    {
+      "selector": "progress",
+      "implicit_aria_role": "progressbar",
+      "permitted_explicit_roles": [
+        "NONE"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": false,
+      "engineering_rule": "Omit `value` attribute only when genuinely indeterminate; switch to `0..100` determinate as soon as byte/row count is known."
+    },
+    {
+      "selector": "search",
+      "implicit_aria_role": "search",
+      "permitted_explicit_roles": [
+        "form",
+        "group",
+        "none",
+        "presentation",
+        "region"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "HTML5.3 native search landmark replacing `<div role='search'>`."
+    },
+    {
+      "selector": "section",
+      "implicit_aria_role": "region (ONLY if named!)",
+      "permitted_explicit_roles": [
+        "alert",
+        "alertdialog",
+        "application",
+        "banner",
+        "complementary",
+        "contentinfo",
+        "dialog",
+        "document",
+        "feed",
+        "log",
+        "main",
+        "marquee",
+        "navigation",
+        "none",
+        "note",
+        "presentation",
+        "search",
+        "status",
+        "tabpanel"
+      ],
+      "accessible_name_from": "author",
+      "natively_focusable": false,
+      "engineering_rule": "Unnamed `<section>` is just a generic `<div>`; name major page regions via `aria-labelledby='sec-h2'`, avoid naming 20 minor wrappers!"
+    },
+    {
+      "selector": "select",
+      "implicit_aria_role": "combobox (single) / listbox (multiple)",
+      "permitted_explicit_roles": [
+        "menu"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "Explicitly set `min-height: 44px; padding: 8px 12px; font-size: 16px` so Linux/mobile UA stylesheets never collapse control height."
+    },
+    {
+      "selector": "span",
+      "implicit_aria_role": "generic",
+      "permitted_explicit_roles": [
+        "any"
+      ],
+      "accessible_name_from": "prohibited",
+      "natively_focusable": false,
+      "engineering_rule": "CRITICAL: `aria-label` on a bare `<span>` is ignored/invalid! Add `role='img'` on icon spans only when meaningful, or `aria-hidden='true'` when decorative."
+    },
+    {
+      "selector": "summary",
+      "implicit_aria_role": "button (implicit host)",
+      "permitted_explicit_roles": [
+        "NONE"
+      ],
+      "accessible_name_from": "contents",
+      "natively_focusable": true,
+      "engineering_rule": "First child of `<details>`; do NOT nest a `<button>` inside `<summary>` (breaks click toggle!)."
+    },
+    {
+      "selector": "svg",
+      "implicit_aria_role": "graphics-document / img",
+      "permitted_explicit_roles": [
+        "img",
+        "none",
+        "presentation"
+      ],
+      "accessible_name_from": "author (<title> / aria-label)",
+      "natively_focusable": false,
+      "engineering_rule": "Decorative icon SVGs inside labeled buttons MUST set `aria-hidden='true' focusable='false'`; standalone data-viz SVGs set `role='img'` + `<title>`."
+    },
+    {
+      "selector": "table",
+      "implicit_aria_role": "table",
+      "permitted_explicit_roles": [
+        "grid",
+        "treegrid"
+      ],
+      "accessible_name_from": "author (<caption> / aria-label)",
+      "natively_focusable": false,
+      "engineering_rule": "Keep static/sortable data tables as native `table`\u2014only override to `role='grid'` if implementing full 2D Arrow-key cell focus!"
+    },
+    {
+      "selector": "td",
+      "implicit_aria_role": "cell",
+      "permitted_explicit_roles": [
+        "gridcell"
+      ],
+      "accessible_name_from": "contents",
+      "natively_focusable": false,
+      "engineering_rule": "Align numeric cells `text-align: end` with `font-variant-numeric: tabular-nums`."
+    },
+    {
+      "selector": "textarea",
+      "implicit_aria_role": "textbox (aria-multiline=true)",
+      "permitted_explicit_roles": [
+        "NONE"
+      ],
+      "accessible_name_from": "author (<label>)",
+      "natively_focusable": true,
+      "engineering_rule": "Allow vertical resize (`resize: vertical`, never `resize: none` unless auto-growing smoothly!)."
+    },
+    {
+      "selector": "th",
+      "implicit_aria_role": "columnheader / rowheader",
+      "permitted_explicit_roles": [
+        "columnheader",
+        "rowheader"
+      ],
+      "accessible_name_from": "contents",
+      "natively_focusable": false,
+      "engineering_rule": "Always specify `scope='col'` or `scope='row'`; place `<button>` *inside* `<th>` for sorting while keeping `aria-sort` on the `<th>` itself!"
+    }
+  ],
+  "aria_attributes": [
+    {
+      "attribute": "aria-activedescendant",
+      "value_type": "ID reference",
+      "valid_on_roles": "combobox, grid, listbox, menu, radiogroup, tablist, tree",
+      "engineering_rule": "Keeps DOM focus on composite container/input while delegating virtual assistive focus to child option ID."
+    },
+    {
+      "attribute": "aria-atomic",
+      "value_type": "true | false",
+      "valid_on_roles": "all elements (live regions)",
+      "engineering_rule": "When `true`, screen reader announces entire status node rather than only mutated text node."
+    },
+    {
+      "attribute": "aria-busy",
+      "value_type": "true | false",
+      "valid_on_roles": "all elements",
+      "engineering_rule": "Suppresses intermediate screen-reader announcements while async table/region updates; clear to `false` immediately on settle!"
+    },
+    {
+      "attribute": "aria-checked",
+      "value_type": "true | false | mixed",
+      "valid_on_roles": "checkbox, menuitemcheckbox, option, radio, switch",
+      "engineering_rule": "INVALID on standard `<button>` (use `aria-pressed` on toggle buttons, or `role='switch'` for switches!)."
+    },
+    {
+      "attribute": "aria-controls",
+      "value_type": "ID reference list",
+      "valid_on_roles": "button, combobox, tab, scrollbar",
+      "engineering_rule": "Identifies element(s) whose contents or presence are controlled by current widget."
+    },
+    {
+      "attribute": "aria-current",
+      "value_type": "page | step | location | date | time | true | false",
+      "valid_on_roles": "navigation links, breadcrumbs, steppers, calendar cells",
+      "engineering_rule": "Marks active route (`aria-current='page'`) or active wizard step (`aria-current='step'`)."
+    },
+    {
+      "attribute": "aria-describedby",
+      "value_type": "ID reference list",
+      "valid_on_roles": "all namable/focusable elements",
+      "engineering_rule": "Links helper hints and inline error messages (`id='email-hint email-err'`) read *after* label and role."
+    },
+    {
+      "attribute": "aria-disabled",
+      "value_type": "true | false",
+      "valid_on_roles": "interactive widgets",
+      "engineering_rule": "Marks control non-operable while keeping it focusable in Tab order so lock-reason tooltips remain keyboard accessible!"
+    },
+    {
+      "attribute": "aria-errormessage",
+      "value_type": "ID reference",
+      "valid_on_roles": "inputs / widgets with aria-invalid='true'",
+      "engineering_rule": "Note: `aria-describedby` still has broader cross-screen-reader support; pair `aria-invalid='true'` with `aria-describedby`."
+    },
+    {
+      "attribute": "aria-expanded",
+      "value_type": "true | false",
+      "valid_on_roles": "button, combobox, tab, treeitem, menuitem",
+      "engineering_rule": "Placed on the **trigger control** (NEVER on the collapsible panel itself!)."
+    },
+    {
+      "attribute": "aria-haspopup",
+      "value_type": "false | true | menu | listbox | tree | grid | dialog",
+      "valid_on_roles": "button, combobox, menuitem, slider, tab",
+      "engineering_rule": "Match exact popup role (`aria-haspopup='dialog'` for modals, `'menu'` for action menus\u2014`'true'` means `'menu'`!)."
+    },
+    {
+      "attribute": "aria-hidden",
+      "value_type": "true | false",
+      "valid_on_roles": "non-focused decorative elements",
+      "engineering_rule": "P0 BUG if placed on an element containing a focusable descendant (`button`/`a`/`input`)! Use HTML `inert` to hide both focus and semantics."
+    },
+    {
+      "attribute": "aria-invalid",
+      "value_type": "true | false | grammar | spelling",
+      "valid_on_roles": "input, select, textarea, combobox, slider",
+      "engineering_rule": "Only set `true` AFTER blur or submit validation fails\u2014never set `aria-invalid='true'` on untouched empty required fields on initial page load!"
+    },
+    {
+      "attribute": "aria-label",
+      "value_type": "string",
+      "valid_on_roles": "interactive widgets, landmarks, img, region",
+      "engineering_rule": "PROHIBITED on `div`, `span`, `p` with no role; when visible text exists, `aria-label` MUST start with the visible text (`WCAG 2.5.3`)."
+    },
+    {
+      "attribute": "aria-labelledby",
+      "value_type": "ID reference list",
+      "valid_on_roles": "landmarks, dialogs, widgets, groups",
+      "engineering_rule": "Highest-precedence accessible name; wins over `aria-label` and inner text, and can concatenate multiple IDs (`aria-labelledby='plan-pro price-pro'`)."
+    },
+    {
+      "attribute": "aria-live",
+      "value_type": "off | polite | assertive",
+      "valid_on_roles": "pre-mounted status containers",
+      "engineering_rule": "Use `polite` for 95% of status/toast updates; `assertive` strictly for urgent blocking errors."
+    },
+    {
+      "attribute": "aria-modal",
+      "value_type": "true | false",
+      "valid_on_roles": "dialog, alertdialog",
+      "engineering_rule": "Automatic when using native `<dialog>.showModal()`."
+    },
+    {
+      "attribute": "aria-pressed",
+      "value_type": "true | false | mixed",
+      "valid_on_roles": "button",
+      "engineering_rule": "Turns a `<button>` into a stateful toggle button (e.g., Mute, Pin, Bookmark)."
+    },
+    {
+      "attribute": "aria-rowcount / aria-rowindex",
+      "value_type": "integer (1-based)",
+      "valid_on_roles": "table, grid, treegrid / row",
+      "engineering_rule": "Mandatory on virtualized tables so screen readers announce `'Row 420 of 10,000'` accurately."
+    },
+    {
+      "attribute": "aria-selected",
+      "value_type": "true | false",
+      "valid_on_roles": "gridcell, option, row, tab, columnheader, rowheader, treeitem",
+      "engineering_rule": "INVALID on `<button>` or `<a class='nav-link'>` (use `aria-pressed` on toggle buttons and `aria-current='page'` on nav links!)."
+    },
+    {
+      "attribute": "aria-sort",
+      "value_type": "ascending | descending | none | other",
+      "valid_on_roles": "th[scope='col'], columnheader, rowheader",
+      "engineering_rule": "Placed on the `<th>` header cell, while keyboard click handling lives on the child `<button>` inside `<th>`."
+    },
+    {
+      "attribute": "aria-valuetext",
+      "value_type": "string",
+      "valid_on_roles": "slider, spinbutton, progressbar, meter",
+      "engineering_rule": "Provides human meaning (`'Medium \u2014 14 days retention'`) instead of raw numeric `2`."
+    }
+  ]
+}

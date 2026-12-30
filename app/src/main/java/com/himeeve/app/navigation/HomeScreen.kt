@@ -110,6 +110,7 @@ fun homescreen(
     val context = LocalContext.current
     val state = movieViewModel.state
     var showFilters by remember { mutableStateOf(false) }
+    var showScheduleSheet by remember { mutableStateOf(false) }
     var pendingFilterType by remember(state.filterType) { mutableStateOf(state.filterType) }
     var pendingGenreId by remember(state.selectedGenreId) { mutableIntStateOf(state.selectedGenreId) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -211,23 +212,47 @@ fun homescreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            item(key = "content_type") {
-                ContentTypeSwitcher(
-                    selected = state.contentType,
-                    onSelect = movieViewModel::onContentTypeChanged,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
-            }
-
-            item(key = "quick_categories") {
+            item(key = "top_controls_strip") {
                 val quickCats = listOf(0 to "Semua", 101 to "Anime", 103 to "Film", 102 to "Tokusatsu")
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    item(key = "compact_type_pill") {
+                        Surface(
+                            color = HimeEveSurface,
+                            shape = RoundedCornerShape(50),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.72f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                listOf(ContentType.MOVIES to "Film", ContentType.SERIES to "Serial").forEach { (type, label) ->
+                                    val selected = state.contentType == type
+                                    Surface(
+                                        onClick = { movieViewModel.onContentTypeChanged(type) },
+                                        shape = RoundedCornerShape(50),
+                                        color = if (selected) HimeEveAccent else Color.Transparent
+                                    ) {
+                                        Text(
+                                            label,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else HimeEveMuted,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     items(quickCats, key = { it.first }) { (gid, label) ->
                         FilterChip(
                             selected = state.selectedGenreId == gid,
@@ -236,48 +261,29 @@ fun homescreen(
                             colors = himeEveFilterChipColors()
                         )
                     }
-                }
-            }
 
-            item(key = "catalog_controls") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            when (state.filterType) {
-                                FilterType.DEFAULT -> "Pilihan terbaru"
-                                FilterType.BY_IMDB -> "Rating tertinggi"
-                                FilterType.BY_YEAR -> "Berdasarkan tahun"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = HimeEveInk
-                        )
-                        Text(
-                            if (state.selectedGenreId == 0) "Katalog playable dengan poster resmi" else state.genres.firstOrNull { it.id == state.selectedGenreId }?.title.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = HimeEveMuted
+                    item(key = "weekly_schedule_chip") {
+                        FilterChip(
+                            selected = false,
+                            onClick = { showScheduleSheet = true },
+                            leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp), tint = HimeEveAccent) },
+                            label = { Text("Jadwal Rilis", fontWeight = FontWeight.Medium) },
+                            colors = himeEveFilterChipColors()
                         )
                     }
-                    Surface(
-                        color = HimeEveSurface,
-                        shape = RoundedCornerShape(14.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.72f)),
-                        modifier = Modifier.clickable {
-                            pendingFilterType = state.filterType
-                            pendingGenreId = state.selectedGenreId
-                            showFilters = true
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Rounded.FilterList, contentDescription = null, tint = HimeEveInk, modifier = Modifier.size(16.dp))
-                            Text("Filter", color = HimeEveInk, style = MaterialTheme.typography.labelLarge)
-                        }
+
+                    item(key = "filter_sheet_chip") {
+                        FilterChip(
+                            selected = state.filterType != FilterType.DEFAULT || state.selectedGenreId !in setOf(0, 101, 102, 103),
+                            onClick = {
+                                pendingFilterType = state.filterType
+                                pendingGenreId = state.selectedGenreId
+                                showFilters = true
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("Filter") },
+                            colors = himeEveFilterChipColors()
+                        )
                     }
                 }
             }
@@ -295,9 +301,9 @@ fun homescreen(
             } else if (distinctMovies.isEmpty()) {
                 item(key = "empty_catalog") {
                     EmptyCatalog(
-                        title = if (state.error != null) "We couldn't load the catalogue" else "Nothing here yet",
-                        description = state.error ?: "Try changing the filters or check your connection.",
-                        actionLabel = "Try again",
+                        title = if (state.error != null) "Gagal memuat katalog" else "Belum ada judul",
+                        description = state.error ?: "Coba ubah filter atau periksa koneksi internetmu.",
+                        actionLabel = "Coba lagi",
                         onAction = movieViewModel::retryCatalog
                     )
                 }
@@ -310,8 +316,8 @@ fun homescreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("HIMEEVE PICK", style = MaterialTheme.typography.labelLarge, color = HimeEveAccent, letterSpacing = 1.2.sp)
-                                    Text("A few worth your evening", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                                    Text("PILIHAN HIMEEVE", style = MaterialTheme.typography.labelLarge, color = HimeEveAccent, letterSpacing = 1.2.sp)
+                                    Text("Rekomendasi terbaik untuk ditonton sekarang", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                                 }
                                 if (featuredPicks.size > 1) {
                                     Text("${pagerState.currentPage + 1} / ${featuredPicks.size}", style = MaterialTheme.typography.labelMedium, color = HimeEveMuted)
@@ -573,7 +579,7 @@ fun homescreen(
                     TextButton(onClick = {
                         pendingFilterType = FilterType.DEFAULT
                         pendingGenreId = 0
-                    }) { Text("Reset", color = HimeEveAccent) }
+                    }) { Text("Atur Ulang", color = HimeEveAccent) }
                 }
                 Text("Urutkan", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -602,6 +608,136 @@ fun homescreen(
             }
         }
     }
+
+    if (showScheduleSheet) {
+        WeeklyScheduleSheet(
+            onDismiss = { showScheduleSheet = false },
+            onSelectTitle = { movie ->
+                showScheduleSheet = false
+                movieViewModel.submitSearch(movie.title)
+                navController.navigate("Search screen")
+            }
+        )
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun WeeklyScheduleSheet(
+    onDismiss: () -> Unit,
+    onSelectTitle: (Movie) -> Unit
+) {
+    val days = remember {
+        listOf(
+            "monday" to "Senin",
+            "tuesday" to "Selasa",
+            "wednesday" to "Rabu",
+            "thursday" to "Kamis",
+            "friday" to "Jumat",
+            "saturday" to "Sabtu",
+            "sunday" to "Minggu"
+        )
+    }
+    val defaultDay = remember {
+        when (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)) {
+            java.util.Calendar.TUESDAY -> "tuesday"
+            java.util.Calendar.WEDNESDAY -> "wednesday"
+            java.util.Calendar.THURSDAY -> "thursday"
+            java.util.Calendar.FRIDAY -> "friday"
+            java.util.Calendar.SATURDAY -> "saturday"
+            java.util.Calendar.SUNDAY -> "sunday"
+            else -> "monday"
+        }
+    }
+    var selectedDay by remember { mutableStateOf(defaultDay) }
+    var scheduleItems by remember { mutableStateOf<List<Movie>>(emptyList()) }
+    var isLoadingSchedule by remember { mutableStateOf(true) }
+
+    LaunchedEffect(selectedDay) {
+        isLoadingSchedule = true
+        scheduleItems = runCatching {
+            com.himeeve.app.providers.JikanAnimeAdapter.fetchWeeklySchedule(selectedDay)
+        }.getOrDefault(emptyList())
+        isLoadingSchedule = false
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = HimeEveSurface) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Jadwal Rilis Mingguan", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                Text("Ketuk judul untuk langsung mencari sumber tontonannya", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+            }
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(days, key = { it.first }) { (dayKey, dayLabel) ->
+                    FilterChip(
+                        selected = selectedDay == dayKey,
+                        onClick = { selectedDay = dayKey },
+                        label = { Text(dayLabel, fontWeight = if (selectedDay == dayKey) FontWeight.SemiBold else FontWeight.Normal) },
+                        colors = himeEveFilterChipColors()
+                    )
+                }
+            }
+            when {
+                isLoadingSchedule -> Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = HimeEveAccent)
+                }
+                scheduleItems.isEmpty() -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                    Text("Jadwal tayang hari ini belum tersedia", color = HimeEveMuted, style = MaterialTheme.typography.bodyMedium)
+                }
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxWidth().height(340.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(scheduleItems, key = { "sched_${selectedDay}_${it.id}" }) { item ->
+                        Surface(
+                            onClick = { onSelectTitle(item) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = HimeEveSurfaceSoft,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                com.himeeve.app.ui.components.HimeEvePoster(
+                                    title = item.title,
+                                    posterUrl = item.image,
+                                    year = item.year,
+                                    category = "Anime",
+                                    type = item.type,
+                                    modifier = Modifier.width(52.dp).height(74.dp).clip(RoundedCornerShape(9.dp)),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(item.title, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        if (item.imdb > 0.0) {
+                                            Text("★ ${String.format("%.1f", item.imdb)}", color = HimeEveAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        }
+                                        if (item.episodeCount > 0) {
+                                            Text("${item.episodeCount} ep", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        item.status?.takeIf { it.isNotBlank() }?.let { st ->
+                                            Text(st, color = HimeEveMuted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                                Icon(Icons.Rounded.Search, contentDescription = "Cari sumber", tint = HimeEveAccent, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -614,21 +750,16 @@ private fun HomeHeader(
         modifier = Modifier
             .fillMaxWidth()
             .background(HimeEveBackground)
-            .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
+            .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)
     ) {
-        val compact = maxWidth < 430.dp
-        val veryCompact = maxWidth < 340.dp
-        val logoSize = when {
-            veryCompact -> 34.dp
-            compact -> 38.dp
-            else -> 44.dp
-        }
-        val actionSize = 46.dp
+        val compact = maxWidth < 380.dp
+        val logoSize = if (compact) 32.dp else 36.dp
+        val actionSize = 44.dp
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -657,7 +788,7 @@ private fun HomeHeader(
                         Icons.Rounded.MailOutline,
                         contentDescription = "Inbox",
                         tint = HimeEveInk,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
@@ -667,38 +798,43 @@ private fun HomeHeader(
                 modifier = Modifier.size(logoSize),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit
             )
-            Column(
-                modifier = Modifier.weight(1f).padding(start = 6.dp, end = 3.dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
+            Text(
+                "HIMEEVE",
+                style = MaterialTheme.typography.titleMedium,
+                color = HimeEveInk,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = if (compact) 15.sp else 17.sp,
+                maxLines = 1,
+                softWrap = false,
+                letterSpacing = 0.2.sp
+            )
+            Surface(
+                onClick = onOpenSearch,
+                modifier = Modifier.weight(1f).height(40.dp),
+                shape = RoundedCornerShape(50),
+                color = HimeEveSurface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.78f))
             ) {
-                Text(
-                    "HIMEEVE",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = HimeEveInk,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = if (compact) 17.sp else 20.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    letterSpacing = 0.15.sp
-                )
-                if (!compact) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.Search,
+                        contentDescription = "Cari Judul",
+                        tint = HimeEveMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Text(
-                        "Anime, Film & Tokusatsu",
-                        style = MaterialTheme.typography.bodySmall,
+                        if (compact) "Cari judul…" else "Cari anime, film, toku…",
                         color = HimeEveMuted,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
-                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            HeaderAction(
-                Icons.Rounded.Search,
-                "Cari Judul",
-                onOpenSearch,
-                actionSize
-            )
         }
     }
 }
@@ -861,10 +997,10 @@ private fun RecommendedForYouSection(
             modifier = Modifier.padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text("Recommended for you", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+            Text("Direkomendasikan untukmu", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
             Text(
-                lastWatched?.let { "Because you watched ${it.title}" }
-                    ?: "A personal row built around the genres you watch",
+                lastWatched?.let { "Karena kamu menonton ${it.title}" }
+                    ?: "Daftar khusus berdasarkan genre yang sering kamu tonton",
                 style = MaterialTheme.typography.bodySmall,
                 color = HimeEveMuted,
                 maxLines = 2,
@@ -892,20 +1028,20 @@ private fun RecommendedForYouSection(
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
                         Text(
                             when {
-                                lastWatched == null -> "Start watching to personalize this row"
-                                isLoading -> "Finding titles for you"
-                                lastWatched.genres.isEmpty() -> "No genre information available yet"
-                                else -> "No similar titles found yet"
+                                lastWatched == null -> "Mulai menonton untuk personalisasi"
+                                isLoading -> "Mencari judul yang cocok"
+                                lastWatched.genres.isEmpty() -> "Informasi genre belum tersedia"
+                                else -> "Belum ada judul serupa"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             color = HimeEveInk
                         )
                         Text(
                             when {
-                                lastWatched == null -> "Play a movie or an episode and we’ll recommend titles with matching genres."
-                                isLoading -> "We’re checking movies and series with similar genres."
-                                lastWatched.genres.isEmpty() -> "This title has no genre tags, so we can’t build a reliable match."
-                                else -> "Try again after the catalogue has more titles in these genres."
+                                lastWatched == null -> "Putar film atau episode dan kami akan merekomendasikan judul dengan genre serupa."
+                                isLoading -> "Menelusuri film dan serial dengan genre yang mirip."
+                                lastWatched.genres.isEmpty() -> "Judul ini belum memiliki tag genre untuk dicocokkan."
+                                else -> "Coba lagi nanti setelah katalog memiliki lebih banyak judul di genre ini."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = HimeEveMuted

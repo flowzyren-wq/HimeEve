@@ -1,0 +1,7 @@
+---
+description: Activate PRISTINE v2.0 UI/UX, Anti-AI-Slop, Multi-Framework Frontend, Accessible Data-Viz, Bilingual EN/ID Humanizer, and Visual QA workflow when creating, refactoring, or auditing interfaces and technical UX copy.
+globs: "**/*.{html,css,scss,tsx,jsx,vue,svelte,astro,kt,swift,md}"
+alwaysApply: false
+---
+
+When working on UI/UX, frontend components, charts, mobile screens, or user-facing microcopy/docs, load the canonical PRISTINE orchestrator (`SKILL.md`) and only the 2–6 task-relevant modules mapped in `SKILL.md` Section 2. Follow the 8-stage workflow (`core/end-to-end-workflows.md`), enforce `[MUST]` thresholds (`>=4.5:1` text contrast, `0px` overflow across `320px–1440px`, `:focus-visible`, `prefers-reduced-motion`), and eliminate both visual AI slop and robotic EN/ID prose.

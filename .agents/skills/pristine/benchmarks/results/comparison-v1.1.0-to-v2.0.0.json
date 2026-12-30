@@ -1,0 +1,108 @@
+{
+  "baseline_version": "1.1.0",
+  "candidate_version": "2.0.0",
+  "baseline_mean_score": 75.0,
+  "candidate_mean_score": 100.0,
+  "mean_delta": 25.0,
+  "improved_tasks": 3,
+  "regressed_tasks": 0,
+  "decision": "ACCEPT",
+  "tasks": [
+    {
+      "id": "BM-01",
+      "name": "Generic Landing Page Redesign",
+      "baseline_score": 100.0,
+      "candidate_score": 100.0,
+      "delta": 0.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-02",
+      "name": "Professional SaaS Dashboard",
+      "baseline_score": 100.0,
+      "candidate_score": 100.0,
+      "delta": 0.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-03",
+      "name": "Complex Settings Interface",
+      "baseline_score": 100.0,
+      "candidate_score": 100.0,
+      "delta": 0.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-04",
+      "name": "Responsive Mobile & Adaptive UI",
+      "baseline_score": 100.0,
+      "candidate_score": 100.0,
+      "delta": 0.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-05",
+      "name": "Entertainment Application Interface",
+      "baseline_score": 100.0,
+      "candidate_score": 100.0,
+      "delta": 0.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-06",
+      "name": "Screenshot-to-Implementation Task",
+      "baseline_score": 100.0,
+      "candidate_score": 100.0,
+      "delta": 0.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-07",
+      "name": "Existing UI Refinement Task",
+      "baseline_score": 100.0,
+      "candidate_score": 100.0,
+      "delta": 0.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-08",
+      "name": "Accessibility Correction Task",
+      "baseline_score": 100.0,
+      "candidate_score": 100.0,
+      "delta": 0.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-09",
+      "name": "Motion & Interaction Refinement",
+      "baseline_score": 100.0,
+      "candidate_score": 100.0,
+      "delta": 0.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-10",
+      "name": "Bilingual Humanized FinTech Checkout",
+      "baseline_score": 0,
+      "candidate_score": 100.0,
+      "delta": 100.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-11",
+      "name": "CVD-Safe Telemetry & Data-Viz UI",
+      "baseline_score": 0,
+      "candidate_score": 100.0,
+      "delta": 100.0,
+      "candidate_gate": "PASS"
+    },
+    {
+      "id": "BM-12",
+      "name": "AI-Native Cited Diff Review Studio",
+      "baseline_score": 0,
+      "candidate_score": 100.0,
+      "delta": 100.0,
+      "candidate_gate": "PASS"
+    }
+  ]
+}

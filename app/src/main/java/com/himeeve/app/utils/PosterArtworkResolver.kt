@@ -1,7 +1,12 @@
 package com.himeeve.app.utils
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.MediaType.Companion.toMediaType
@@ -10,7 +15,6 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 data class ResolvedArtwork(
@@ -27,17 +31,15 @@ data class ResolvedArtwork(
  * Strictly validates title + year proximity so posters are never swapped onto the wrong title.
  */
 object PosterArtworkResolver {
-    private const val UA = "HimeEve/1.3 (https://github.com/flowzyren-wq/HimeEve)"
+    private const val UA = "HimeEve/1.7 (https://github.com/flowzyren-wq/HimeEve)"
 
-    private val client by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(7, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .build()
-    }
+    private val client: OkHttpClient
+        get() = com.himeeve.app.network.HimeEveHttpClient.fastProbeClient
 
     private val cache = ConcurrentHashMap<String, ResolvedArtwork>()
-    private val missCache = ConcurrentHashMap<String, Boolean>()
+    private val missCache = ConcurrentHashMap<String, Long>()
+    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<ResolvedArtwork?>>()
+    private const val MISS_TTL_MS = 5L * 60 * 1000
 
     private val LOW_QUALITY_THUMB_REGEX = Regex(
         pattern = "(archive\\.org/services/img|__ia_thumb|\\.webm\\.jpg|\\.ogv\\.jpg|startup_screen|_thumb\\.jpg\\?.*video|tile\\.loc\\.gov/storage-services/.*\\.gif$|dmcdn\\.net/|/lazy-static/thumbnails/|/static/thumbnails/|animegg-logo)",
@@ -67,8 +69,7 @@ object PosterArtworkResolver {
 
     /**
      * Attempts to resolve an official vertical portrait poster matching [title] and [year] strictly.
-     * Order: AniList -> Jikan (MAL) -> Kitsu (anime), TVMaze -> AniList -> Jikan (tokusatsu/series),
-     * Cinemeta -> AniList -> Jikan -> Wikipedia (films).
+     * Queries category-prioritized providers concurrently and coalesces duplicate in-flight lookups.
      */
     suspend fun resolveOfficialPoster(
         title: String,
@@ -80,40 +81,59 @@ object PosterArtworkResolver {
         if (variants.isEmpty()) return@withContext null
         val key = cacheKey(variants.first(), year)
         cache[key]?.let { return@withContext it }
-        if (missCache.containsKey(key)) return@withContext null
+        missCache[key]?.let { exp ->
+            if (System.currentTimeMillis() < exp) return@withContext null else missCache.remove(key)
+        }
 
-        val cat = category.lowercase()
-        var resolved: ResolvedArtwork? = null
-        for (variant in variants) {
-            resolved = when {
-                cat.contains("anime") || cat.contains("animasi") ->
-                    resolveFromAniList(variant, year)
-                        ?: resolveFromJikan(variant, year)
-                        ?: resolveFromKitsu(variant, year)
-                        ?: resolveFromCinemeta(variant, year)
-                cat.contains("tokusatsu") || type == "serie" ->
-                    resolveFromTvMaze(variant, year)
-                        ?: resolveFromCinemeta(variant, year)
-                        ?: resolveFromAniList(variant, year)
-                        ?: resolveFromJikan(variant, year)
-                else ->
-                    resolveFromCinemeta(variant, year)
-                        ?: resolveFromAniList(variant, year)
-                        ?: resolveFromJikan(variant, year)
-                        ?: resolveFromTvMaze(variant, year)
+        val created = CompletableDeferred<ResolvedArtwork?>()
+        val existing = inFlight.putIfAbsent(key, created)
+        if (existing != null) {
+            return@withContext runCatching { existing.await() }.getOrNull()
+        }
+
+        try {
+            val cat = category.lowercase()
+            val primaryVariant = variants.first()
+            val resolved: ResolvedArtwork? = withTimeoutOrNull(4_500L) {
+                coroutineScope {
+                    val probes = when {
+                        cat.contains("anime") || cat.contains("animasi") -> listOf(
+                            async { resolveFromAniList(primaryVariant, year) },
+                            async { resolveFromJikan(primaryVariant, year) },
+                            async { resolveFromKitsu(primaryVariant, year) }
+                        )
+                        cat.contains("tokusatsu") || type == "serie" -> listOf(
+                            async { resolveFromTvMaze(primaryVariant, year) },
+                            async { resolveFromCinemeta(primaryVariant, year) },
+                            async { resolveFromAniList(primaryVariant, year) }
+                        )
+                        else -> listOf(
+                            async { resolveFromCinemeta(primaryVariant, year) },
+                            async { resolveFromAniList(primaryVariant, year) },
+                            async { resolveFromTvMaze(primaryVariant, year) }
+                        )
+                    }
+                    probes.awaitAll().firstOrNull { it != null && !isLowQualityVideoThumbnail(it.posterUrl) }
+                        ?: variants.drop(1).firstNotNullOfOrNull { alt ->
+                            resolveFromAniList(alt, year) ?: resolveFromCinemeta(alt, year)
+                        }
+                        ?: resolveFromWikipedia(primaryVariant)
+                }
             }
-            if (resolved != null) break
-        }
-        if (resolved == null) {
-            resolved = resolveFromWikipedia(variants.first())
-        }
 
-        if (resolved != null && !isLowQualityVideoThumbnail(resolved.posterUrl)) {
-            cache[key] = resolved
-            resolved
-        } else {
-            missCache[key] = true
+            val valid = resolved?.takeIf { !isLowQualityVideoThumbnail(it.posterUrl) }
+            if (valid != null) {
+                cache[key] = valid
+            } else {
+                missCache[key] = System.currentTimeMillis() + MISS_TTL_MS
+            }
+            created.complete(valid)
+            valid
+        } catch (t: Throwable) {
+            created.complete(null)
             null
+        } finally {
+            inFlight.remove(key, created)
         }
     }
 

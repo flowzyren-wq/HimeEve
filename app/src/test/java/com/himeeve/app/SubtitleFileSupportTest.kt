@@ -94,4 +94,22 @@ Hello
         assertFalse(SubtitleFileSupport.isSupportedFontFileName("font.woff"))
         assertFalse(SubtitleFileSupport.isSupportedFontFileName("subtitle.srt"))
     }
+
+    @Test
+    fun shiftsSrtTimestampsAndClampsNegativeAtZero() {
+        val srt = """1
+00:00:01,000 --> 00:00:03,500
+Halo HimeEve
+
+2
+00:00:00,200 --> 00:00:02,000
+Awal
+"""
+        val plus = SubtitleFileSupport.shiftSubtitleText(srt, androidx.media3.common.MimeTypes.APPLICATION_SUBRIP, 500L)
+        assertTrue(plus.contains("00:00:01,500 --> 00:00:04,000"))
+
+        val minus = SubtitleFileSupport.shiftSubtitleText(srt, androidx.media3.common.MimeTypes.APPLICATION_SUBRIP, -500L)
+        assertTrue(minus.contains("00:00:00,500 --> 00:00:03,000"))
+        assertTrue(minus.contains("00:00:00,000 --> 00:00:01,500"))
+    }
 }

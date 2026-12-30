@@ -195,9 +195,9 @@ fun TvHomeScreen(movieViewModel: MovieViewModel, navController: NavHostControlle
                             overflow = TextOverflow.Ellipsis
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TvActionButton("View details", onClick = { navController.openTvDetailsScreen(hero) }, primary = true)
+                            TvActionButton("Lihat Detail", onClick = { navController.openTvDetailsScreen(hero) }, primary = true)
                             TvActionButton(
-                                "Play",
+                                "Putar",
                                 onClick = {
                                     val source = hero.sources.firstOrNull { it.url.startsWith("http", true) }
                                     if (source != null) {
@@ -211,9 +211,9 @@ fun TvHomeScreen(movieViewModel: MovieViewModel, navController: NavHostControlle
                     }
                 }
             } else if (state.isLoading) {
-                LoadingPanel("Loading your catalogue…")
+                LoadingPanel("Memuat katalog…")
             } else if (state.error != null) {
-                EmptyPanel("We couldn't load the catalogue", state.error ?: "Check your connection and try again.", "Try again") {
+                EmptyPanel("Gagal memuat katalog", state.error ?: "Periksa koneksi internetmu dan coba lagi.", "Coba lagi") {
                     movieViewModel.retryCatalog()
                 }
             }
@@ -222,20 +222,20 @@ fun TvHomeScreen(movieViewModel: MovieViewModel, navController: NavHostControlle
         item(key = "tv_browse_controls") {
             Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextTvSection("Browse")
+                    TextTvSection("Jelajahi")
                     Spacer(Modifier.weight(1f))
-                    TvChoice("Movies", state.contentType == ContentType.MOVIES) { movieViewModel.onContentTypeChanged(ContentType.MOVIES) }
-                    TvChoice("Series", state.contentType == ContentType.SERIES) { movieViewModel.onContentTypeChanged(ContentType.SERIES) }
+                    TvChoice("Film", state.contentType == ContentType.MOVIES) { movieViewModel.onContentTypeChanged(ContentType.MOVIES) }
+                    TvChoice("Serial", state.contentType == ContentType.SERIES) { movieViewModel.onContentTypeChanged(ContentType.SERIES) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Sort", color = TvMuted, fontSize = 13.sp)
-                    TvChoice("Latest", state.filterType == FilterType.DEFAULT) { movieViewModel.onFilterTypeSelected(FilterType.DEFAULT) }
+                    Text("Urutkan", color = TvMuted, fontSize = 13.sp)
+                    TvChoice("Terbaru", state.filterType == FilterType.DEFAULT) { movieViewModel.onFilterTypeSelected(FilterType.DEFAULT) }
                     TvChoice("IMDb", state.filterType == FilterType.BY_IMDB) { movieViewModel.onFilterTypeSelected(FilterType.BY_IMDB) }
-                    TvChoice("Year", state.filterType == FilterType.BY_YEAR) { movieViewModel.onFilterTypeSelected(FilterType.BY_YEAR) }
+                    TvChoice("Tahun", state.filterType == FilterType.BY_YEAR) { movieViewModel.onFilterTypeSelected(FilterType.BY_YEAR) }
                 }
                 if (state.genres.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-                        item { TvChoice("All genres", state.selectedGenreId == 0) { movieViewModel.onGenreSelected(0) } }
+                        item { TvChoice("Semua Genre", state.selectedGenreId == 0) { movieViewModel.onGenreSelected(0) } }
                         items(state.genres, key = { it.id }) { genre ->
                             TvChoice(genre.title, state.selectedGenreId == genre.id) { movieViewModel.onGenreSelected(genre.id) }
                         }
@@ -247,8 +247,8 @@ fun TvHomeScreen(movieViewModel: MovieViewModel, navController: NavHostControlle
         if (recommendations.isNotEmpty()) {
             item(key = "tv_recommendations") {
                 TvMovieRow(
-                    title = "Recommended for you",
-                    subtitle = state.lastWatchedMovie?.let { "Because you watched ${it.title}" } ?: "Picked from your viewing tastes",
+                    title = "Direkomendasikan untukmu",
+                    subtitle = state.lastWatchedMovie?.let { "Karena kamu menonton ${it.title}" } ?: "Dipilih berdasarkan minat tontonanmu",
                     movies = recommendations,
                     onOpen = navController::openTvDetailsScreen
                 )
@@ -256,23 +256,23 @@ fun TvHomeScreen(movieViewModel: MovieViewModel, navController: NavHostControlle
         }
         item(key = "tv_latest") {
             TvMovieRow(
-                title = if (state.contentType == ContentType.MOVIES) "Freshly added" else "New series",
-                subtitle = "Recently added to HimeEve",
+                title = if (state.contentType == ContentType.MOVIES) "Baru ditambahkan" else "Serial terbaru",
+                subtitle = "Koleksi terbaru di HimeEve",
                 movies = recent,
                 onOpen = navController::openTvDetailsScreen
             )
         }
         if (topRated.isNotEmpty()) {
             item(key = "tv_top_rated") {
-                TvMovieRow("Top rated", "Highly rated picks from the catalogue", topRated, navController::openTvDetailsScreen)
+                TvMovieRow("Rating tertinggi", "Pilihan terbaik berdasarkan rating", topRated, navController::openTvDetailsScreen)
             }
         }
         item(key = "tv_more") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 when {
-                    state.isLoading -> LoadingPanel("Loading more titles…", Modifier.width(380.dp))
-                    !state.isEndReached -> TvActionButton("Load more", onClick = movieViewModel::loadNextItems)
-                    state.error != null -> TvActionButton("Retry", onClick = movieViewModel::retryCatalog)
+                    state.isLoading -> LoadingPanel("Memuat lebih banyak…", Modifier.width(380.dp))
+                    !state.isEndReached -> TvActionButton("Muat lebih banyak", onClick = movieViewModel::loadNextItems)
+                    state.error != null -> TvActionButton("Coba lagi", onClick = movieViewModel::retryCatalog)
                 }
             }
         }
@@ -286,21 +286,26 @@ private fun TextTvEyebrow(text: String) {
 
 @Composable
 private fun TextTvSection(text: String) {
-    androidx.compose.material3.Text(text, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    androidx.compose.material3.Text(text, color = TvInk, fontSize = 22.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
 internal fun TvChoice(label: String, selected: Boolean, onClick: () -> Unit) {
-    androidx.compose.material3.Surface(onClick = onClick) {
+    androidx.compose.material3.Surface(onClick = onClick, color = Color.Transparent) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (selected) Color(0xFFFFF0E3) else Color(0xFFEEF0F4))
-                .border(1.dp, if (selected) TvAccent.copy(alpha = 0.72f) else Color(0xFF2E3745), RoundedCornerShape(50))
+                .background(if (selected) Color(0xFFFFF0E3) else TvPanelSoft)
+                .border(1.dp, if (selected) TvAccent.copy(alpha = 0.85f) else Color(0xFFD5DAE2), RoundedCornerShape(50))
                 .padding(horizontal = 15.dp, vertical = 9.dp),
             contentAlignment = Alignment.Center
         ) {
-            androidx.compose.material3.Text(label, color = if (selected) Color.White else TvMuted, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+            androidx.compose.material3.Text(
+                label,
+                color = if (selected) TvAccent else TvInk,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
         }
     }
 }
@@ -309,15 +314,15 @@ internal fun TvChoice(label: String, selected: Boolean, onClick: () -> Unit) {
 fun TvSearchScreen(movieViewModel: MovieViewModel, navController: NavHostController) {
     val state = movieViewModel.state
     val context = LocalContext.current
-    var selectedType by rememberSaveable { mutableStateOf("All") }
+    var selectedType by rememberSaveable { mutableStateOf("Semua") }
     val fieldRequester = remember { FocusRequester() }
     var searchFieldFocused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val results = remember(state.searchResults, selectedType) {
         state.searchResults.filter { poster ->
             when (selectedType) {
-                "Movies" -> poster.type == "movie"
-                "Series" -> poster.type == "serie"
+                "Film" -> poster.type == "movie"
+                "Serial" -> poster.type == "serie"
                 else -> true
             }
         }.map { it.toMovie() }
@@ -332,17 +337,17 @@ fun TvSearchScreen(movieViewModel: MovieViewModel, navController: NavHostControl
         modifier = Modifier.fillMaxSize().padding(start = 42.dp, end = 40.dp, top = 38.dp, bottom = 30.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        TvPageHeader("Discover", "Search the movie and series catalogue")
+        TvPageHeader("Cari", "Temukan film, anime, dan tokusatsu")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .height(62.dp)
                     .clip(RoundedCornerShape(15.dp))
-                    .background(Color.White)
+                    .background(TvPanel)
                     .border(
                         width = if (searchFieldFocused) 2.dp else 1.dp,
-                        color = if (searchFieldFocused) TvAccent else Color(0xFF465162),
+                        color = if (searchFieldFocused) TvAccent else Color(0xFFD5DAE2),
                         shape = RoundedCornerShape(15.dp)
                     )
                     .padding(horizontal = 18.dp),
@@ -352,50 +357,57 @@ fun TvSearchScreen(movieViewModel: MovieViewModel, navController: NavHostControl
                     Icon(Icons.Rounded.Search, contentDescription = null, tint = TvMuted, modifier = Modifier.size(24.dp))
                     Box(Modifier.weight(1f)) {
                         if (state.searchQuery.isBlank()) {
-                            androidx.compose.material3.Text("Search movies and TV series…", color = Color(0xFF7F899A), fontSize = 17.sp)
+                            androidx.compose.material3.Text("Cari film, anime, atau serial…", color = TvMuted, fontSize = 17.sp)
                         }
                         BasicTextField(
                             value = state.searchQuery,
                             onValueChange = movieViewModel::onSearchQueryChanged,
                             modifier = Modifier.fillMaxWidth().focusRequester(fieldRequester).onFocusChanged { searchFieldFocused = it.isFocused },
                             singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 18.sp),
+                            textStyle = TextStyle(color = TvInk, fontSize = 18.sp),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() })
+                            keyboardActions = KeyboardActions(onSearch = {
+                                movieViewModel.submitSearch(state.searchQuery)
+                                keyboard?.hide()
+                            })
                         )
                     }
                 }
             }
-            TvActionButton("Search", onClick = { keyboard?.hide() }, primary = true)
+            TvActionButton("Cari", onClick = {
+                movieViewModel.submitSearch(state.searchQuery)
+                keyboard?.hide()
+            }, primary = true)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Show", color = TvMuted, fontSize = 13.sp)
-            TvChoice("All", selectedType == "All") { selectedType = "All" }
-            TvChoice("Movies", selectedType == "Movies") { selectedType = "Movies" }
-            TvChoice("Series", selectedType == "Series") { selectedType = "Series" }
+            Text("Tampilkan", color = TvMuted, fontSize = 13.sp)
+            TvChoice("Semua", selectedType == "Semua") { selectedType = "Semua" }
+            TvChoice("Film", selectedType == "Film") { selectedType = "Film" }
+            TvChoice("Serial", selectedType == "Serial") { selectedType = "Serial" }
             Spacer(Modifier.weight(1f))
             androidx.compose.material3.Text(
                 when {
-                    state.isSearchLoading -> "Searching…"
-                    state.searchQuery.isBlank() -> "Start typing to find a title"
-                    else -> "${results.size} results"
+                    state.isSearchLoading && results.isEmpty() -> "Mencari…"
+                    state.isSearchLoading -> "${results.size} hasil (memuat sumber lain…)"
+                    state.searchQuery.isBlank() -> "Ketik judul untuk mulai mencari"
+                    else -> "${results.size} hasil"
                 },
                 color = TvMuted,
                 fontSize = 13.sp
             )
         }
         when {
-            state.isSearchLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("Searching catalogue…", color = TvMuted) }
-            state.searchError != null -> EmptyPanel("Search failed", state.searchError ?: "Please try again.", "Try again") { movieViewModel.onSearchQueryChanged(state.searchQuery) }
+            state.isSearchLoading && results.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.Text("Mencari di seluruh sumber…", color = TvMuted) }
+            state.searchError != null -> EmptyPanel("Pencarian gagal", state.searchError ?: "Silakan coba lagi.", "Coba lagi") { movieViewModel.submitSearch(state.searchQuery) }
             state.searchQuery.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Search, contentDescription = null, tint = TvAccent, modifier = Modifier.size(42.dp))
-                    androidx.compose.material3.Text("Find something worth watching", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                    androidx.compose.material3.Text("Select the search field to open your TV keyboard.", color = TvMuted, fontSize = 14.sp)
+                    androidx.compose.material3.Text("Temukan tontonan favoritmu", color = TvInk, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                    androidx.compose.material3.Text("Pilih kolom pencarian untuk membuka keyboard TV.", color = TvMuted, fontSize = 14.sp)
                 }
             }
             results.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Text("No titles found for “${state.searchQuery}”", color = TvMuted, fontSize = 18.sp)
+                androidx.compose.material3.Text("Tidak ada hasil untuk “${state.searchQuery}”", color = TvMuted, fontSize = 18.sp)
             }
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -425,19 +437,19 @@ fun TvLibraryScreen(movieViewModel: MovieViewModel, navController: NavHostContro
     LaunchedEffect(Unit) { movieViewModel.loadWatchlist(context); collections = CustomCollectionManager.getCollections(context) }
 
     Column(Modifier.fillMaxSize().padding(start = 42.dp, end = 40.dp, top = 38.dp, bottom = 30.dp)) {
-        TvPageHeader("Your library", "Keep your saved films and custom collections together")
+        TvPageHeader("Koleksi Anda", "Simpan film dan daftar putar khusus dalam satu tempat")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            TvChoice("Watchlist", selectedTab == "Watchlist") { selectedTab = "Watchlist" }
-            TvChoice("Collections", selectedTab == "Collections") { selectedTab = "Collections" }
+            TvChoice("Daftar Tonton", selectedTab == "Watchlist") { selectedTab = "Watchlist" }
+            TvChoice("Koleksi", selectedTab == "Collections") { selectedTab = "Collections" }
             Spacer(Modifier.weight(1f))
-            if (selectedTab == "Collections") TvActionButton("New collection", onClick = { newCollectionName = ""; showCreateDialog = true }, primary = true)
+            if (selectedTab == "Collections") TvActionButton("Koleksi Baru", onClick = { newCollectionName = ""; showCreateDialog = true }, primary = true)
         }
         if (selectedTab == "Watchlist") {
             val movies = state.watchlistMovies.filter { it.type == "movie" }
             val series = state.watchlistMovies.filter { it.type == "serie" }
             if (state.watchlistMovies.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyPanel("Your watchlist is empty", "Open a title and choose Add to watchlist to save it here.", "Discover titles") {
+                    EmptyPanel("Daftar tontonan masih kosong", "Buka judul lalu pilih Tambah ke Daftar Tonton untuk menyimpannya di sini.", "Cari Judul") {
                         navController.navigate("tv/search") { launchSingleTop = true }
                     }
                 }
@@ -447,14 +459,14 @@ fun TvLibraryScreen(movieViewModel: MovieViewModel, navController: NavHostContro
                     contentPadding = PaddingValues(top = 20.dp, bottom = 35.dp),
                     verticalArrangement = Arrangement.spacedBy(27.dp)
                 ) {
-                    item { TvMovieRow("Movies", movies = movies, onOpen = navController::openTvDetailsScreen) }
-                    item { TvMovieRow("Series", movies = series, onOpen = navController::openTvDetailsScreen) }
+                    item { TvMovieRow("Film", movies = movies, onOpen = navController::openTvDetailsScreen) }
+                    item { TvMovieRow("Serial & Anime", movies = series, onOpen = navController::openTvDetailsScreen) }
                 }
             }
         } else {
             if (collections.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyPanel("Create your first collection", "Make a list for movie nights, favourites or anything you want.", "Create collection") {
+                    EmptyPanel("Buat koleksi pertamamu", "Kelompokkan judul untuk malam minggu, anime favorit, atau daftar tonton.", "Buat Koleksi") {
                         newCollectionName = ""
                         showCreateDialog = true
                     }
@@ -479,23 +491,23 @@ fun TvLibraryScreen(movieViewModel: MovieViewModel, navController: NavHostContro
                 modifier = Modifier.width(520.dp).clip(RoundedCornerShape(22.dp)).background(TvPanel).padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                androidx.compose.material3.Text("New collection", color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+                androidx.compose.material3.Text("Koleksi Baru", color = TvInk, style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
                 BasicTextField(
                     value = newCollectionName,
                     onValueChange = { newCollectionName = it.take(36) },
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF252E3C), RoundedCornerShape(11.dp)).padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().background(TvPanelSoft, RoundedCornerShape(11.dp)).padding(16.dp),
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 17.sp)
+                    textStyle = TextStyle(color = TvInk, fontSize = 17.sp)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvActionButton("Cancel", onClick = { showCreateDialog = false })
-                    TvActionButton("Create", primary = true, onClick = {
+                    TvActionButton("Batal", onClick = { showCreateDialog = false })
+                    TvActionButton("Buat", primary = true, onClick = {
                         val created = CustomCollectionManager.createCollection(context, newCollectionName)
                         if (created != null) {
                             collections = CustomCollectionManager.getCollections(context)
                             showCreateDialog = false
                         } else {
-                            Toast.makeText(context, "Name is empty or already used.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Nama kosong atau sudah dipakai.", Toast.LENGTH_SHORT).show()
                         }
                     }, enabled = newCollectionName.isNotBlank())
                 }
@@ -517,20 +529,20 @@ fun TvCollectionScreen(collectionId: String, navController: NavHostController) {
     Column(Modifier.fillMaxSize().padding(start = 42.dp, end = 40.dp, top = 38.dp, bottom = 30.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                TvPageHeader(collection?.name ?: "Collection", "${collection?.movies?.size ?: 0} saved titles")
+                TvPageHeader(collection?.name ?: "Koleksi", "${collection?.movies?.size ?: 0} judul tersimpan")
             }
-            TvActionButton("Back to library", onClick = { navController.popBackStack() }, modifier = Modifier.focusRequester(backFocus))
+            TvActionButton("Kembali ke Koleksi", onClick = { navController.popBackStack() }, modifier = Modifier.focusRequester(backFocus))
         }
         val movies = collection?.movies.orEmpty()
         if (movies.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyPanel("Nothing in this collection yet", "Open a movie or series and add it to this collection.", "Browse") {
+                EmptyPanel("Belum ada judul di koleksi ini", "Buka film atau serial lalu tambahkan ke koleksi ini.", "Jelajahi") {
                     navController.navigate("tv/search") { launchSingleTop = true }
                 }
             }
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {
-                item { TvMovieRow("Saved titles", movies = movies, onOpen = navController::openTvDetailsScreen) }
+                item { TvMovieRow("Judul Tersimpan", movies = movies, onOpen = navController::openTvDetailsScreen) }
             }
         }
     }
@@ -538,18 +550,18 @@ fun TvCollectionScreen(collectionId: String, navController: NavHostController) {
 
 @Composable
 private fun CollectionListItem(collection: CustomCollection, onClick: () -> Unit) {
-    androidx.compose.material3.Surface(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    androidx.compose.material3.Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
         Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White).padding(horizontal = 20.dp, vertical = 18.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(TvPanel).padding(horizontal = 20.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(15.dp)
         ) {
             Icon(Icons.Rounded.CollectionsBookmark, contentDescription = null, tint = TvAccent, modifier = Modifier.size(26.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                androidx.compose.material3.Text(collection.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                androidx.compose.material3.Text("${collection.movies.size} titles", color = TvMuted, fontSize = 13.sp)
+                androidx.compose.material3.Text(collection.name, color = TvInk, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                androidx.compose.material3.Text("${collection.movies.size} judul", color = TvMuted, fontSize = 13.sp)
             }
-            androidx.compose.material3.Text("Open  ›", color = TvAccent, fontSize = 14.sp)
+            androidx.compose.material3.Text("Buka  ›", color = TvAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -566,7 +578,7 @@ fun TvDownloadsScreen(navController: NavHostController) {
 
     LaunchedEffect(refresh, managerResult) {
         if (managerResult.isFailure) {
-            loadError = managerResult.exceptionOrNull()?.message ?: "Downloads could not be initialized"
+            loadError = managerResult.exceptionOrNull()?.message ?: "Unduhan belum dapat diinisialisasi"
             loading = false
             return@LaunchedEffect
         }
@@ -582,7 +594,7 @@ fun TvDownloadsScreen(navController: NavHostController) {
                     foregroundRequested = true
                     runCatching { DownloadService.startForeground(context, HimeEveDownloadService::class.java) }
                 }
-            }.onFailure { loadError = it.message ?: "Unable to load downloads" }
+            }.onFailure { loadError = it.message ?: "Gagal memuat daftar unduhan" }
             loading = false
             delay(1800)
         }
@@ -590,14 +602,14 @@ fun TvDownloadsScreen(navController: NavHostController) {
 
     Column(Modifier.fillMaxSize().padding(start = 42.dp, end = 40.dp, top = 38.dp, bottom = 30.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { TvPageHeader("Downloads", "Your offline library · ${downloads.size} items") }
-            TvActionButton("Refresh", onClick = { loading = true; refresh++ })
+            Column(Modifier.weight(1f)) { TvPageHeader("Unduhan", "Tontonan offline Anda · ${downloads.size} item") }
+            TvActionButton("Muat ulang", onClick = { loading = true; refresh++ })
         }
         when {
-            loading && downloads.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingPanel("Reading your downloads…") }
-            loadError != null && downloads.isEmpty() -> EmptyPanel("Downloads unavailable", loadError ?: "Please try again.", "Retry") { loading = true; refresh++ }
+            loading && downloads.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingPanel("Membaca daftar unduhan…") }
+            loadError != null && downloads.isEmpty() -> EmptyPanel("Unduhan tidak tersedia", loadError ?: "Silakan coba lagi.", "Coba lagi") { loading = true; refresh++ }
             downloads.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyPanel("Nothing downloaded yet", "Open a title, choose a source and select Download. It will appear here.", "Discover titles") {
+                EmptyPanel("Belum ada unduhan", "Buka judul, pilih sumber video, lalu tekan Unduh untuk menonton offline.", "Cari Judul") {
                     navController.navigate("tv/search") { launchSingleTop = true }
                 }
             }
@@ -637,15 +649,15 @@ private fun TvDownloadRow(
     onRetry: () -> Unit,
     onRemove: () -> Unit
 ) {
-    androidx.compose.material3.Surface(modifier = Modifier.fillMaxWidth()) {
+    androidx.compose.material3.Surface(modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
         Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White).padding(15.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(TvPanel).padding(15.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            AsyncImage(model = item.posterUrl, contentDescription = null, modifier = Modifier.width(76.dp).aspectRatio(0.68f).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+            AsyncImage(model = item.posterUrl, contentDescription = null, modifier = Modifier.width(76.dp).aspectRatio(0.68f).clip(RoundedCornerShape(8.dp)).background(TvPanelSoft), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                androidx.compose.material3.Text(item.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                androidx.compose.material3.Text(item.title, color = TvInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 androidx.compose.material3.Text("${item.quality}  ·  ${item.status.name.lowercase().replace('_', ' ')}", color = TvMuted, fontSize = 13.sp)
                 if (item.status == DownloadStatus.DOWNLOADING || item.status == DownloadStatus.QUEUED) {
                     TvProgressBar(
@@ -656,11 +668,11 @@ private fun TvDownloadRow(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (item.status == DownloadStatus.COMPLETED) TvActionButton("Play", onPlay, primary = true)
-                if (item.status == DownloadStatus.DOWNLOADING || item.status == DownloadStatus.QUEUED) TvActionButton("Pause", onPause)
-                if (item.status == DownloadStatus.PAUSED) TvActionButton("Resume", onResume)
-                if (item.status == DownloadStatus.FAILED) TvActionButton("Retry", onRetry)
-                TvActionButton("Remove", onRemove)
+                if (item.status == DownloadStatus.COMPLETED) TvActionButton("Putar", onPlay, primary = true)
+                if (item.status == DownloadStatus.DOWNLOADING || item.status == DownloadStatus.QUEUED) TvActionButton("Jeda", onPause)
+                if (item.status == DownloadStatus.PAUSED) TvActionButton("Lanjutkan", onResume)
+                if (item.status == DownloadStatus.FAILED) TvActionButton("Coba lagi", onRetry)
+                TvActionButton("Hapus", onRemove)
             }
         }
     }
@@ -676,7 +688,7 @@ internal fun LoadingPanel(message: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun EmptyPanel(title: String, description: String, action: String, onAction: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp), modifier = Modifier.width(520.dp).padding(24.dp)) {
-        androidx.compose.material3.Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        androidx.compose.material3.Text(title, color = TvInk, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         androidx.compose.material3.Text(description, color = TvMuted, fontSize = 15.sp, lineHeight = 22.sp)
         TvActionButton(action, onAction, primary = true)
     }

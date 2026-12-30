@@ -34,6 +34,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
     private val animeIdCache = ConcurrentHashMap<Int, String>()
     private val episodeIdCache = ConcurrentHashMap<Int, String>()
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+    private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -64,12 +65,17 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
+        val cacheKey = clean.lowercase()
+        searchCache.get(cacheKey)?.let { return@withContext it }
+
         val queries = buildSearchQueries(clean)
         val combined = coroutineScope {
             queries.map { q ->
                 async {
                     val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-                    fetchAnimeList("$BASE/search?q=$enc")
+                    kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                        fetchAnimeList("$BASE/search?q=$enc")
+                    }.orEmpty()
                 }
             }.awaitAll().flatten()
         }.distinctBy { it.id }.toMutableList()
@@ -79,17 +85,20 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             combined.addAll(searchFromListIndex(queries))
         }
 
-        // Pre-verify top search candidates in parallel so metadata+poster NEVER appear if 0 streams are playable.
+        // Pre-verify top search candidates in parallel with strict per-item timeout
         val verified = coroutineScope {
-            combined.take(10).map { candidate ->
+            combined.take(6).map { candidate ->
                 async {
-                    val resolved = runCatching { resolveSources(candidate.id) }.getOrDefault(emptyList())
+                    val resolved = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                        runCatching { resolveSources(candidate.id) }.getOrDefault(emptyList())
+                    }.orEmpty()
                     if (resolved.isNotEmpty()) {
                         candidate.copy(sources = resolved, hasPlayableStream = true, streamHealth = "active")
                     } else null
                 }
             }.awaitAll().filterNotNull()
         }
+        if (verified.isNotEmpty()) searchCache.put(cacheKey, verified)
         verified
     }
 
@@ -98,41 +107,46 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
 
     private suspend fun searchFromListIndex(queries: List<String>): List<Movie> = runCatching {
         if (cachedIndexList.isEmpty()) {
-            val parsed = mutableListOf<Movie>()
-            runCatching {
-                val raw = executeRequest("$BASE/list")
-                val sections = JSONObject(raw).optJSONObject("data")?.optJSONArray("list")
-                if (sections != null) {
-                    for (s in 0 until sections.length()) {
-                        val arr = sections.optJSONObject(s)?.optJSONArray("animeList") ?: continue
-                        for (i in 0 until arr.length()) {
-                            val obj = arr.optJSONObject(i) ?: continue
-                            val title = obj.optString("title", "").trim().ifBlank { continue }
-                            val animeId = obj.optString("animeId", "").trim().ifBlank { continue }
-                            val numericId = ID_MIN + (abs("samehadaku:$animeId".hashCode()) % 450_000)
-                            animeIdCache[numericId] = animeId
-                            val isToku = isTokusatsuTitle(title)
-                            parsed.add(
-                                Movie(
-                                    id = numericId,
-                                    type = "serie",
-                                    title = title,
-                                    image = obj.optString("poster", "").trim(),
-                                    cover = obj.optString("poster", "").trim(),
-                                    genres = if (isToku) listOf(Genre(102, "Tokusatsu"), Genre(101, "Anime")) else listOf(Genre(101, "Anime")),
-                                    status = "Samehadaku Sub Indo",
-                                    hasPlayableStream = true,
-                                    streamHealth = "active"
-                                )
-                            )
+            coroutineScope {
+                val listDef = async {
+                    runCatching {
+                        val raw = executeRequestFast("$BASE/list")
+                        val sections = JSONObject(raw).optJSONObject("data")?.optJSONArray("list")
+                        val items = mutableListOf<Movie>()
+                        if (sections != null) {
+                            for (s in 0 until sections.length()) {
+                                val arr = sections.optJSONObject(s)?.optJSONArray("animeList") ?: continue
+                                for (i in 0 until arr.length()) {
+                                    val obj = arr.optJSONObject(i) ?: continue
+                                    val title = obj.optString("title", "").trim().ifBlank { continue }
+                                    val animeId = obj.optString("animeId", "").trim().ifBlank { continue }
+                                    val numericId = ID_MIN + (abs("samehadaku:$animeId".hashCode()) % 450_000)
+                                    animeIdCache[numericId] = animeId
+                                    val isToku = isTokusatsuTitle(title)
+                                    items.add(
+                                        Movie(
+                                            id = numericId,
+                                            type = "serie",
+                                            title = title,
+                                            image = obj.optString("poster", "").trim(),
+                                            cover = obj.optString("poster", "").trim(),
+                                            genres = if (isToku) listOf(Genre(102, "Tokusatsu"), Genre(101, "Anime")) else listOf(Genre(101, "Anime")),
+                                            status = "Samehadaku Sub Indo",
+                                            hasPlayableStream = true,
+                                            streamHealth = "active"
+                                        )
+                                    )
+                                }
+                            }
                         }
-                    }
+                        items
+                    }.getOrDefault(emptyList())
                 }
+                val movieP1Def = async { runCatching { fetchAnimeList("$BASE/movies?page=1") }.getOrDefault(emptyList()) }
+                val movieP2Def = async { runCatching { fetchAnimeList("$BASE/movies?page=2") }.getOrDefault(emptyList()) }
+                val parsed = listDef.await() + movieP1Def.await() + movieP2Def.await()
+                if (parsed.isNotEmpty()) cachedIndexList = parsed.distinctBy { it.id }
             }
-            for (p in 1..2) {
-                runCatching { parsed.addAll(fetchAnimeList("$BASE/movies?page=$p")) }
-            }
-            if (parsed.isNotEmpty()) cachedIndexList = parsed.distinctBy { it.id }
         }
         val queryTokenSets = queries.map { q ->
             q.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
@@ -146,7 +160,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                 val hay = "${item.title} ${animeIdCache[item.id].orEmpty()}".lowercase()
                 flatTokens.any { hay.contains(it) }
             }
-        }.take(10)
+        }.take(8)
     }.getOrDefault(emptyList())
 
     private fun buildSearchQueries(query: String): List<String> {
@@ -174,7 +188,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         aliasMap.forEach { (k, v) ->
             if (lower.contains(k)) aliases.add(v)
         }
-        return aliases.distinct().take(4)
+        return aliases.distinct().take(3)
     }
 
     suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
@@ -201,16 +215,16 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     )
                 )
             }
-            // Resolve streams in parallel (up to 12 episodes) and only keep verified playable episodes
-            val enriched = coroutineScope {
-                episodes.take(12).map { ep ->
-                    async {
-                        val resolved = resolveEpisodeSources(ep.id)
-                        ep.copy(sources = resolved)
-                    }
-                }.awaitAll()
-            }.filter { it.sources.isNotEmpty() }
-            if (enriched.isEmpty()) emptyList() else listOf(Season(id = 1, title = "Episode (Sub Indo)", episodes = enriched))
+            if (episodes.isEmpty()) return@runCatching emptyList()
+            // Pre-resolve the first episode immediately so Details opens fast and Watch is instant;
+            // remaining episodes are resolved on-demand or via background prefetch when selected.
+            val firstResolved = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                resolveEpisodeSources(episodes.first().id)
+            }.orEmpty()
+            val updated = episodes.mapIndexed { idx, ep ->
+                if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+            }
+            listOf(Season(id = 1, title = "Episode (Sub Indo)", episodes = updated))
         }.getOrDefault(emptyList())
     }
 
@@ -243,7 +257,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
 
     private fun isReachableHead(url: String): Boolean = runCatching {
         val req = okhttp3.Request.Builder().url(url).head().build()
-        client.newCall(req).execute().use { it.code in 200..399 }
+        fastClient.newCall(req).execute().use { it.code in 200..399 }
     }.getOrDefault(false)
 
     private fun unescapeBloggerHtml(raw: String): String = raw
@@ -256,12 +270,12 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         .replace("&quot;", "\"")
 
     private suspend fun fetchEpisodeStreamsBySlug(episodeSlug: String): List<Source> = runCatching {
-        val raw = executeRequest("$BASE/episode/$episodeSlug")
+        val raw = executeRequestFast("$BASE/episode/$episodeSlug")
         val root = JSONObject(raw)
         val data = root.optJSONObject("data") ?: root
-        val sources = mutableListOf<Source>()
 
-        // 1. Pixeldrain direct video streams from download list (verified HTTP 200..399)
+        // Collect all Pixeldrain candidates first
+        val pixeldrainCandidates = mutableListOf<Pair<String, String>>() // quality -> directUrl
         val dlFormats = data.optJSONObject("downloadUrl")?.optJSONArray("formats")
             ?: data.optJSONArray("download")
         if (dlFormats != null) {
@@ -278,15 +292,10 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                         val match = Regex("pixeldrain\\.com/u/([a-zA-Z0-9]+)", RegexOption.IGNORE_CASE).find(href)
                         if (match != null) {
                             val directUrl = "https://pixeldrain.com/api/file/${match.groupValues[1]}"
-                            if (SeasonsRepository.isDirectPlayableVideoUrl(directUrl) && isReachableHead(directUrl)) {
-                                sources.add(
-                                    Source(
-                                        id = sources.size + 1,
-                                        quality = "Pixeldrain $qTitle".trim(),
-                                        type = "mp4",
-                                        url = directUrl
-                                    )
-                                )
+                            if (SeasonsRepository.isDirectPlayableVideoUrl(directUrl) &&
+                                pixeldrainCandidates.none { it.second == directUrl }
+                            ) {
+                                pixeldrainCandidates.add(qTitle to directUrl)
                             }
                         }
                     }
@@ -294,7 +303,9 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             }
         }
 
-        // 2. Wibufile direct MP4, nakama Pixeldrain, & Blogspot -> Googlevideo MP4 (verified HEAD 200..399)
+        // Collect Wibufile / Nakama / Blogspot server IDs
+        data class ServerCandidate(val title: String, val serverId: String, val kind: String)
+        val serverCandidates = mutableListOf<ServerCandidate>()
         val serverArr = data.optJSONObject("server")?.optJSONArray("qualities")
             ?: data.optJSONArray("server")
         if (serverArr != null) {
@@ -306,62 +317,58 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     val srvTitle = srv.optString("title", "").trim()
                     val serverId = srv.optString("serverId", "").trim()
                     if (serverId.isBlank()) continue
-                    val isWibufile = srvTitle.contains("Wibufile", ignoreCase = true)
-                    val isNakama = srvTitle.contains("nakama", ignoreCase = true)
-                    val isBlogspot = srvTitle.contains("Blogspot", ignoreCase = true)
-                    if (!isWibufile && !isNakama && !isBlogspot) continue
-
-                    runCatching {
-                        val sRaw = executeRequest("$BASE/server/$serverId")
-                        val embedUrl = JSONObject(sRaw).optJSONObject("data")?.optString("url", "")?.trim().orEmpty()
-                        when {
-                            embedUrl.isBlank() -> Unit
-                            isWibufile && SeasonsRepository.isDirectPlayableVideoUrl(embedUrl) && isReachableHead(embedUrl) -> {
-                                sources.add(
-                                    Source(
-                                        id = sources.size + 1,
-                                        quality = srvTitle.ifBlank { "Wibufile MP4" },
-                                        type = "mp4",
-                                        url = embedUrl
-                                    )
-                                )
-                            }
-                            isNakama && SeasonsRepository.isDirectPlayableVideoUrl(embedUrl) && isReachableHead(embedUrl) -> {
-                                sources.add(
-                                    Source(
-                                        id = sources.size + 1,
-                                        quality = "Pixeldrain Mirror",
-                                        type = "mp4",
-                                        url = embedUrl
-                                    )
-                                )
-                            }
-                            embedUrl.contains("blogger.com") -> {
-                                val html = unescapeBloggerHtml(executeRequest(embedUrl))
-                                val gv = Regex("https://[a-z0-9-]+\\.googlevideo\\.com/videoplayback[^\"'<>\\s\\\\]+", RegexOption.IGNORE_CASE)
-                                    .findAll(html)
-                                    .map { it.value }
-                                    .firstOrNull { candidate ->
-                                        SeasonsRepository.isDirectPlayableVideoUrl(candidate) && isReachableHead(candidate)
-                                    }
-                                if (!gv.isNullOrBlank()) {
-                                    sources.add(
-                                        Source(
-                                            id = sources.size + 1,
-                                            quality = "Samehadaku MP4",
-                                            type = "mp4",
-                                            url = gv
-                                        )
-                                    )
-                                }
-                            }
-                        }
+                    val kind = when {
+                        srvTitle.contains("Wibufile", ignoreCase = true) -> "wibufile"
+                        srvTitle.contains("nakama", ignoreCase = true) -> "nakama"
+                        srvTitle.contains("Blogspot", ignoreCase = true) -> "blogspot"
+                        else -> ""
                     }
+                    if (kind.isNotEmpty()) serverCandidates.add(ServerCandidate(srvTitle, serverId, kind))
                 }
             }
         }
 
-        sources.distinctBy { it.url }
+        // Probe top Pixeldrain mirrors and top streaming servers IN PARALLEL (bounded at 3.5s)
+        val verified = kotlinx.coroutines.withTimeoutOrNull(3_500L) {
+            coroutineScope {
+                val pdrainJobs = pixeldrainCandidates.take(3).mapIndexed { idx, (qTitle, directUrl) ->
+                    async {
+                        if (isReachableHead(directUrl)) {
+                            Source(idx + 1, "Pixeldrain $qTitle".trim(), "mp4", directUrl)
+                        } else null
+                    }
+                }
+                val serverJobs = serverCandidates.take(3).mapIndexed { idx, srv ->
+                    async {
+                        runCatching {
+                            val sRaw = executeRequestFast("$BASE/server/${srv.serverId}")
+                            val embedUrl = JSONObject(sRaw).optJSONObject("data")?.optString("url", "")?.trim().orEmpty()
+                            when {
+                                embedUrl.isBlank() -> null
+                                srv.kind == "wibufile" && SeasonsRepository.isDirectPlayableVideoUrl(embedUrl) && isReachableHead(embedUrl) ->
+                                    Source(10 + idx, srv.title.ifBlank { "Wibufile MP4" }, "mp4", embedUrl)
+                                srv.kind == "nakama" && SeasonsRepository.isDirectPlayableVideoUrl(embedUrl) && isReachableHead(embedUrl) ->
+                                    Source(10 + idx, "Pixeldrain Mirror", "mp4", embedUrl)
+                                embedUrl.contains("blogger.com") -> {
+                                    val html = unescapeBloggerHtml(executeRequestFast(embedUrl))
+                                    val gv = Regex("https://[a-z0-9-]+\\.googlevideo\\.com/videoplayback[^\"'<>\\s\\\\]+", RegexOption.IGNORE_CASE)
+                                        .findAll(html)
+                                        .map { it.value }
+                                        .firstOrNull { candidate ->
+                                            SeasonsRepository.isDirectPlayableVideoUrl(candidate) && isReachableHead(candidate)
+                                        }
+                                    gv?.let { Source(10 + idx, "Samehadaku MP4", "mp4", it) }
+                                }
+                                else -> null
+                            }
+                        }.getOrNull()
+                    }
+                }
+                (pdrainJobs + serverJobs).awaitAll().filterNotNull()
+            }
+        }.orEmpty()
+
+        verified.distinctBy { it.url }.mapIndexed { idx, s -> s.copy(id = idx + 1) }
     }.getOrDefault(emptyList())
 
     private fun isTokusatsuTitle(title: String): Boolean =

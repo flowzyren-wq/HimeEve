@@ -74,9 +74,11 @@ class SeriesRepository : BaseRepository() {
                         }
                         val dynamicAnime = fetchCategoryDynamic("anime", Genre(101, "Anime"), page)
                         val vidPrimeDef = async {
-                            runCatching {
-                                VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "anime", sourceType = "vidprime"), page, "anime")
-                            }.getOrDefault(emptyList())
+                            withTimeoutOrNull(6_500L) {
+                                runCatching {
+                                    VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "anime", sourceType = "vidprime"), page, "anime")
+                                }.getOrDefault(emptyList())
+                            }.orEmpty()
                         }
                         vidPrimeDef.await() + anirakuDef.await() + samehadakuDef.await() + donghubKompiDef.await() +
                             donghuaDef.await() + nimeDef.await() + dmAnimeDef.await() + ptAnimeDef.await() +
@@ -102,9 +104,11 @@ class SeriesRepository : BaseRepository() {
                         }
                         val dynamicToku = fetchCategoryDynamic("tokusatsu", Genre(102, "Tokusatsu"), page)
                         val vidPrimeTokuDef = async {
-                            runCatching {
-                                VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "tokusatsu", sourceType = "vidprime"), page, "tokusatsu")
-                            }.getOrDefault(emptyList())
+                            withTimeoutOrNull(6_500L) {
+                                runCatching {
+                                    VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "tokusatsu", sourceType = "vidprime"), page, "tokusatsu")
+                                }.getOrDefault(emptyList())
+                            }.orEmpty()
                         }
                         (vidPrimeTokuDef.await() + plutoTokuDef.await() + dmTokuDef.await() + ptTokuDef.await() + nimeTokuDef.await() +
                             backendTokuDef.await() + anoboyTokuDef.await() + samehaTokuDef.await() + curated + dynamicToku)
@@ -120,9 +124,11 @@ class SeriesRepository : BaseRepository() {
                             else emptyList()
                         }
                         val vidPrimeFilmDef = async {
-                            runCatching {
-                                VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "film", sourceType = "vidprime"), page, "film")
-                            }.getOrDefault(emptyList())
+                            withTimeoutOrNull(6_500L) {
+                                runCatching {
+                                    VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "film", sourceType = "vidprime"), page, "film")
+                                }.getOrDefault(emptyList())
+                            }.orEmpty()
                         }
                         vidPrimeFilmDef.await() + plutoFilmDef.await() + winbuFilmDef.await() + dmFilmDef.await() + ptFilmDef.await() +
                             backendFilmDef.await() + fetchCategoryDynamic("film", Genre(103, "Film"), page)
@@ -183,9 +189,11 @@ class SeriesRepository : BaseRepository() {
                             }.getOrDefault(emptyList())
                         }
                         val vidPrimeAll = async {
-                            runCatching {
-                                VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "all", sourceType = "vidprime"), page, "all")
-                            }.getOrDefault(emptyList())
+                            withTimeoutOrNull(6_500L) {
+                                runCatching {
+                                    VidPrimeAdapter.fetchCatalog(ProviderConfig("VidPrime", "vidprime", type = "all", sourceType = "vidprime"), page, "all")
+                                }.getOrDefault(emptyList())
+                            }.orEmpty()
                         }
                         vidPrimeAll.await() + anirakuDef.await() + samehadakuDef.await() + donghubKompiDef.await() +
                             donghuaDef.await() + plutoTokuDef.await() + anoboyDef.await() +

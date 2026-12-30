@@ -1,0 +1,126 @@
+{
+  "schema_version": "2.0.0",
+  "pattern_count": 15,
+  "patterns": [
+    {
+      "id": "MC-01",
+      "state_category": "empty-state",
+      "scenario": "First-run project list",
+      "en_copy": "No projects yet. Create a project or import from GitHub to start tracking deployments.",
+      "id_copy": "Belum ada proyek. Buat proyek baru atau impor dari GitHub untuk mulai memantau rilis.",
+      "primary_cta_label": "Create project / Buat proyek"
+    },
+    {
+      "id": "MC-02",
+      "state_category": "empty-state",
+      "scenario": "Filtered search zero matches",
+      "en_copy": "No invoices match 'Q1-2026' with status Overdue. Clear filters to view all 48 invoices.",
+      "id_copy": "Tidak ada faktur untuk 'Q1-2026' dengan status Jatuh Tempo. Reset filter untuk melihat 48 faktur lainnya.",
+      "primary_cta_label": "Clear filters / Reset filter"
+    },
+    {
+      "id": "MC-03",
+      "state_category": "error-network",
+      "scenario": "Autosave connection drop",
+      "en_copy": "Offline — your latest edits are saved on this device and will sync as soon as you reconnect.",
+      "id_copy": "Koneksi terputus — perubahan terakhir tersimpan di perangkat ini dan akan sinkron otomatis saat online.",
+      "primary_cta_label": "Retry sync / Coba sinkronkan"
+    },
+    {
+      "id": "MC-04",
+      "state_category": "error-validation",
+      "scenario": "API endpoint URL field",
+      "en_copy": "Enter a valid HTTPS webhook URL (for example, https://api.yourdomain.com/webhooks).",
+      "id_copy": "Masukkan URL webhook HTTPS yang valid (contoh: https://api.domainanda.id/webhook).",
+      "primary_cta_label": "Inline helper"
+    },
+    {
+      "id": "MC-05",
+      "state_category": "error-permission",
+      "scenario": "RBAC restricted billing action",
+      "en_copy": "Only Workspace Owners can change billing plans. Ask Alex Morgan (Owner) or request access.",
+      "id_copy": "Hanya Pemilik Workspace yang dapat mengubah paket langganan. Hubungi Admin atau ajukan akses.",
+      "primary_cta_label": "Request access / Ajukan akses"
+    },
+    {
+      "id": "MC-06",
+      "state_category": "error-rate-limit",
+      "scenario": "429 API quota reached",
+      "en_copy": "Export limit reached (5 per minute). Your next export unlocks in 24 seconds.",
+      "id_copy": "Batas ekspor tercapai (5 kali per menit). Anda dapat mengekspor lagi dalam 24 detik.",
+      "primary_cta_label": "Disabled countdown CTA"
+    },
+    {
+      "id": "MC-07",
+      "state_category": "destructive-low",
+      "scenario": "Archive reversible item",
+      "en_copy": "Archived 'Q3 Roadmap'.",
+      "id_copy": "'Roadmap Q3' dipindahkan ke Arsip.",
+      "primary_cta_label": "Undo (8s) / Urungkan"
+    },
+    {
+      "id": "MC-08",
+      "state_category": "destructive-high",
+      "scenario": "Permanent database deletion",
+      "en_copy": "Delete production database 'orders-primary'? All 1.4M rows and automated backups will be erased permanently. Type orders-primary to confirm.",
+      "id_copy": "Hapus database produksi 'orders-primary'? Seluruh 1,4 juta baris dan cadangan otomatis akan terhapus permanen. Ketik orders-primary untuk konfirmasi.",
+      "primary_cta_label": "Delete database / Hapus database"
+    },
+    {
+      "id": "MC-09",
+      "state_category": "security-secret",
+      "scenario": "One-time API token modal",
+      "en_copy": "Copy this secret key now. For security, we store only its cryptographic hash and cannot show it again.",
+      "id_copy": "Salin kunci rahasia ini sekarang. Demi keamanan, kami hanya menyimpan hash kriptografisnya sehingga kunci tidak dapat ditampilkan ulang.",
+      "primary_cta_label": "Copy secret key / Salin kunci"
+    },
+    {
+      "id": "MC-10",
+      "state_category": "billing-trial",
+      "scenario": "Transparent trial start",
+      "en_copy": "Start 14-day Pro trial — $0 due today. We'll email a reminder 3 days before $29/mo billing begins on Dec 28.",
+      "id_copy": "Mulai uji coba Pro 14 hari — Rp 0 hari ini. Kami akan mengirim pengingat email 3 hari sebelum tagihan Rp 450.000/bln dimulai pada 28 Des.",
+      "primary_cta_label": "Start free trial / Mulai uji coba"
+    },
+    {
+      "id": "MC-11",
+      "state_category": "session-expiry",
+      "scenario": "Auth token expired mid-edit",
+      "en_copy": "Your session expired, but we saved your unsent draft. Sign in again in a new tab to finish publishing.",
+      "id_copy": "Sesi Anda berakhir, tetapi draf tulisan tetap tersimpan aman. Masuk kembali untuk melanjutkan publikasi.",
+      "primary_cta_label": "Sign in to continue / Masuk kembali"
+    },
+    {
+      "id": "MC-12",
+      "state_category": "ai-confidence",
+      "scenario": "RAG citation & uncertainty",
+      "en_copy": "Based on 3 internal runbooks (updated Nov 2026). No runbook covers EU-Central failover—verify with SRE on-call.",
+      "id_copy": "Berdasarkan 3 dokumen panduan internal (diperbarui Nov 2026). Belum ada dokumen mengenai failover EU-Central—konfirmasi ke tim SRE.",
+      "primary_cta_label": "View 3 sources / Lihat 3 sumber"
+    },
+    {
+      "id": "MC-13",
+      "state_category": "upload-progress",
+      "scenario": "Large CSV batch import",
+      "en_copy": "Validating row 8,400 of 12,000 (70%) — 2 rows have missing SKU codes.",
+      "id_copy": "Memvalidasi baris 8.400 dari 12.000 (70%) — 2 baris belum memiliki kode SKU.",
+      "primary_cta_label": "Download 2 skipped rows / Unduh 2 baris bermasalah"
+    },
+    {
+      "id": "MC-14",
+      "state_category": "unsaved-guard",
+      "scenario": "Closing dirty settings form",
+      "en_copy": "You have unsaved firewall rule changes. Leave without saving?",
+      "id_copy": "Ada perubahan aturan firewall yang belum disimpan. Keluar tanpa menyimpan?",
+      "primary_cta_label": "Stay and save / Tetap di halaman | Discard changes / Buang perubahan"
+    },
+    {
+      "id": "MC-15",
+      "state_category": "success-async",
+      "scenario": "Background report generation",
+      "en_copy": "Generating Q4 Audit ZIP (est. 45s). You can leave this page—we'll notify you and email a download link when ready.",
+      "id_copy": "Menyiapkan berkas ZIP Audit Q4 (estimasi 45 dtk). Anda dapat berpindah halaman—kami akan memberi notifikasi saat siap diunduh.",
+      "primary_cta_label": "View export queue / Lihat antrean"
+    }
+  ]
+}

@@ -36,6 +36,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
     private val seriesSlugCache = ConcurrentHashMap<Int, String>()
     private val epSlugCache = ConcurrentHashMap<Int, String>()
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+    private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -49,7 +50,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
     suspend fun fetchHome(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         val url = if (page <= 0) "$BASE/home" else "$BASE/ongoing/${page + 1}"
         runCatching {
-            val raw = executeRequest(url)
+            val raw = executeRequestFast(url)
             val root = JSONObject(raw)
             val arr = root.optJSONArray("latest_release")
                 ?: root.optJSONArray("ongoing_donghua")
@@ -65,14 +66,17 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
+        val cacheKey = clean.lowercase()
+        searchCache.get(cacheKey)?.let { return@withContext it }
+
         val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-        val raw = runCatching { executeRequest("$BASE/search/$enc") }.getOrNull() ?: return@withContext emptyList()
+        val raw = runCatching { executeRequestFast("$BASE/search/$enc") }.getOrNull() ?: return@withContext emptyList()
         val arr = runCatching { JSONObject(raw).optJSONArray("data") }.getOrNull() ?: return@withContext emptyList()
-        val candidates = mapItems(arr).take(8)
-        coroutineScope {
+        val candidates = mapItems(arr).take(6)
+        val verified = coroutineScope {
             candidates.map { item ->
                 async {
-                    val found = withTimeoutOrNull(7_000L) {
+                    val found = withTimeoutOrNull(4_500L) {
                         runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (found.isNotEmpty()) {
@@ -81,6 +85,8 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
                 }
             }.awaitAll().filterNotNull()
         }
+        if (verified.isNotEmpty()) searchCache.put(cacheKey, verified)
+        verified
     }
 
     private fun mapItems(arr: JSONArray): List<Movie> {
@@ -121,7 +127,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
     suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
         val slug = seriesSlugCache[numericId] ?: return@withContext emptyList()
         runCatching {
-            val raw = executeRequest("$BASE/detail/$slug")
+            val raw = executeRequestFast("$BASE/detail/$slug")
             val root = JSONObject(raw)
             val poster = root.optString("poster", "").trim()
             val epArr = root.optJSONArray("episodes_list") ?: return@runCatching emptyList()
@@ -140,12 +146,12 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
                     )
                 )
             }
-            val enriched = coroutineScope {
-                rawEps.take(12).map { ep ->
-                    async { ep.copy(sources = resolveEpisode(ep.id)) }
-                }.awaitAll()
-            }.filter { it.sources.isNotEmpty() }
-            if (enriched.isEmpty()) emptyList() else listOf(Season(1, "Episodes (Donghua)", enriched))
+            if (rawEps.isEmpty()) return@runCatching emptyList()
+            val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
+            val updated = rawEps.mapIndexed { idx, ep ->
+                if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+            }
+            listOf(Season(1, "Episodes (Donghua)", updated))
         }.getOrDefault(emptyList())
     }
 
@@ -154,7 +160,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
         if (epSlugCache.containsKey(numericId)) return@withContext resolveEpisode(numericId)
         val slug = seriesSlugCache[numericId] ?: return@withContext emptyList()
         runCatching {
-            val raw = executeRequest("$BASE/detail/$slug")
+            val raw = executeRequestFast("$BASE/detail/$slug")
             val epArr = JSONObject(raw).optJSONArray("episodes_list") ?: return@runCatching emptyList()
             if (epArr.length() == 0) return@runCatching emptyList()
             val firstEp = epArr.optJSONObject(epArr.length() - 1)?.optString("slug", "").orEmpty().trimStart('/')
@@ -171,7 +177,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
         sourcesCache[epNumericId]?.takeIf { it.isNotEmpty() }?.let { return it }
         val epSlug = epSlugCache[epNumericId] ?: return emptyList()
         val found = runCatching {
-            val raw = executeRequest("$BASE/episode/$epSlug")
+            val raw = executeRequestFast("$BASE/episode/$epSlug")
             val root = JSONObject(raw)
             val streaming = root.optJSONObject("streaming") ?: return@runCatching emptyList()
             val embeds = mutableListOf<String>()
@@ -182,34 +188,39 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
                     servers.optJSONObject(i)?.optString("url", "")?.takeIf { it.isNotBlank() }?.let { embeds.add(it) }
                 }
             }
-            val out = mutableListOf<Source>()
-            for (embed in embeds.distinct()) {
-                if (!embed.contains("ok.ru", ignoreCase = true)) continue
-                val html = runCatching { fetchOkEmbed(embed) }.getOrNull() ?: continue
-                val decoded = html.replace("&quot;", "\"")
-                    .replace("&amp;", "&")
-                    .replace("\\/", "/")
-                    .replace("\\u0026", "&")
-                val hls = Regex(""""hlsManifestUrl"\s*:\s*"(https://[^"]+vkuser\.net[^"]+)"""")
-                    .find(decoded)?.groupValues?.getOrNull(1)
-                if (!hls.isNullOrBlank() && SeasonsRepository.isDirectPlayableVideoUrl(hls)) {
-                    out.add(Source(out.size + 1, "Donghua OK.ru HLS", "m3u8", hls))
+            val okEmbeds = embeds.distinct().filter { it.contains("ok.ru", ignoreCase = true) }.take(2)
+            withTimeoutOrNull(3_500L) {
+                coroutineScope {
+                    okEmbeds.map { embed ->
+                        async {
+                            val html = runCatching { fetchOkEmbed(embed) }.getOrNull() ?: return@async emptyList()
+                            val decoded = html.replace("&quot;", "\"")
+                                .replace("&amp;", "&")
+                                .replace("\\/", "/")
+                                .replace("\\u0026", "&")
+                            val list = mutableListOf<Source>()
+                            val hls = Regex(""""hlsManifestUrl"\s*:\s*"(https://[^"]+vkuser\.net[^"]+)"""")
+                                .find(decoded)?.groupValues?.getOrNull(1)
+                            if (!hls.isNullOrBlank() && SeasonsRepository.isDirectPlayableVideoUrl(hls)) {
+                                list.add(Source(list.size + 1, "Donghua OK.ru HLS", "m3u8", hls))
+                            }
+                            val mp4Regex = Regex(""""name"\s*:\s*"(full|hd|sd)"[^}]*"url"\s*:\s*"(https://[^"]+vkuser\.net[^"]+)"""")
+                            for (m in mp4Regex.findAll(decoded)) {
+                                val url = m.groupValues[2]
+                                val label = when (m.groupValues[1]) {
+                                    "full" -> "1080p MP4"
+                                    "hd" -> "720p MP4"
+                                    else -> "480p MP4"
+                                }
+                                if (SeasonsRepository.isDirectPlayableVideoUrl(url)) {
+                                    list.add(Source(list.size + 1, "Donghua $label", "mp4", url))
+                                }
+                            }
+                            list
+                        }
+                    }.awaitAll().flatten().distinctBy { it.url }.mapIndexed { idx, s -> s.copy(id = idx + 1) }
                 }
-                val mp4Regex = Regex(""""name"\s*:\s*"(full|hd|sd)"[^}]*"url"\s*:\s*"(https://[^"]+vkuser\.net[^"]+)"""")
-                for (m in mp4Regex.findAll(decoded)) {
-                    val url = m.groupValues[2]
-                    val label = when (m.groupValues[1]) {
-                        "full" -> "1080p MP4"
-                        "hd" -> "720p MP4"
-                        else -> "480p MP4"
-                    }
-                    if (SeasonsRepository.isDirectPlayableVideoUrl(url)) {
-                        out.add(Source(out.size + 1, "Donghua $label", "mp4", url))
-                    }
-                }
-                if (out.isNotEmpty()) break
-            }
-            out
+            }.orEmpty()
         }.getOrDefault(emptyList())
         if (found.isNotEmpty()) sourcesCache[epNumericId] = found
         return found
@@ -221,7 +232,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
             .header("Referer", "https://anichin.moe/")
             .build()
-        client.newCall(req).execute().use { res ->
+        fastClient.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw RuntimeException("OK.ru HTTP ${res.code}")
             return res.body?.string().orEmpty()
         }

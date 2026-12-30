@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import com.himeeve.app.ui.components.AppText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +87,13 @@ fun navigation(manifestSyncEpoch: Int = 0) {
     val showBottomBar = destinations.any { it.route == currentRoute }
     val isPlayerRoute = currentRoute == "Player screen"
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val startDestination = remember(context) {
+        val seen = context.getSharedPreferences(HIMEEVE_PREFERENCES, android.content.Context.MODE_PRIVATE)
+            .getBoolean(HAS_SEEN_BANNER, false)
+        if (seen) "Home screen" else "Banner Screen"
+    }
+
     Scaffold(
         containerColor = HimeEveBackground,
         contentWindowInsets = if (isPlayerRoute) {
@@ -113,7 +121,7 @@ fun navigation(manifestSyncEpoch: Int = 0) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = "Splash",
+            startDestination = startDestination,
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (isPlayerRoute) Modifier else Modifier.padding(innerPadding))

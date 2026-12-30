@@ -179,18 +179,22 @@ class MovieRepository : BaseRepository() {
                 } else emptyList()
             }
             val vidPrimeFilmDef = async {
-                runCatching {
-                    VidPrimeAdapter.fetchCatalog(
-                        ProviderConfig("VidPrime", "vidprime", type = "film", sourceType = "vidprime"), 0, "film"
-                    )
-                }.getOrDefault(emptyList())
+                withTimeoutOrNull(6_000L) {
+                    runCatching {
+                        VidPrimeAdapter.fetchCatalog(
+                            ProviderConfig("VidPrime", "vidprime", type = "film", sourceType = "vidprime"), 0, "film"
+                        )
+                    }.getOrDefault(emptyList())
+                }.orEmpty()
             }
             val vidPrimeAllDef = async {
-                runCatching {
-                    VidPrimeAdapter.fetchCatalog(
-                        ProviderConfig("VidPrime", "vidprime", type = "all", sourceType = "vidprime"), 0, "all"
-                    )
-                }.getOrDefault(emptyList())
+                withTimeoutOrNull(6_000L) {
+                    runCatching {
+                        VidPrimeAdapter.fetchCatalog(
+                            ProviderConfig("VidPrime", "vidprime", type = "all", sourceType = "vidprime"), 0, "all"
+                        )
+                    }.getOrDefault(emptyList())
+                }.orEmpty()
             }
 
             val liveExtras = interleave(

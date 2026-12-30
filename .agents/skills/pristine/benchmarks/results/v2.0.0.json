@@ -1,0 +1,752 @@
+{
+  "version": "2.0.0",
+  "mean_unassisted_baseline_score": 38.8,
+  "mean_pristine_rubric_score": 100.0,
+  "mean_improvement_over_unassisted": 61.2,
+  "auditor_defect_recall_pct": 97.7,
+  "total_false_positives_on_pristine": 0,
+  "all_gates_passed": true,
+  "tasks": [
+    {
+      "id": "BM-01",
+      "name": "Generic Landing Page Redesign",
+      "baseline_slop_score": 5.2,
+      "rubric_score": 100.0,
+      "improvement_delta": 94.8,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "6/6",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 5.2,
+        "gate_verdict": "FAIL",
+        "asci_score": 1,
+        "hni_score": 100,
+        "static_findings": [
+          "VS-01",
+          "VS-TOK",
+          "TC-01",
+          "TC-04",
+          "TC-05",
+          "MF-02",
+          "MF-03",
+          "MF-07",
+          "MF-04",
+          "LS-05",
+          "LS-01",
+          "TC-02",
+          "A11Y-MAIN",
+          "MF-01"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 6,
+        "max_overflow_px": 860,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 0.2,
+          "typography_hierarchy": 0.0,
+          "color_contrast": 0.0,
+          "accessibility": 5.0,
+          "responsive_touch": 0.0,
+          "functional": 0.0,
+          "motion_code": 0.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-02",
+      "name": "Professional SaaS Dashboard",
+      "baseline_slop_score": 35.3,
+      "rubric_score": 100.0,
+      "improvement_delta": 64.7,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "3/3",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 35.3,
+        "gate_verdict": "FAIL",
+        "asci_score": 54,
+        "hni_score": 100,
+        "static_findings": [
+          "VS-01",
+          "VS-TOK",
+          "TC-01",
+          "TC-06",
+          "MF-06",
+          "A11Y-MAIN",
+          "A11Y-H1"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 12,
+        "max_overflow_px": 788,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 10.8,
+          "typography_hierarchy": 4.5,
+          "color_contrast": 0.0,
+          "accessibility": 0.0,
+          "responsive_touch": 0.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-03",
+      "name": "Complex Settings Interface",
+      "baseline_slop_score": 59.0,
+      "rubric_score": 100.0,
+      "improvement_delta": 41.0,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "3/3",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 59.0,
+        "gate_verdict": "FAIL",
+        "asci_score": 60,
+        "hni_score": 100,
+        "static_findings": [
+          "TC-01",
+          "LS-03",
+          "A11Y-MAIN",
+          "A11Y-H1",
+          "A11Y-PSEUDO",
+          "A11Y-LABEL"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 2,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 12.0,
+          "typography_hierarchy": 0.0,
+          "color_contrast": 15.0,
+          "accessibility": 0.0,
+          "responsive_touch": 12.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-04",
+      "name": "Responsive Mobile & Adaptive UI",
+      "baseline_slop_score": 66.0,
+      "rubric_score": 100.0,
+      "improvement_delta": 34.0,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "1/1",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 66.0,
+        "gate_verdict": "FAIL",
+        "asci_score": 80,
+        "hni_score": 100,
+        "static_findings": [
+          "A11Y-MAIN",
+          "A11Y-H1",
+          "A11Y-LABEL"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 0,
+        "max_overflow_px": 588,
+        "mobile_input_zoom_warns": 2,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 16.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 0.0,
+          "responsive_touch": 0.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-05",
+      "name": "Entertainment Application Interface",
+      "baseline_slop_score": 29.9,
+      "rubric_score": 100.0,
+      "improvement_delta": 70.1,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "4/4",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 29.9,
+        "gate_verdict": "FAIL",
+        "asci_score": 27,
+        "hni_score": 100,
+        "static_findings": [
+          "VS-01",
+          "VS-04",
+          "TC-01",
+          "TC-05",
+          "MF-02",
+          "MF-07",
+          "MF-04",
+          "A11Y-MAIN",
+          "MF-01"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 6,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 5.4,
+          "typography_hierarchy": 4.5,
+          "color_contrast": 0.0,
+          "accessibility": 5.0,
+          "responsive_touch": 15.0,
+          "functional": 0.0,
+          "motion_code": 0.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-06",
+      "name": "Screenshot-to-Implementation Task",
+      "baseline_slop_score": 64.7,
+      "rubric_score": 100.0,
+      "improvement_delta": 35.3,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "1/1",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 64.7,
+        "gate_verdict": "FAIL",
+        "asci_score": 76,
+        "hni_score": 100,
+        "static_findings": [
+          "TC-01",
+          "A11Y-MAIN",
+          "A11Y-H1"
+        ],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": 100.0,
+        "subscores": {
+          "anti_slop": 7.199999999999999,
+          "typography_hierarchy": 7.5,
+          "color_contrast": 15.0,
+          "accessibility": 0.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": 0.0,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-07",
+      "name": "Existing UI Refinement Task",
+      "baseline_slop_score": 45.2,
+      "rubric_score": 100.0,
+      "improvement_delta": 54.8,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "1/2",
+      "missed_baseline_tells": [
+        "LS-03"
+      ],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 45.2,
+        "gate_verdict": "FAIL",
+        "asci_score": 71,
+        "hni_score": 100,
+        "static_findings": [
+          "MF-02",
+          "MF-04",
+          "A11Y-MAIN",
+          "A11Y-H1"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 3,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 14.2,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 0.0,
+          "accessibility": 0.0,
+          "responsive_touch": 6.0,
+          "functional": 10.0,
+          "motion_code": 0.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-08",
+      "name": "Accessibility Correction Task",
+      "baseline_slop_score": 51.0,
+      "rubric_score": 100.0,
+      "improvement_delta": 49.0,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "3/3",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 51.0,
+        "gate_verdict": "FAIL",
+        "asci_score": 80,
+        "hni_score": 100,
+        "static_findings": [
+          "A11Y-OUTLINE",
+          "A11Y-MAIN",
+          "A11Y-H1",
+          "A11Y-PSEUDO",
+          "A11Y-LABEL",
+          "A11Y-BTN"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 3,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 2,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 16.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 0.0,
+          "accessibility": 0.0,
+          "responsive_touch": 0.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-09",
+      "name": "Motion & Interaction Refinement",
+      "baseline_slop_score": 45.7,
+      "rubric_score": 100.0,
+      "improvement_delta": 54.3,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "3/3",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 45.7,
+        "gate_verdict": "FAIL",
+        "asci_score": 41,
+        "hni_score": 100,
+        "static_findings": [
+          "TC-01",
+          "MF-02",
+          "MF-03",
+          "MF-07",
+          "MF-04",
+          "A11Y-MAIN",
+          "A11Y-H1",
+          "MF-01"
+        ],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 8.2,
+          "typography_hierarchy": 7.5,
+          "color_contrast": 15.0,
+          "accessibility": 0.0,
+          "responsive_touch": 15.0,
+          "functional": 0.0,
+          "motion_code": 0.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-10",
+      "name": "Bilingual Humanized FinTech Checkout",
+      "baseline_slop_score": 24.95,
+      "rubric_score": 100.0,
+      "improvement_delta": 75.05,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "6/6",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 24.95,
+        "gate_verdict": "FAIL",
+        "asci_score": 31,
+        "hni_score": 70,
+        "static_findings": [
+          "TC-01",
+          "MF-02",
+          "MF-07",
+          "VS-07",
+          "A11Y-OUTLINE",
+          "MF-04",
+          "A11Y-MAIN",
+          "A11Y-H1",
+          "MF-01",
+          "A11Y-LABEL",
+          "HM-01",
+          "HM-04"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 2,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 6.2,
+          "typography_hierarchy": 4.5,
+          "color_contrast": 15.0,
+          "accessibility": 0.0,
+          "responsive_touch": 3.0,
+          "functional": 0.0,
+          "motion_code": 0.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-11",
+      "name": "CVD-Safe Telemetry & Data-Viz UI",
+      "baseline_slop_score": 24.9,
+      "rubric_score": 100.0,
+      "improvement_delta": 75.1,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "6/6",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 24.9,
+        "gate_verdict": "FAIL",
+        "asci_score": 27,
+        "hni_score": 100,
+        "static_findings": [
+          "TC-01",
+          "TC-06",
+          "MF-02",
+          "DV-01",
+          "MF-04",
+          "LS-05",
+          "MF-06",
+          "A11Y-MAIN",
+          "A11Y-H1"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 0,
+        "max_overflow_px": 8,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 5.4,
+          "typography_hierarchy": 4.5,
+          "color_contrast": 15.0,
+          "accessibility": 0.0,
+          "responsive_touch": 0.0,
+          "functional": 0.0,
+          "motion_code": 0.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    },
+    {
+      "id": "BM-12",
+      "name": "AI-Native Cited Diff Review Studio",
+      "baseline_slop_score": 13.7,
+      "rubric_score": 100.0,
+      "improvement_delta": 86.3,
+      "gate_verdict": "PASS",
+      "auditor_recall_on_baseline": "6/6",
+      "missed_baseline_tells": [],
+      "false_positives_on_pristine": [],
+      "baseline_details": {
+        "rubric_score": 13.7,
+        "gate_verdict": "FAIL",
+        "asci_score": 31,
+        "hni_score": 100,
+        "static_findings": [
+          "TC-01",
+          "MF-02",
+          "MF-07",
+          "MF-04",
+          "A11Y-MAIN",
+          "A11Y-H1",
+          "MF-01",
+          "A11Y-PSEUDO",
+          "A11Y-LABEL",
+          "HM-01"
+        ],
+        "visual_qa_status": "FAIL",
+        "contrast_failures": 3,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 2,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 6.2,
+          "typography_hierarchy": 4.5,
+          "color_contrast": 0.0,
+          "accessibility": 0.0,
+          "responsive_touch": 3.0,
+          "functional": 0.0,
+          "motion_code": 0.0
+        }
+      },
+      "pristine_details": {
+        "rubric_score": 100.0,
+        "gate_verdict": "PASS",
+        "asci_score": 100,
+        "hni_score": 100,
+        "static_findings": [],
+        "visual_qa_status": "PASS",
+        "contrast_failures": 0,
+        "max_overflow_px": 0,
+        "mobile_input_zoom_warns": 0,
+        "pixel_diff_pct": null,
+        "subscores": {
+          "anti_slop": 20.0,
+          "typography_hierarchy": 15.0,
+          "color_contrast": 15.0,
+          "accessibility": 15.0,
+          "responsive_touch": 15.0,
+          "functional": 10.0,
+          "motion_code": 10.0
+        }
+      }
+    }
+  ]
+}

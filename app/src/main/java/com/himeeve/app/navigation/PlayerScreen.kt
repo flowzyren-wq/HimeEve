@@ -1,8 +1,10 @@
 package com.himeeve.app.navigation
 
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.graphics.Color as AndroidColor
 import android.graphics.Typeface
+import android.media.AudioManager
 import android.util.TypedValue
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -12,18 +14,24 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlin.OptIn
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +40,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +51,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +79,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import com.himeeve.app.network.HimeEveHttpClient
+import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.repository.SubtitleRepository
 import com.himeeve.app.repository.SubtitleTrack
 import androidx.compose.ui.platform.LocalContext
@@ -100,6 +115,8 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.navigation.NavController
 import com.himeeve.app.R
+import com.himeeve.app.models.Episode
+import com.himeeve.app.models.Season
 import com.himeeve.app.models.Source
 import com.himeeve.app.downloads.HimeEveDownloadManager
 import com.himeeve.app.ui.theme.HimeEveAccent
@@ -164,6 +181,14 @@ private val subtitleBackgroundColors = listOf(
     SubtitleColorOption("White", 0xCCFFFFFF.toInt())
 )
 
+private data class PlayerSeriesEpisode(
+    val episode: Episode,
+    val season: Season,
+    val seasonNumber: Int,
+    val episodeNumber: Int,
+    val tracking: EpisodeTrackingLaunch
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -179,7 +204,7 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
-    val title = encodedTitle.ifBlank { "HimeEve" }
+    var title by remember(encodedTitle) { mutableStateOf(encodedTitle.ifBlank { "HimeEve" }) }
     val fallbackUrl = encodedUrl.trim()
 
     val historyMeta = remember(historyMetadataJson) {
@@ -187,7 +212,7 @@ fun PlayerScreen(
         else runCatching { org.json.JSONObject(historyMetadataJson) }.getOrNull()
     }
 
-    val availableSources = remember(availableSourcesJson, fallbackUrl) {
+    val initialSources = remember(availableSourcesJson, fallbackUrl) {
         val parsed = runCatching {
             val array = JSONArray(availableSourcesJson)
             buildList {
@@ -198,7 +223,7 @@ fun PlayerScreen(
                         add(
                             Source(
                                 id = item.optInt("id", index),
-                                quality = item.optString("quality", "Auto").ifBlank { "Auto" },
+                                quality = item.optString("quality", "Otomatis").ifBlank { "Otomatis" },
                                 type = item.optString("type", "").orEmpty(),
                                 url = url
                             )
@@ -209,11 +234,12 @@ fun PlayerScreen(
         }.getOrDefault(emptyList())
         (parsed.ifEmpty {
             if (fallbackUrl.startsWith("http://") || fallbackUrl.startsWith("https://")) {
-                listOf(Source(0, "Auto", "", fallbackUrl))
+                listOf(Source(0, "Otomatis", "", fallbackUrl))
             } else emptyList()
         }).distinctBy { it.url }
     }
 
+    var availableSources by remember(initialSources) { mutableStateOf(initialSources) }
     val preferredQuality = remember(context) {
         runCatching { AppSettingsManager.getPreferredQuality(context) }.getOrDefault("Auto")
     }
@@ -238,11 +264,54 @@ fun PlayerScreen(
     var playbackError by remember { mutableStateOf<String?>(null) }
     var retryNonce by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var showEpisodeDrawer by remember { mutableStateOf(false) }
+    var isSwitchingEpisode by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf(1f) }
+    var isSpeedBoostActive by remember { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(false) }
-    val episodeTracking = remember(episodeTrackingJson) {
-        EpisodeTrackingLaunch.fromJson(episodeTrackingJson)
+    var isLocked by remember { mutableStateOf(false) }
+    var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var gestureHudText by remember { mutableStateOf<String?>(null) }
+    var gestureHudNonce by remember { mutableIntStateOf(0) }
+    var autoFallbackNotice by remember { mutableStateOf<String?>(null) }
+
+    var episodeTracking by remember(episodeTrackingJson) {
+        mutableStateOf(EpisodeTrackingLaunch.fromJson(episodeTrackingJson))
     }
+    val autoNextEnabled = remember(context) {
+        runCatching { AppSettingsManager.isAutoNextEnabled(context) }.getOrDefault(true)
+    }
+    var autoNextCountdownSec by remember { mutableStateOf<Int?>(null) }
+    val seriesEpisodes = remember(movieViewModel?.state?.seasons, episodeTracking?.seriesId) {
+        val tracking = episodeTracking ?: return@remember emptyList()
+        movieViewModel?.state?.seasons.orEmpty().flatMapIndexed { sIdx, season ->
+            season.episodes.mapIndexed { eIdx, episode ->
+                PlayerSeriesEpisode(
+                    episode = episode,
+                    season = season,
+                    seasonNumber = sIdx + 1,
+                    episodeNumber = eIdx + 1,
+                    tracking = EpisodeTrackerManager.trackingFor(
+                        seriesId = tracking.seriesId,
+                        seriesTitle = tracking.seriesTitle,
+                        seriesPoster = tracking.seriesPoster,
+                        season = season,
+                        seasonNumber = sIdx + 1,
+                        episode = episode,
+                        episodeNumber = eIdx + 1
+                    )
+                )
+            }
+        }
+    }
+    val currentEpisodeIdx = remember(seriesEpisodes, episodeTracking?.episodeId) {
+        val id = episodeTracking?.episodeId ?: return@remember -1
+        seriesEpisodes.indexOfFirst { it.episode.id == id }
+    }
+    val nextEpisodeItem = remember(seriesEpisodes, currentEpisodeIdx) {
+        if (currentEpisodeIdx >= 0) seriesEpisodes.getOrNull(currentEpisodeIdx + 1) else null
+    }
+
     var episodeProgressLoaded by remember(episodeTracking?.progressKey, historyMetadataJson) {
         mutableStateOf(episodeTracking == null && historyMeta == null)
     }
@@ -280,20 +349,22 @@ fun PlayerScreen(
     var subtitleMode by remember { mutableStateOf(SubtitleMode.AUTO) }
     var subtitleTrackOptions by remember { mutableStateOf<List<SubtitleTrackOption>>(emptyList()) }
     var selectedSubtitleTrackId by remember { mutableStateOf<String?>(null) }
+    var rawImportedSubtitle by remember { mutableStateOf<SubtitleFileSupport.ImportedSubtitle?>(null) }
     var importedSubtitle by remember { mutableStateOf<SubtitleFileSupport.ImportedSubtitle?>(null) }
+    var subtitleOffsetMs by remember { mutableLongStateOf(0L) }
     var subtitleImportError by remember { mutableStateOf<String?>(null) }
     var isImportingSubtitle by remember { mutableStateOf(false) }
     var retryWithoutSubtitle by remember { mutableStateOf(false) }
-    var remoteSubtitles by remember(title) { mutableStateOf<List<SubtitleTrack>>(emptyList()) }
-    var isLoadingRemoteSubtitles by remember(title) { mutableStateOf(false) }
+    var remoteSubtitles by remember(title, episodeTracking?.progressKey) { mutableStateOf<List<SubtitleTrack>>(emptyList()) }
+    var isLoadingRemoteSubtitles by remember(title, episodeTracking?.progressKey) { mutableStateOf(false) }
     var applyingRemoteSubtitleId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(title, isOfflinePlayback) {
+    LaunchedEffect(title, episodeTracking?.progressKey, isOfflinePlayback) {
         if (isOfflinePlayback || title.isBlank() || title.equals("HimeEve", ignoreCase = true)) {
             return@LaunchedEffect
         }
-        val activeUrl = activeSource?.url.orEmpty()
-        if (activeUrl.contains(".m3u8") && title.contains("live", ignoreCase = true)) {
+        val currentUrl = activeSource?.url.orEmpty()
+        if (currentUrl.contains(".m3u8") && title.contains("live", ignoreCase = true)) {
             return@LaunchedEffect
         }
         isLoadingRemoteSubtitles = true
@@ -327,37 +398,32 @@ fun PlayerScreen(
     var isImportingFont by remember { mutableStateOf(false) }
 
     // Player.Listener lives for the lifetime of ExoPlayer. Keep volatile Compose values fresh
-    // without removing/releasing the player whenever subtitle UI state changes.
+    // without removing/releasing the player whenever subtitle or episode UI state changes.
     var failedSourceUrls by remember(availableSources) { mutableStateOf<Set<String>>(emptySet()) }
     val latestImportedSubtitle by rememberUpdatedState(importedSubtitle)
     val latestRetryWithoutSubtitle by rememberUpdatedState(retryWithoutSubtitle)
     val latestAvailableSources by rememberUpdatedState(availableSources)
     val latestActiveSource by rememberUpdatedState(activeSource)
     val latestFailedSourceUrls by rememberUpdatedState(failedSourceUrls)
+    val latestEpisodeTracking by rememberUpdatedState(episodeTracking)
+    val latestNextEpisode by rememberUpdatedState(nextEpisodeItem)
 
     val coroutineScope = rememberCoroutineScope()
 
-    val exoPlayer = remember(context, isOfflinePlayback, activeSource?.url) {
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                15_000,
-                50_000,
-                1_000,
-                2_500
-            )
-            .build()
+    val activeUrl = activeSource?.url.orEmpty()
+    val vidPrimeCookie = if (activeUrl.contains("vcookie=", ignoreCase = true)) {
+        extractVidPrimeCookie(activeUrl)
+    } else ""
+    val vidPrimeHost = when {
+        activeUrl.contains("hakunaymatata.com", ignoreCase = true) -> "hakunaymatata.com"
+        // Signed HLS playlists (hscow CDN) also need the VidPrime referer/origin.
+        activeUrl.contains("hscow.com", ignoreCase = true) -> "hscow.com"
+        else -> ""
+    }
+    val exoPlayer = remember(context, isOfflinePlayback, vidPrimeHost, vidPrimeCookie) {
+        val loadControl = HimeEveDownloadManager.createFastLoadControl()
         // VidPrime CDN streams (*.hakunaymatata.com) require the Edge-Cache-Cookie header
         // embedded in the source URL; other providers keep the default data source.
-        val activeUrl = activeSource?.url.orEmpty()
-        val vidPrimeCookie = if (activeUrl.contains("vcookie=", ignoreCase = true)) {
-            extractVidPrimeCookie(activeUrl)
-        } else ""
-        val vidPrimeHost = when {
-            activeUrl.contains("hakunaymatata.com", ignoreCase = true) -> "hakunaymatata.com"
-            // Signed HLS playlists (hscow CDN) also need the VidPrime referer/origin.
-            activeUrl.contains("hscow.com", ignoreCase = true) -> "hscow.com"
-            else -> ""
-        }
         val dataSourceFactory = if (vidPrimeHost.isNotEmpty() || vidPrimeCookie.isNotEmpty()) {
             HimeEveDownloadManager.playbackDataSourceFactoryWithHeaders(
                 context = context,
@@ -414,6 +480,105 @@ fun PlayerScreen(
             .apply()
     }
 
+    fun showHud(message: String) {
+        gestureHudText = message
+        gestureHudNonce++
+    }
+
+    LaunchedEffect(gestureHudNonce) {
+        if (gestureHudNonce > 0) {
+            delay(1_150)
+            gestureHudText = null
+        }
+    }
+
+    LaunchedEffect(autoFallbackNotice) {
+        if (autoFallbackNotice != null) {
+            delay(2_800)
+            autoFallbackNotice = null
+        }
+    }
+
+    fun applySubtitleSyncOffset(newOffsetMs: Long) {
+        val raw = rawImportedSubtitle ?: return
+        subtitleOffsetMs = newOffsetMs
+        coroutineScope.launch {
+            val shiftedFile = withContext(Dispatchers.IO) {
+                runCatching {
+                    SubtitleFileSupport.createShiftedSubtitleFile(context, raw.file, raw.mimeType, newOffsetMs)
+                }.getOrDefault(raw.file)
+            }
+            importedSubtitle = raw.copy(file = shiftedFile)
+            retryWithoutSubtitle = false
+            subtitleMode = SubtitleMode.AUTO
+            selectedSubtitleTrackId = null
+            resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
+            retryNonce++
+            val label = if (newOffsetMs == 0L) "Reset 0 dtk" else String.format(Locale.US, "%+.1f dtk", newOffsetMs / 1000f)
+            showHud("Sinkronisasi Subtitle: $label")
+        }
+    }
+
+    fun playSeriesEpisode(target: PlayerSeriesEpisode) {
+        if (isSwitchingEpisode) return
+        autoNextCountdownSec = null
+        coroutineScope.launch {
+            isSwitchingEpisode = true
+            isLoading = true
+            playbackError = null
+            val resolvedSources = if (target.episode.sources.any { it.url.startsWith("http", true) }) {
+                target.episode.sources.filter { it.url.startsWith("http", true) }
+            } else if (ProviderManager.ownsId(target.episode.id)) {
+                withContext(Dispatchers.IO) {
+                    runCatching { ProviderManager.resolveSources(target.episode.id) }.getOrDefault(emptyList())
+                }.filter { it.url.startsWith("http", true) }.also { found ->
+                    if (found.isNotEmpty()) {
+                        movieViewModel?.updateEpisodeSources(target.episode.id, found)
+                    }
+                }
+            } else emptyList()
+
+            if (resolvedSources.isNotEmpty()) {
+                val baseSeriesTitle = target.tracking.seriesTitle.ifBlank { title.substringBefore(" · ").trim() }
+                title = "$baseSeriesTitle · ${target.episode.title}"
+                episodeTracking = target.tracking
+                availableSources = resolvedSources.distinctBy { it.url }
+                failedSourceUrls = emptySet()
+                val prefMatch = if (!preferredQuality.equals("Auto", ignoreCase = true)) {
+                    availableSources.firstOrNull { it.quality.contains(preferredQuality, ignoreCase = true) }
+                } else null
+                activeSource = prefMatch ?: availableSources.firstOrNull()
+                rawImportedSubtitle = null
+                importedSubtitle = null
+                subtitleOffsetMs = 0L
+                retryWithoutSubtitle = false
+                subtitleImportError = null
+                resumePosition = 0L
+                showEpisodeDrawer = false
+                retryNonce++
+                showHud("Memutar Ep. ${target.episodeNumber}")
+            } else {
+                isLoading = false
+                showHud("Sumber episode ini belum tersedia")
+            }
+            isSwitchingEpisode = false
+        }
+    }
+
+    LaunchedEffect(autoNextCountdownSec) {
+        val sec = autoNextCountdownSec ?: return@LaunchedEffect
+        if (sec <= 0) {
+            val target = nextEpisodeItem
+            autoNextCountdownSec = null
+            if (target != null) playSeriesEpisode(target)
+        } else {
+            delay(1_000)
+            if (autoNextCountdownSec == sec) {
+                autoNextCountdownSec = sec - 1
+            }
+        }
+    }
+
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             coroutineScope.launch {
@@ -423,6 +588,8 @@ fun PlayerScreen(
                     withContext(Dispatchers.IO) { SubtitleFileSupport.importSubtitle(context, uri) }
                 }
                 result.onSuccess { imported ->
+                    subtitleOffsetMs = 0L
+                    rawImportedSubtitle = imported
                     importedSubtitle = imported
                     retryWithoutSubtitle = false
                     subtitleMode = SubtitleMode.AUTO
@@ -431,7 +598,7 @@ fun PlayerScreen(
                     retryNonce++
                     showControls = true
                 }.onFailure { error ->
-                    subtitleImportError = error.message ?: "Could not import the subtitle file."
+                    subtitleImportError = error.message ?: "Gagal mengimpor file subtitle."
                 }
                 isImportingSubtitle = false
             }
@@ -453,7 +620,7 @@ fun PlayerScreen(
                     subtitleFontName = imported.displayName
                     subtitleTypeface = typeface
                 }.onFailure { error ->
-                    fontImportError = error.message ?: "Could not import this font."
+                    fontImportError = error.message ?: "Gagal mengimpor font ini."
                 }
                 isImportingFont = false
             }
@@ -505,8 +672,16 @@ fun PlayerScreen(
         }
     }
 
-    BackHandler(enabled = showSettings) {
-        showSettings = false
+    BackHandler(enabled = showSettings || showEpisodeDrawer || isLocked) {
+        when {
+            showSettings -> showSettings = false
+            showEpisodeDrawer -> showEpisodeDrawer = false
+            isLocked -> {
+                isLocked = false
+                showControls = true
+                showHud("Kunci layar dibuka")
+            }
+        }
     }
 
     fun persistHistorySnapshot(pos: Long, dur: Long, completed: Boolean, capturedAt: Long) {
@@ -563,7 +738,7 @@ fun PlayerScreen(
                     val checkpointDuration = exoPlayer.duration.coerceAtLeast(0L)
                     val capturedAt = System.currentTimeMillis()
                     coroutineScope.launch(Dispatchers.IO) {
-                        episodeTracking?.let { tracking ->
+                        latestEpisodeTracking?.let { tracking ->
                             EpisodeTrackerManager.recordPlayback(
                                 context.applicationContext, tracking, checkpointPosition, checkpointDuration,
                                 capturedAtMs = capturedAt
@@ -583,7 +758,7 @@ fun PlayerScreen(
                 if (latestImportedSubtitle != null && !latestRetryWithoutSubtitle) {
                     resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
                     retryWithoutSubtitle = true
-                    subtitleImportError = "Playback failed while an external subtitle was attached. Retrying without it."
+                    subtitleImportError = "Pemutaran gagal saat subtitle eksternal terpasang. Mencoba ulang tanpa subtitle."
                     isLoading = true
                     isPlaying = false
                     retryNonce++
@@ -597,6 +772,7 @@ fun PlayerScreen(
                     resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
                     failedSourceUrls = updatedFailed
                     activeSource = nextSource
+                    autoFallbackNotice = "Server utama bermasalah · Beralih otomatis ke ${nextSource.quality.ifBlank { "mirror lain" }}"
                     playbackError = null
                     isLoading = true
                     isPlaying = false
@@ -605,7 +781,7 @@ fun PlayerScreen(
                 }
                 failedSourceUrls = updatedFailed
                 playbackError = buildString {
-                    append("Playback failed: ")
+                    append("Gagal memutar video: ")
                     append(error.errorCodeName)
                     error.message?.takeIf(String::isNotBlank)?.let { append("\n"); append(it.take(180)) }
                 }
@@ -624,8 +800,9 @@ fun PlayerScreen(
                     val checkpointPosition = exoPlayer.duration.coerceAtLeast(exoPlayer.currentPosition).coerceAtLeast(0L)
                     val checkpointDuration = exoPlayer.duration.coerceAtLeast(0L)
                     val capturedAt = System.currentTimeMillis()
+                    val activeTracking = latestEpisodeTracking
                     coroutineScope.launch(Dispatchers.IO) {
-                        episodeTracking?.let { tracking ->
+                        activeTracking?.let { tracking ->
                             EpisodeTrackerManager.recordPlayback(
                                 context.applicationContext, tracking, checkpointPosition, checkpointDuration,
                                 completed = true, capturedAtMs = capturedAt
@@ -633,8 +810,11 @@ fun PlayerScreen(
                         }
                         persistHistorySnapshot(checkpointPosition, checkpointDuration, completed = true, capturedAt = capturedAt)
                         withContext(Dispatchers.Main) {
-                            episodeTracking?.let { movieViewModel?.refreshEpisodeProgress(context, it.seriesId) }
+                            activeTracking?.let { movieViewModel?.refreshEpisodeProgress(context, it.seriesId) }
                             movieViewModel?.loadWatchHistory(context)
+                            if (autoNextEnabled && latestNextEpisode != null && autoNextCountdownSec == null) {
+                                autoNextCountdownSec = 5
+                            }
                         }
                     }
                 }
@@ -691,6 +871,7 @@ fun PlayerScreen(
                     )
                 }
                 persistHistorySnapshot(finalPosition, finalDuration, completed = completed, capturedAt = capturedAt)
+                runCatching { SubtitleFileSupport.cleanupStoredSubtitles(context.applicationContext) }
                 withContext(Dispatchers.Main.immediate) {
                     if (tracking != null) movieViewModel?.refreshEpisodeProgress(context, tracking.seriesId)
                     movieViewModel?.loadWatchHistory(context)
@@ -698,7 +879,6 @@ fun PlayerScreen(
             }
             exoPlayer.removeListener(listener)
             exoPlayer.release()
-            SubtitleFileSupport.cleanupStoredSubtitles(context)
         }
     }
 
@@ -733,7 +913,7 @@ fun PlayerScreen(
         duration = 0L
         if (sourceUrl.isBlank()) {
             isLoading = false
-            playbackError = "No playable stream URL was provided by the catalogue."
+            playbackError = "URL video tidak tersedia dalam katalog."
             return@LaunchedEffect
         }
 
@@ -747,7 +927,7 @@ fun PlayerScreen(
         }.getOrNull()
         if (mediaUri == null || mediaUri.scheme?.lowercase() !in setOf("http", "https")) {
             isLoading = false
-            playbackError = "Unsupported stream URL. Expected an HTTP or HTTPS media link."
+            playbackError = "Tautan stream tidak didukung. Gunakan tautan media HTTP/HTTPS."
             return@LaunchedEffect
         }
 
@@ -796,12 +976,12 @@ fun PlayerScreen(
             exoPlayer.setMediaItem(mediaItem, resumePosition)
             exoPlayer.prepare()
             exoPlayer.playWhenReady = true
-            exoPlayer.setPlaybackParameters(PlaybackParameters(playbackSpeed))
+            exoPlayer.setPlaybackParameters(PlaybackParameters(if (isSpeedBoostActive) 2f else playbackSpeed))
             exoPlayer.volume = if (isMuted) 0f else 1f
         } catch (error: Exception) {
             isLoading = false
             isPlaying = false
-            playbackError = "Unable to initialize this stream: ${error.message ?: "Unknown error"}"
+            playbackError = "Gagal menyiapkan stream: ${error.message ?: "Kesalahan tidak diketahui"}"
         }
     }
 
@@ -832,28 +1012,164 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(showControls, isPlaying, playbackError, showSettings) {
-        if (showControls && isPlaying && playbackError == null && !showSettings) {
-            delay(4_500)
+    LaunchedEffect(showControls, isPlaying, playbackError, showSettings, showEpisodeDrawer, isLocked) {
+        if (showControls && isPlaying && playbackError == null && !showSettings && !showEpisodeDrawer) {
+            delay(if (isLocked) 2_500 else 4_500)
             showControls = false
         }
+    }
+
+    var containerWidthPx by remember { mutableIntStateOf(1) }
+    var containerHeightPx by remember { mutableIntStateOf(1) }
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { showControls = !showControls }
+            .onSizeChanged { size ->
+                containerWidthPx = size.width.coerceAtLeast(1)
+                containerHeightPx = size.height.coerceAtLeast(1)
+            }
+            .pointerInput(isLocked, playbackSpeed) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (isSpeedBoostActive && event.changes.none { it.pressed }) {
+                            isSpeedBoostActive = false
+                            exoPlayer.setPlaybackParameters(PlaybackParameters(playbackSpeed))
+                        }
+                    }
+                }
+            }
+            .pointerInput(isLocked, containerWidthPx) {
+                detectTapGestures(
+                    onTap = { showControls = !showControls },
+                    onDoubleTap = { offset ->
+                        if (isLocked) {
+                            showControls = true
+                            return@detectTapGestures
+                        }
+                        val width = containerWidthPx.toFloat()
+                        when {
+                            offset.x < width * 0.35f -> {
+                                val nextPos = (exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
+                                exoPlayer.seekTo(nextPos)
+                                currentPosition = nextPos
+                                showHud("« 10 dtk")
+                            }
+                            offset.x > width * 0.65f -> {
+                                val maxDur = exoPlayer.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                                val nextPos = (exoPlayer.currentPosition + 10_000L).coerceAtMost(maxDur)
+                                exoPlayer.seekTo(nextPos)
+                                currentPosition = nextPos
+                                showHud("10 dtk »")
+                            }
+                            else -> {
+                                if (exoPlayer.isPlaying) {
+                                    exoPlayer.pause()
+                                    showHud("Dijeda")
+                                } else {
+                                    exoPlayer.play()
+                                    showHud("Diputar")
+                                }
+                            }
+                        }
+                    },
+                    onLongPress = {
+                        if (!isLocked && isPlaying) {
+                            isSpeedBoostActive = true
+                            exoPlayer.setPlaybackParameters(PlaybackParameters(2.0f))
+                        }
+                    }
+                )
+            }
+            .pointerInput(isLocked, containerWidthPx, containerHeightPx, duration) {
+                if (isLocked) return@pointerInput
+                var gestureKind = 0 // 0=none, 1=seek, 2=brightness, 3=volume
+                var startBrightness = 0.5f
+                var startVolume = 0
+                var maxVolume = 15
+                var startPosMs = 0L
+                var dragSeekMs = 0L
+                var accumX = 0f
+                var accumY = 0f
+                detectDragGestures(
+                    onDragStart = { startOffset ->
+                        gestureKind = 0
+                        accumX = 0f
+                        accumY = 0f
+                        startPosMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        dragSeekMs = startPosMs
+                        val winAttrs = activity?.window?.attributes
+                        startBrightness = winAttrs?.screenBrightness?.takeIf { it in 0f..1f } ?: 0.5f
+                        maxVolume = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
+                        startVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: (maxVolume / 2)
+                        if (startOffset.x < containerWidthPx * 0.45f) {
+                            // candidate brightness
+                        }
+                    },
+                    onDragEnd = {
+                        if (gestureKind == 1 && duration > 0L) {
+                            exoPlayer.seekTo(dragSeekMs)
+                            currentPosition = dragSeekMs
+                        }
+                        gestureKind = 0
+                    },
+                    onDragCancel = {
+                        gestureKind = 0
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        accumX += dragAmount.x
+                        accumY += dragAmount.y
+                        if (gestureKind == 0) {
+                            if (abs(accumX) < 18f && abs(accumY) < 18f) return@detectDragGestures
+                            gestureKind = if (abs(accumX) > abs(accumY)) {
+                                1
+                            } else if (change.position.x < containerWidthPx * 0.45f) {
+                                2
+                            } else {
+                                3
+                            }
+                        }
+                        when (gestureKind) {
+                            1 -> if (duration > 0L) {
+                                val deltaMs = ((accumX / containerWidthPx.toFloat()) * 90_000f).toLong()
+                                dragSeekMs = (startPosMs + deltaMs).coerceIn(0L, duration)
+                                val deltaSec = ((dragSeekMs - startPosMs) / 1000L)
+                                val sign = if (deltaSec >= 0) "+" else ""
+                                showHud("${formatTime(dragSeekMs)} (${sign}${deltaSec} dtk)")
+                            }
+                            2 -> {
+                                val delta = -accumY / (containerHeightPx * 0.7f)
+                                val nextB = (startBrightness + delta).coerceIn(0.03f, 1.0f)
+                                activity?.window?.let { w ->
+                                    w.attributes = w.attributes.apply { screenBrightness = nextB }
+                                }
+                                showHud("Kecerahan ${(nextB * 100).roundToInt()}%")
+                            }
+                            3 -> {
+                                val delta = -accumY / (containerHeightPx * 0.7f)
+                                val nextVol = (startVolume + (delta * maxVolume).roundToInt()).coerceIn(0, maxVolume)
+                                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0)
+                                isMuted = nextVol == 0
+                                val pct = ((nextVol.toFloat() / maxVolume.toFloat()) * 100f).roundToInt()
+                                showHud("Volume $pct%")
+                            }
+                        }
+                    }
+                )
+            }
     ) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = exoPlayer
                     useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    resizeMode = resizeMode
                     setShutterBackgroundColor(AndroidColor.BLACK)
                     setBackgroundColor(AndroidColor.BLACK)
                     layoutParams = FrameLayout.LayoutParams(
@@ -867,7 +1183,7 @@ fun PlayerScreen(
             update = { playerView ->
                 playerView.player = exoPlayer
                 playerView.useController = false
-                playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                playerView.resizeMode = resizeMode
                 applySubtitleAppearance(playerView, subtitleTextColor, subtitleBackgroundColor, subtitleSizeSp, subtitleTypeface)
             }
         )
@@ -884,8 +1200,61 @@ fun PlayerScreen(
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(22.dp)
                     )
-                    Text("Preparing your movie", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (isSwitchingEpisode) "Memuat episode berikutnya…" else "Menyiapkan tayangan…",
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
+            }
+        }
+
+        if (isSpeedBoostActive) {
+            Surface(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 22.dp),
+                shape = RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.72f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Rounded.FastForward, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(16.dp))
+                    Text("2.0× Mempercepat", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        gestureHudText?.let { hud ->
+            Surface(
+                modifier = Modifier.align(Alignment.Center).padding(bottom = 86.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = Color.Black.copy(alpha = 0.74f)
+            ) {
+                Text(
+                    hud,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                )
+            }
+        }
+
+        autoFallbackNotice?.let { notice ->
+            Surface(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 66.dp),
+                shape = RoundedCornerShape(50),
+                color = Color(0xCC1E222B)
+            ) {
+                Text(
+                    notice,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                )
             }
         }
 
@@ -896,7 +1265,7 @@ fun PlayerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("This title couldn't be played", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Video tidak dapat diputar", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(message, color = Color.White.copy(alpha = 0.76f), fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -904,21 +1273,94 @@ fun PlayerScreen(
                             resumePosition = 0L
                             if (importedSubtitle != null) retryWithoutSubtitle = false
                             subtitleImportError = null
+                            failedSourceUrls = emptySet()
                             retryNonce++
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent)
                     ) {
-                        Text("Try again", color = MaterialTheme.colorScheme.onPrimary)
+                        Text("Coba lagi", color = MaterialTheme.colorScheme.onPrimary)
                     }
                     Button(onClick = { navController.popBackStack() }, colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.12f))) {
-                        Text("Go back", color = Color.White)
+                        Text("Kembali", color = Color.White)
                     }
                 }
             }
         }
 
         AnimatedVisibility(
-            visible = showControls && playbackError == null,
+            visible = isLocked && showControls && playbackError == null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 24.dp)
+        ) {
+            Surface(
+                onClick = {
+                    isLocked = false
+                    showControls = true
+                    showHud("Kunci layar dibuka")
+                },
+                shape = RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.68f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Icon(Icons.Rounded.Lock, contentDescription = "Buka kunci layar", tint = HimeEveAccent, modifier = Modifier.size(18.dp))
+                    Text("Terkunci · Ketuk untuk buka", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        autoNextCountdownSec?.let { sec ->
+            nextEpisodeItem?.let { upcoming ->
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 84.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xEB181B22),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Episode berikutnya dalam $sec dtk",
+                            color = HimeEveAccent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Ep. ${upcoming.episodeNumber} · ${upcoming.episode.title}",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { playSeriesEpisode(upcoming) },
+                                colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Text("Putar Sekarang", color = Color.White, fontSize = 12.sp)
+                            }
+                            OutlinedButton(
+                                onClick = { autoNextCountdownSec = null },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text("Batal", color = Color.White, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showControls && !isLocked && playbackError == null,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize()
@@ -929,37 +1371,89 @@ fun PlayerScreen(
                         .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)))
                 )
                 Box(
-                    Modifier.fillMaxWidth().height(152.dp).align(Alignment.BottomCenter)
+                    Modifier.fillMaxWidth().height(168.dp).align(Alignment.BottomCenter)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.84f))))
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    PlayerRoundButton(onClick = { navController.popBackStack() }, description = "Back") {
+                    PlayerRoundButton(onClick = { navController.popBackStack() }, description = "Kembali") {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = Color.White)
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(4.dp))
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             buildString {
-                                append(activeSource?.quality?.takeIf { it.isNotBlank() } ?: "Auto quality")
+                                append(activeSource?.quality?.takeIf { it.isNotBlank() } ?: "Kualitas Otomatis")
                                 append("  ·  ")
                                 append("${playbackSpeed}×")
+                                append("  ·  ")
+                                append(
+                                    when (resizeMode) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom"
+                                        AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Penuh"
+                                        else -> "Pas"
+                                    }
+                                )
                             },
-                            color = Color.White.copy(alpha = 0.72f),
+                            color = Color.White.copy(alpha = 0.74f),
                             fontSize = 11.sp
                         )
                     }
+                    if (seriesEpisodes.isNotEmpty()) {
+                        Surface(
+                            onClick = { showEpisodeDrawer = true },
+                            shape = RoundedCornerShape(50),
+                            color = Color.Black.copy(alpha = 0.44f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Rounded.PlaylistPlay, contentDescription = "Daftar Episode", tint = Color.White, modifier = Modifier.size(18.dp))
+                                Text("Episode", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                    PlayerRoundButton(
+                        onClick = {
+                            resizeMode = when (resizeMode) {
+                                AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            }
+                            val label = when (resizeMode) {
+                                AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom (Penuh Potong)"
+                                AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Penuh (Stretch)"
+                                else -> "Pas (Asli)"
+                            }
+                            showHud("Rasio Layar: $label")
+                        },
+                        description = "Rasio Layar"
+                    ) {
+                        Icon(Icons.Rounded.AspectRatio, contentDescription = null, tint = Color.White)
+                    }
+                    PlayerRoundButton(
+                        onClick = {
+                            isLocked = true
+                            showControls = true
+                        },
+                        description = "Kunci Layar"
+                    ) {
+                        Icon(Icons.Rounded.LockOpen, contentDescription = null, tint = Color.White)
+                    }
                     PlayerRoundButton(
                         onClick = { activity?.let { com.himeeve.app.utils.PipHelper.enterPip(it) } },
-                        description = "Picture in picture"
+                        description = "Picture in Picture"
                     ) {
                         Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null, tint = Color.White)
                     }
-                    PlayerRoundButton(onClick = { showSettings = true }, description = "Playback settings") {
+                    PlayerRoundButton(onClick = { showSettings = true }, description = "Pengaturan Pemutaran") {
                         Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.White)
                     }
                 }
@@ -970,13 +1464,17 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PlayerControlButton(
-                        onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)) },
-                        icon = { tint -> Icon(Icons.Rounded.FastRewind, contentDescription = "Rewind 10 seconds", tint = tint, modifier = Modifier.size(30.dp)) },
+                        onClick = {
+                            val next = (exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
+                            exoPlayer.seekTo(next)
+                            showHud("« 10 dtk")
+                        },
+                        icon = { tint -> Icon(Icons.Rounded.FastRewind, contentDescription = "Mundur 10 detik", tint = tint, modifier = Modifier.size(30.dp)) },
                         size = 56.dp
                     )
                     PlayerControlButton(
                         onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
-                        icon = { tint -> Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (isPlaying) "Pause" else "Play", tint = tint, modifier = Modifier.size(39.dp)) },
+                        icon = { tint -> Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (isPlaying) "Jeda" else "Putar", tint = tint, modifier = Modifier.size(39.dp)) },
                         size = 78.dp,
                         background = HimeEveAccent
                     )
@@ -984,16 +1482,59 @@ fun PlayerScreen(
                         onClick = {
                             val maxDuration = exoPlayer.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
                             exoPlayer.seekTo((exoPlayer.currentPosition + 10_000L).coerceAtMost(maxDuration))
+                            showHud("10 dtk »")
                         },
-                        icon = { tint -> Icon(Icons.Rounded.FastForward, contentDescription = "Forward 10 seconds", tint = tint, modifier = Modifier.size(30.dp)) },
+                        icon = { tint -> Icon(Icons.Rounded.FastForward, contentDescription = "Maju 10 detik", tint = tint, modifier = Modifier.size(30.dp)) },
                         size = 56.dp
                     )
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = {
+                                val maxDur = exoPlayer.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                                val next = (exoPlayer.currentPosition + 85_000L).coerceAtMost(maxDur)
+                                exoPlayer.seekTo(next)
+                                currentPosition = next
+                                showHud("Lewati Intro (+85 dtk)")
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = Color.Black.copy(alpha = 0.56f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                        ) {
+                            Text(
+                                "+85 dtk Lewati Intro",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                        nextEpisodeItem?.let { nextEp ->
+                            Surface(
+                                onClick = { playSeriesEpisode(nextEp) },
+                                shape = RoundedCornerShape(50),
+                                color = HimeEveAccent.copy(alpha = 0.90f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text("Ep. Berikutnya", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Icon(Icons.Rounded.SkipNext, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(formatTime(currentPosition), color = Color.White, fontSize = 12.sp)
                         Text(formatTime(duration), color = Color.White, fontSize = 12.sp)
@@ -1014,7 +1555,7 @@ fun PlayerScreen(
                             colors = SliderDefaults.colors(thumbColor = HimeEveAccent, activeTrackColor = HimeEveAccent, inactiveTrackColor = Color.White.copy(alpha = 0.30f)),
                             modifier = Modifier.weight(1f)
                         )
-                        PlayerRoundButton(onClick = { isMuted = !isMuted; exoPlayer.volume = if (isMuted) 0f else 1f }, description = if (isMuted) "Unmute" else "Mute") {
+                        PlayerRoundButton(onClick = { isMuted = !isMuted; exoPlayer.volume = if (isMuted) 0f else 1f }, description = if (isMuted) "Bunyikan" else "Bisukan") {
                             Icon(if (isMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, contentDescription = null, tint = Color.White)
                         }
                         Spacer(Modifier.width(3.dp))
@@ -1028,9 +1569,72 @@ fun PlayerScreen(
                                     isFullScreen = true
                                 }
                             },
-                            description = if (isFullScreen) "Exit landscape" else "Landscape fullscreen"
+                            description = if (isFullScreen) "Keluar layar penuh" else "Layar penuh lanskap"
                         ) {
                             Icon(if (isFullScreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, contentDescription = null, tint = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEpisodeDrawer && seriesEpisodes.isNotEmpty()) {
+        ModalBottomSheet(
+            onDismissRequest = { showEpisodeDrawer = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Daftar Episode", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                Text("${seriesEpisodes.size} episode tersedia", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().height(260.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(seriesEpisodes, key = { idx, item -> "${item.tracking.progressKey}_$idx" }) { _, item ->
+                        val isCurrent = item.episode.id == episodeTracking?.episodeId
+                        Surface(
+                            color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                if (!isCurrent) playSeriesEpisode(item)
+                                else showEpisodeDrawer = false
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    "S${item.seasonNumber}:E${item.episodeNumber}",
+                                    color = HimeEveAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        item.episode.title,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    item.episode.duration?.takeIf { it.isNotBlank() }?.let { dur ->
+                                        Text(dur, color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                Text(
+                                    if (isCurrent) "Sedang diputar" else "Putar",
+                                    color = if (isCurrent) HimeEveAccent else HimeEveMuted,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
@@ -1050,12 +1654,12 @@ fun PlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Playback settings", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                    Text("Adjust how this title plays", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                    Text("Pengaturan Pemutaran", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                    Text("Atur kecepatan, rasio layar, kualitas, dan subtitle", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Playback speed", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                    Text("Kecepatan Putar", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         PlaybackSpeeds.forEach { speed ->
                             FilterChip(
@@ -1074,9 +1678,30 @@ fun PlayerScreen(
                     }
                 }
 
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Rasio Layar", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            AspectRatioFrameLayout.RESIZE_MODE_FIT to "Pas",
+                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "Zoom",
+                            AspectRatioFrameLayout.RESIZE_MODE_FILL to "Penuh"
+                        ).forEach { (mode, label) ->
+                            FilterChip(
+                                selected = resizeMode == mode,
+                                onClick = { resizeMode = mode },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = HimeEveAccent,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            )
+                        }
+                    }
+                }
+
                 if (availableSources.size > 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text("Video quality", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                        Text("Kualitas Video", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
                         availableSources.forEach { source ->
                             val selected = source.url.orEmpty() == activeSource?.url.orEmpty()
                             Surface(
@@ -1095,32 +1720,32 @@ fun PlayerScreen(
                             ) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(source.quality.orEmpty().ifBlank { "Auto" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                                        Text(source.quality.orEmpty().ifBlank { "Otomatis" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                         if (source.type.orEmpty().isNotBlank()) Text(source.type.orEmpty().uppercase(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                                    if (selected) Icon(Icons.Rounded.Check, contentDescription = "Dipilih", tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Video quality", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
-                        Text(activeSource?.quality ?: "Automatic", style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted)
+                        Text("Kualitas Video", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                        Text(activeSource?.quality ?: "Otomatis", style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted)
                     }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Subtitles", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                        Text("Subtitle", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
                         Text(
                             when {
-                                subtitleMode == SubtitleMode.OFF -> "Subtitles are turned off"
-                                retryWithoutSubtitle -> "Subtitle failed to load; video is continuing without it"
-                                subtitleTrackOptions.isEmpty() && importedSubtitle == null -> "No subtitle track is available in this source"
-                                importedSubtitle != null && !retryWithoutSubtitle -> "${importedSubtitle?.displayName} is ready"
-                                subtitleTrackOptions.isNotEmpty() -> "${subtitleTrackOptions.size} available track(s)"
-                                else -> "Choose a subtitle track or add a subtitle file"
+                                subtitleMode == SubtitleMode.OFF -> "Subtitle dimatikan"
+                                retryWithoutSubtitle -> "Subtitle gagal dimuat; video diputar tanpa subtitle"
+                                subtitleTrackOptions.isEmpty() && importedSubtitle == null -> "Sumber ini belum memiliki track subtitle bawaan"
+                                importedSubtitle != null && !retryWithoutSubtitle -> "${importedSubtitle?.displayName} aktif"
+                                subtitleTrackOptions.isNotEmpty() -> "${subtitleTrackOptions.size} track tersedia"
+                                else -> "Pilih track subtitle atau muat file subtitle"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = HimeEveMuted
@@ -1147,7 +1772,7 @@ fun PlayerScreen(
                                         .build()
                                 }
                             },
-                            label = { Text("Auto") },
+                            label = { Text("Otomatis") },
                             leadingIcon = if (subtitleMode == SubtitleMode.AUTO) ({ Icon(Icons.Rounded.Check, null, modifier = Modifier.size(16.dp)) }) else null
                         )
                         FilterChip(
@@ -1161,14 +1786,44 @@ fun PlayerScreen(
                                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                                     .build()
                             },
-                            label = { Text("Off") },
+                            label = { Text("Mati") },
                             leadingIcon = if (subtitleMode == SubtitleMode.OFF) ({ Icon(Icons.Rounded.Check, null, modifier = Modifier.size(16.dp)) }) else null
                         )
                     }
 
+                    if (rawImportedSubtitle != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Sinkronisasi Subtitle", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        if (subtitleOffsetMs == 0L) "0 dtk" else String.format(Locale.US, "%+.1f dtk", subtitleOffsetMs / 1000f),
+                                        color = HimeEveAccent,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { applySubtitleSyncOffset(subtitleOffsetMs - 500L) }, modifier = Modifier.weight(1f)) {
+                                        Text("-0.5 dtk")
+                                    }
+                                    TextButton(onClick = { applySubtitleSyncOffset(0L) }, enabled = subtitleOffsetMs != 0L) {
+                                        Text("Reset")
+                                    }
+                                    OutlinedButton(onClick = { applySubtitleSyncOffset(subtitleOffsetMs + 500L) }, modifier = Modifier.weight(1f)) {
+                                        Text("+0.5 dtk")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (subtitleTrackOptions.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("Available tracks", style = MaterialTheme.typography.labelLarge, color = HimeEveMuted)
+                            Text("Track Tersedia", style = MaterialTheme.typography.labelLarge, color = HimeEveMuted)
                             subtitleTrackOptions.forEach { option ->
                                 val selected = subtitleMode != SubtitleMode.OFF && selectedSubtitleTrackId == option.id
                                 Surface(
@@ -1193,7 +1848,7 @@ fun PlayerScreen(
                                         Icon(Icons.Rounded.Subtitles, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Spacer(Modifier.width(10.dp))
                                         Text(option.label, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
-                                        if (selected) Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                                        if (selected) Icon(Icons.Rounded.CheckCircle, contentDescription = "Dipilih", tint = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
@@ -1228,12 +1883,11 @@ fun PlayerScreen(
                                                     subtitleImportError = null
                                                     runCatching {
                                                         val file = withContext(Dispatchers.IO) {
-                                                            val client = okhttp3.OkHttpClient()
                                                             val req = okhttp3.Request.Builder()
                                                                 .url(track.url)
-                                                                .header("User-Agent", "HimeEve/1.5 (https://github.com/flowzyren-wq/HimeEve)")
+                                                                .header("User-Agent", HimeEveHttpClient.APP_USER_AGENT)
                                                                 .build()
-                                                            client.newCall(req).execute().use { resp ->
+                                                            HimeEveHttpClient.apiClient.newCall(req).execute().use { resp ->
                                                                 if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
                                                                 val bytes = resp.body?.bytes() ?: throw IllegalStateException("Kosong")
                                                                 val outFile = java.io.File(context.cacheDir, "osv3_${track.language}_${track.id.hashCode()}.srt")
@@ -1241,13 +1895,18 @@ fun PlayerScreen(
                                                                 outFile
                                                             }
                                                         }
-                                                        retryWithoutSubtitle = false
-                                                        importedSubtitle = SubtitleFileSupport.ImportedSubtitle(
+                                                        subtitleOffsetMs = 0L
+                                                        val imported = SubtitleFileSupport.ImportedSubtitle(
                                                             file = file,
                                                             displayName = "OpenSubtitles · $langLabel",
                                                             mimeType = androidx.media3.common.MimeTypes.APPLICATION_SUBRIP
                                                         )
+                                                        rawImportedSubtitle = imported
+                                                        retryWithoutSubtitle = false
+                                                        importedSubtitle = imported
                                                         subtitleMode = SubtitleMode.AUTO
+                                                        resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                                        retryNonce++
                                                     }.onFailure { err ->
                                                         subtitleImportError = "Gagal memuat subtitle: ${err.message ?: "Error"}"
                                                     }
@@ -1284,7 +1943,7 @@ fun PlayerScreen(
                                 Icon(Icons.Rounded.InsertDriveFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(Modifier.width(9.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Add subtitle file", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                                    Text("Tambah File Subtitle", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                     Text("SRT · VTT · TTML · DFXP · ASS · SSA", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
                                 }
                                 OutlinedButton(
@@ -1299,7 +1958,7 @@ fun PlayerScreen(
                                         Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(Modifier.width(6.dp))
-                                    Text(if (importedSubtitle == null) "Browse" else "Replace")
+                                    Text(if (importedSubtitle == null) "Pilih" else "Ganti")
                                 }
                             }
                             importedSubtitle?.let { imported ->
@@ -1308,14 +1967,16 @@ fun PlayerScreen(
                                     Spacer(Modifier.width(8.dp))
                                     Text(imported.displayName, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     TextButton(onClick = {
+                                        rawImportedSubtitle = null
                                         importedSubtitle = null
+                                        subtitleOffsetMs = 0L
                                         retryWithoutSubtitle = false
                                         subtitleImportError = null
                                         selectedSubtitleTrackId = null
                                         subtitleMode = SubtitleMode.AUTO
                                         resumePosition = exoPlayer.currentPosition.coerceAtLeast(0L)
                                         retryNonce++
-                                    }) { Text("Remove") }
+                                    }) { Text("Hapus") }
                                 }
                                 if (retryWithoutSubtitle) {
                                     TextButton(onClick = {
@@ -1328,7 +1989,7 @@ fun PlayerScreen(
                                     }) {
                                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(5.dp))
-                                        Text("Retry with subtitle")
+                                        Text("Coba lagi dengan subtitle")
                                     }
                                 }
                             }
@@ -1339,10 +2000,10 @@ fun PlayerScreen(
                     }
                 }
 
-                androidx.compose.material3.HorizontalDivider()
+                HorizontalDivider()
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Subtitle appearance", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                    Text("Tampilan Subtitle", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
                     Surface(
                         color = Color(subtitleBackgroundColor),
                         shape = RoundedCornerShape(12.dp),
@@ -1350,7 +2011,7 @@ fun PlayerScreen(
                     ) {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
                             androidx.compose.material3.Text(
-                                "Subtitle preview · نمونه زیرنویس",
+                                "Pratinjau Subtitle · HimeEve",
                                 color = Color(subtitleTextColor),
                                 fontSize = subtitleSizeSp.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1362,7 +2023,7 @@ fun PlayerScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Text size", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                            Text("Ukuran Teks", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                             Text("${subtitleSizeSp.toInt()} sp", color = HimeEveMuted, style = MaterialTheme.typography.labelMedium)
                         }
                         Slider(
@@ -1375,13 +2036,13 @@ fun PlayerScreen(
                     }
 
                     SubtitleColorSelector(
-                        title = "Text color",
+                        title = "Warna Teks",
                         selectedColor = subtitleTextColor,
                         options = subtitleTextColors,
                         onSelect = { subtitleTextColor = it }
                     )
                     SubtitleColorSelector(
-                        title = "Background color",
+                        title = "Warna Latar",
                         selectedColor = subtitleBackgroundColor,
                         options = subtitleBackgroundColors,
                         onSelect = { subtitleBackgroundColor = it }
@@ -1390,9 +2051,9 @@ fun PlayerScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Custom font", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                                Text("Font Khusus", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                                 Text(
-                                    subtitleFontName ?: "Use the player's default font",
+                                    subtitleFontName ?: "Gunakan font bawaan pemutar",
                                     color = HimeEveMuted,
                                     style = MaterialTheme.typography.bodySmall,
                                     maxLines = 1,
@@ -1411,7 +2072,7 @@ fun PlayerScreen(
                                     Icon(Icons.Rounded.FontDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 }
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (subtitleFontName == null) "Upload" else "Change")
+                                Text(if (subtitleFontName == null) "Unggah" else "Ganti")
                             }
                         }
                         if (subtitleFontName != null) {
@@ -1420,7 +2081,7 @@ fun PlayerScreen(
                                 subtitleTypeface = null
                                 subtitleFontName = null
                                 fontImportError = null
-                            }) { Text("Remove custom font") }
+                            }) { Text("Hapus font khusus") }
                         }
                         fontImportError?.let { error ->
                             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -1438,7 +2099,7 @@ fun PlayerScreen(
                     }) {
                         Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Reset appearance")
+                        Text("Atur Ulang Tampilan")
                     }
                 }
 

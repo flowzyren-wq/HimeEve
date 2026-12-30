@@ -1,0 +1,493 @@
+{
+  "schema_version": "2.0.0",
+  "description": "Bilingual (English + Bahasa Indonesia) AI-prose & UX microcopy humanizer lexicon.",
+  "entry_count": 54,
+  "entries": [
+    {
+      "id": "HM-EN-001",
+      "lang": "en",
+      "domain": "agent-response",
+      "severity": "HIGH",
+      "robotic_phrase": "Certainly! I'd be happy to help you with that.",
+      "natural_replacement": "Start directly with the solution or diagnosis.",
+      "why": "Sycophantic opener wastes tokens and signals generic LLM output."
+    },
+    {
+      "id": "HM-EN-002",
+      "lang": "en",
+      "domain": "agent-response",
+      "severity": "HIGH",
+      "robotic_phrase": "Great question! Let's delve into the details.",
+      "natural_replacement": "State the direct answer in sentence one.",
+      "why": "'Delve' + praise opener is the #1 statistical AI prose tell."
+    },
+    {
+      "id": "HM-EN-003",
+      "lang": "en",
+      "domain": "agent-response",
+      "severity": "MEDIUM",
+      "robotic_phrase": "In today's fast-paced digital landscape,",
+      "natural_replacement": "Delete completely; state the specific domain constraint.",
+      "why": "Hollow throat-clearing cliché with zero information content."
+    },
+    {
+      "id": "HM-EN-004",
+      "lang": "en",
+      "domain": "agent-response",
+      "severity": "MEDIUM",
+      "robotic_phrase": "In conclusion, it is important to remember that",
+      "natural_replacement": "Delete; end on the final concrete verification step or trade-off.",
+      "why": "Essay-style summary padding repeats what the reader just read."
+    },
+    {
+      "id": "HM-EN-005",
+      "lang": "en",
+      "domain": "agent-response",
+      "severity": "MEDIUM",
+      "robotic_phrase": "I hope this helps! Let me know if you have any further questions!",
+      "natural_replacement": "Omit generic sign-off, or offer one specific technical follow-up only when warranted.",
+      "why": "Robotic customer-service sign-off."
+    },
+    {
+      "id": "HM-EN-006",
+      "lang": "en",
+      "domain": "marketing-copy",
+      "severity": "HIGH",
+      "robotic_phrase": "Supercharge your workflow seamlessly",
+      "natural_replacement": "Cut build times from 4m to 28s with cached runners",
+      "why": "Abstract hype verbs hide what the product actually does."
+    },
+    {
+      "id": "HM-EN-007",
+      "lang": "en",
+      "domain": "marketing-copy",
+      "severity": "HIGH",
+      "robotic_phrase": "Unlock the full potential of your data",
+      "natural_replacement": "Query Postgres and Parquet files in one SQL view",
+      "why": "Says nothing about input, mechanism, or outcome."
+    },
+    {
+      "id": "HM-EN-008",
+      "lang": "en",
+      "domain": "marketing-copy",
+      "severity": "MEDIUM",
+      "robotic_phrase": "A testament to our commitment to excellence",
+      "natural_replacement": "99.98% uptime measured over the trailing 12 months",
+      "why": "Self-congratulatory puffery; replace with verifiable evidence."
+    },
+    {
+      "id": "HM-EN-009",
+      "lang": "en",
+      "domain": "marketing-copy",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Holistic end-to-end ecosystem",
+      "natural_replacement": "Unified repo, CI pipeline, and staging preview",
+      "why": "'Holistic ecosystem' is vague corporate fog."
+    },
+    {
+      "id": "HM-EN-010",
+      "lang": "en",
+      "domain": "ux-button",
+      "severity": "HIGH",
+      "robotic_phrase": "Click here",
+      "natural_replacement": "Download CSV report",
+      "why": "Fails screen-reader rotor scan and hides action consequence."
+    },
+    {
+      "id": "HM-EN-011",
+      "lang": "en",
+      "domain": "ux-button",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Submit",
+      "natural_replacement": "Create workspace / Send invite / Pay $49.00",
+      "why": "'Submit' describes HTTP mechanics, not the user's goal."
+    },
+    {
+      "id": "HM-EN-012",
+      "lang": "en",
+      "domain": "ux-error",
+      "severity": "HIGH",
+      "robotic_phrase": "Invalid input.",
+      "natural_replacement": "Enter a 6-digit verification code using numbers 0-9.",
+      "why": "Blames user without stating the valid format."
+    },
+    {
+      "id": "HM-EN-013",
+      "lang": "en",
+      "domain": "ux-error",
+      "severity": "HIGH",
+      "robotic_phrase": "Something went wrong. Please try again later.",
+      "natural_replacement": "Couldn't save changes because the server timed out. Your draft is safe locally—retry now.",
+      "why": "Leaves user anxious about lost work and offers no recovery."
+    },
+    {
+      "id": "HM-EN-014",
+      "lang": "en",
+      "domain": "ux-error",
+      "severity": "P0",
+      "robotic_phrase": "Error 500: NullPointerException at UserController.java:142",
+      "natural_replacement": "We couldn't load billing history (Ref #8F2A). Retry or contact support with this code.",
+      "why": "Leaks internal stack trace and intimidates non-technical users."
+    },
+    {
+      "id": "HM-EN-015",
+      "lang": "en",
+      "domain": "ux-empty",
+      "severity": "MEDIUM",
+      "robotic_phrase": "No data available.",
+      "natural_replacement": "No invoices yet. Create your first invoice or import a CSV.",
+      "why": "Dead-end empty state with zero recovery affordance."
+    },
+    {
+      "id": "HM-EN-016",
+      "lang": "en",
+      "domain": "ux-confirm",
+      "severity": "HIGH",
+      "robotic_phrase": "Are you sure you want to do this? Yes / No",
+      "natural_replacement": "Delete 'Production-DB' permanently? [Cancel] [Delete database]",
+      "why": "Yes/No forces user to re-read body text under habit pressure."
+    },
+    {
+      "id": "HM-EN-017",
+      "lang": "en",
+      "domain": "ux-darkpattern",
+      "severity": "P0",
+      "robotic_phrase": "No thanks, I prefer paying full price",
+      "natural_replacement": "Continue without discount",
+      "why": "Confirmshaming insults the user and destroys brand trust."
+    },
+    {
+      "id": "HM-EN-018",
+      "lang": "en",
+      "domain": "technical-prose",
+      "severity": "LOW",
+      "robotic_phrase": "It should be noted that there is a possibility of",
+      "natural_replacement": "Large payloads (>10 MB) can trigger",
+      "why": "Wordy passive hedging obscures the concrete condition."
+    },
+    {
+      "id": "HM-EN-019",
+      "lang": "en",
+      "domain": "technical-prose",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Not only does this improve speed, but it also enhances security.",
+      "natural_replacement": "Caching JWKS keys cuts auth latency by 18ms and avoids rate-limiting the identity provider.",
+      "why": "Mechanical correlative template when overused across paragraphs."
+    },
+    {
+      "id": "HM-EN-020",
+      "lang": "en",
+      "domain": "technical-prose",
+      "severity": "MEDIUM",
+      "robotic_phrase": "leverage cutting-edge paradigms",
+      "natural_replacement": "use native CSS `@container` queries",
+      "why": "Replace pretentious jargon with exact specification names."
+    },
+    {
+      "id": "HM-ID-001",
+      "lang": "id",
+      "domain": "agent-response",
+      "severity": "HIGH",
+      "robotic_phrase": "Tentu saja! Saya akan dengan senang hati membantu Anda.",
+      "natural_replacement": "Langsung mulai dengan solusi, temuan audit, atau langkah implementasi.",
+      "why": "Basa-basi pembuka terjemahan harfiah dari 'Certainly! I'd be happy to help'."
+    },
+    {
+      "id": "HM-ID-002",
+      "lang": "id",
+      "domain": "agent-response",
+      "severity": "HIGH",
+      "robotic_phrase": "Pertanyaan yang sangat bagus! Mari kita selami lebih dalam.",
+      "natural_replacement": "Jawab langsung inti masalah pada kalimat pertama.",
+      "why": "'Mari kita selami' ('let's delve') terdengar kaku dan sangat khas AI."
+    },
+    {
+      "id": "HM-ID-003",
+      "lang": "id",
+      "domain": "agent-response",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Di era transformasi digital yang serba cepat saat ini,",
+      "natural_replacement": "Hapus; langsung sebut konteks produk atau kendala teknisnya.",
+      "why": "Kalimat klise pembuka artikel AI tanpa nilai informasi."
+    },
+    {
+      "id": "HM-ID-004",
+      "lang": "id",
+      "domain": "agent-response",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Sebagai kesimpulan, sangat penting untuk diingat bahwa",
+      "natural_replacement": "Hapus; tutup dengan langkah verifikasi atau catatan batasan yang spesifik.",
+      "why": "Pengulangan penutup esai yang tidak perlu pada dokumentasi teknis."
+    },
+    {
+      "id": "HM-ID-005",
+      "lang": "id",
+      "domain": "agent-response",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Semoga penjelasan ini bermanfaat! Jangan ragu untuk bertanya kembali.",
+      "natural_replacement": "Hentikan setelah solusi tuntas, atau tawarkan satu langkah lanjutan yang relevan.",
+      "why": "Penutup chatbot generik."
+    },
+    {
+      "id": "HM-ID-006",
+      "lang": "id",
+      "domain": "marketing-copy",
+      "severity": "HIGH",
+      "robotic_phrase": "Solusi revolusioner untuk mengoptimalkan sinergi bisnis Anda secara mulus",
+      "natural_replacement": "Rekonsiliasi mutasi bank dan faktur otomatis dalam 30 detik",
+      "why": "Kata mengawang ('revolusioner', 'sinergi', 'secara mulus') tidak menjelaskan fungsi produk."
+    },
+    {
+      "id": "HM-ID-007",
+      "lang": "id",
+      "domain": "marketing-copy",
+      "severity": "HIGH",
+      "robotic_phrase": "Membuka potensi penuh ekosistem digital tanpa batas",
+      "natural_replacement": "Kelola stok toko fisik, Tokopedia, dan Shopee dari satu layar",
+      "why": "Ganti jargon abstrak dengan manfaat operasional nyata."
+    },
+    {
+      "id": "HM-ID-008",
+      "lang": "id",
+      "domain": "ux-button",
+      "severity": "HIGH",
+      "robotic_phrase": "Klik di sini",
+      "natural_replacement": "Unduh laporan PDF / Lihat rincian tagihan",
+      "why": "Tidak informatif bagi pembaca layar maupun pemindaian cepat."
+    },
+    {
+      "id": "HM-ID-009",
+      "lang": "id",
+      "domain": "ux-button",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Kirimkan Eksekusi Formulir",
+      "natural_replacement": "Simpan perubahan / Kirim undangan",
+      "why": "Terjemahan kaku; gunakan kata kerja aktif yang ringkas."
+    },
+    {
+      "id": "HM-ID-010",
+      "lang": "id",
+      "domain": "ux-error",
+      "severity": "HIGH",
+      "robotic_phrase": "Input yang Anda masukkan tidak valid.",
+      "natural_replacement": "Masukkan nomor HP aktif 10-13 digit, dimulai dengan 08 atau +62.",
+      "why": "Menyalahkan pengguna tanpa memberi contoh format yang benar."
+    },
+    {
+      "id": "HM-ID-011",
+      "lang": "id",
+      "domain": "ux-error",
+      "severity": "HIGH",
+      "robotic_phrase": "Terjadi kesalahan sistem yang tidak diketahui.",
+      "natural_replacement": "Gagal menyimpan perubahan karena koneksi terputus. Draf Anda aman—coba simpan lagi.",
+      "why": "Menjelaskan apa yang terjadi, status data pengguna, dan langkah pemulihan."
+    },
+    {
+      "id": "HM-ID-012",
+      "lang": "id",
+      "domain": "ux-feedback",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Perubahan konfigurasi telah berhasil disimpan oleh sistem ke dalam basis data.",
+      "natural_replacement": "Perubahan disimpan.",
+      "why": "Kalimat pasif bertele-tele; notifikasi toast cukup 2-4 kata jelas."
+    },
+    {
+      "id": "HM-ID-013",
+      "lang": "id",
+      "domain": "ux-empty",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Data tidak ditemukan.",
+      "natural_replacement": "Belum ada transaksi bulan ini. Catat transaksi baru atau ubah filter tanggal.",
+      "why": "Berikan alasan yang wajar dan tombol tindakan berikutnya."
+    },
+    {
+      "id": "HM-ID-014",
+      "lang": "id",
+      "domain": "ux-confirm",
+      "severity": "HIGH",
+      "robotic_phrase": "Apakah Anda yakin ingin melakukan tindakan penghapusan ini? Ya / Tidak",
+      "natural_replacement": "Hapus proyek 'Q4 Kampanye' secara permanen? [Batal] [Hapus proyek]",
+      "why": "Label tombol harus menyebut aksi spesifik, bukan sekadar Ya/Tidak."
+    },
+    {
+      "id": "HM-ID-015",
+      "lang": "id",
+      "domain": "ux-darkpattern",
+      "severity": "P0",
+      "robotic_phrase": "Tidak, saya tidak peduli dengan keamanan akun saya",
+      "natural_replacement": "Lewati untuk sekarang",
+      "why": "Confirmshaming merusak kepercayaan pengguna."
+    },
+    {
+      "id": "HM-ID-016",
+      "lang": "id",
+      "domain": "technical-prose",
+      "severity": "LOW",
+      "robotic_phrase": "Bukan hanya meningkatkan performa, melainkan juga memperkuat skalabilitas.",
+      "natural_replacement": "Indeks komposit pada `(tenant_id, created_at)` memangkas waktu kueri dari 420ms ke 9ms.",
+      "why": "Ganti pola kalimat retoris AI dengan bukti metrik konkret."
+    },
+    {
+      "id": "HM-ID-017",
+      "lang": "id",
+      "domain": "ux-form",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Silakan masukkan alamat surat elektronik Anda pada kolom di bawah ini",
+      "natural_replacement": "Alamat email",
+      "why": "Label input cukup singkat; taruh petunjuk tambahan di teks bantu bila perlu."
+    },
+    {
+      "id": "HM-ID-018",
+      "lang": "id",
+      "domain": "ux-loading",
+      "severity": "LOW",
+      "robotic_phrase": "Harap tunggu sebentar, sistem sedang memproses permintaan Anda...",
+      "natural_replacement": "Memuat 1.240 baris transaksi...",
+      "why": "Sebutkan objek yang sedang dimuat tanpa kalimat bertele-tele."
+    },
+    {
+      "id": "HM-ID-019",
+      "lang": "id",
+      "domain": "ux-permission",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Anda dilarang mengakses halaman ini (403 Forbidden).",
+      "natural_replacement": "Halaman Pengaturan Penagihan hanya dapat dibuka oleh Admin Organisasi. [Minta akses]",
+      "why": "Jelaskan peran yang dibutuhkan dan sediakan jalur minta akses."
+    },
+    {
+      "id": "HM-ID-020",
+      "lang": "id",
+      "domain": "epistemic",
+      "severity": "HIGH",
+      "robotic_phrase": "Kode ini dijamin 100% sempurna tanpa bug di semua perangkat.",
+      "natural_replacement": "Telah diverifikasi pada Chromium 320px-1440px (ASCI 100/100); pengujian Safari iOS fisik belum dijalankan.",
+      "why": "Jujur secara epistemik: bedakan hasil terukur dari klaim mutlak."
+    },
+    {
+      "id": "HM-EN-021",
+      "lang": "en",
+      "domain": "ux-onboarding",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Welcome to our revolutionary platform! Take a 15-step tour!",
+      "natural_replacement": "Connect your Git repository to deploy a live preview in 60 seconds. [Skip setup]",
+      "why": "Users want first-value completion, not forced slide carousels."
+    },
+    {
+      "id": "HM-EN-022",
+      "lang": "en",
+      "domain": "ux-search",
+      "severity": "MEDIUM",
+      "robotic_phrase": "0 results returned for query.",
+      "natural_replacement": "No matches for 'kubernets'. Did you mean 'kubernetes'? Or clear active filters (2).",
+      "why": "Help recover from typos and hidden active filters."
+    },
+    {
+      "id": "HM-EN-023",
+      "lang": "en",
+      "domain": "ux-billing",
+      "severity": "HIGH",
+      "robotic_phrase": "Your card failed.",
+      "natural_replacement": "Visa ending in 4242 was declined by your bank (insufficient funds). Update card or retry.",
+      "why": "State which card failed, bank reason code in plain words, and next action."
+    },
+    {
+      "id": "HM-EN-024",
+      "lang": "en",
+      "domain": "ux-auth",
+      "severity": "HIGH",
+      "robotic_phrase": "Incorrect username or password.",
+      "natural_replacement": "Email or password didn't match. Check Caps Lock or reset your password.",
+      "why": "Actionable recovery without leaking account enumeration."
+    },
+    {
+      "id": "HM-EN-025",
+      "lang": "en",
+      "domain": "ux-offline",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Network Disconnected!",
+      "natural_replacement": "Offline — edits are saved to this device and will sync automatically when reconnected.",
+      "why": "Reassures user whether they can keep working safely."
+    },
+    {
+      "id": "HM-EN-026",
+      "lang": "en",
+      "domain": "code-comment",
+      "severity": "LOW",
+      "robotic_phrase": "// This function takes a user ID and returns the user object",
+      "natural_replacement": "// Fall back to stale cache for up to 30s if upstream identity service returns 503",
+      "why": "Comments should explain non-obvious *why* and invariants, never restate types."
+    },
+    {
+      "id": "HM-EN-027",
+      "lang": "en",
+      "domain": "audit-report",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Overall, the UI looks pretty nice and modern with a few minor issues.",
+      "natural_replacement": "Desktop passes contrast (14.8:1), but mobile 320px overflows by 84px inside `.pricing-grid`.",
+      "why": "Replace subjective praise with anchored measurements."
+    },
+    {
+      "id": "HM-EN-028",
+      "lang": "en",
+      "domain": "ux-ai-stream",
+      "severity": "MEDIUM",
+      "robotic_phrase": "AI is thinking magically...",
+      "natural_replacement": "Searching 14 workspace files · Reading `schema.prisma`...",
+      "why": "Show concrete stage progress rather than anthropomorphic fluff."
+    },
+    {
+      "id": "HM-ID-021",
+      "lang": "id",
+      "domain": "ux-onboarding",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Selamat datang di aplikasi kami yang luar biasa! Ikuti tur 12 langkah ini!",
+      "natural_replacement": "Hubungkan toko pertama Anda untuk mulai sinkronisasi pesanan. [Lewati dulu]",
+      "why": "Utamakan pencapaian nilai pertama pengguna dibanding tur pop-up panjang."
+    },
+    {
+      "id": "HM-ID-022",
+      "lang": "id",
+      "domain": "ux-search",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Hasil pencarian nihil.",
+      "natural_replacement": "Tidak ada hasil untuk 'faktur-2027'. Hapus filter Status: Lunas atau periksa ejaan.",
+      "why": "Sebutkan kata kunci dan filter aktif yang mungkin menyembunyikan data."
+    },
+    {
+      "id": "HM-ID-023",
+      "lang": "id",
+      "domain": "ux-billing",
+      "severity": "HIGH",
+      "robotic_phrase": "Pembayaran gagal diproses.",
+      "natural_replacement": "Pembayaran QRIS kedaluwarsa setelah 15 menit. Buat kode QR baru untuk menyelesaikan pesanan.",
+      "why": "Jelaskan penyebab spesifik dan satu tombol pemulihan instan."
+    },
+    {
+      "id": "HM-ID-024",
+      "lang": "id",
+      "domain": "ux-offline",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Tidak ada koneksi internet!",
+      "natural_replacement": "Luring — kasir tetap dapat mencatat pesanan dan akan sinkron otomatis saat internet aktif.",
+      "why": "Pastikan pengguna tahu apakah pekerjaan mereka aman dilanjutkan."
+    },
+    {
+      "id": "HM-ID-025",
+      "lang": "id",
+      "domain": "audit-report",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Secara keseluruhan desain sudah cukup bagus dan kekinian.",
+      "natural_replacement": "Kontras teks utama lulus (15.4:1), namun tombol hapus pada `390px` hanya berukuran `22x22px` (< batas aman 44px).",
+      "why": "Gunakan ukuran piksel dan rasio terukur, bukan opini kabur."
+    },
+    {
+      "id": "HM-ID-026",
+      "lang": "id",
+      "domain": "ux-form",
+      "severity": "MEDIUM",
+      "robotic_phrase": "Format kata sandi salah!",
+      "natural_replacement": "Gunakan minimal 12 karakter dengan kombinasi huruf dan angka.",
+      "why": "Sebutkan syarat yang belum terpenuhi secara langsung."
+    }
+  ]
+}

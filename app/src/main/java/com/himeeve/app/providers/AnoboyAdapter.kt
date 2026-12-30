@@ -35,6 +35,7 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
     private val slugCache = ConcurrentHashMap<Int, String>()
     private val episodeSlugCache = ConcurrentHashMap<Int, String>()
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+    private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -55,24 +56,33 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
+        val cacheKey = clean.lowercase()
+        searchCache.get(cacheKey)?.let { return@withContext it }
+
         val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-        val rawList = fetchList("$BASE/search/$enc")
-        coroutineScope {
-            rawList.take(10).map { candidate ->
+        val rawList = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+            fetchList("$BASE/search/$enc")
+        }.orEmpty()
+        val verified = coroutineScope {
+            rawList.take(6).map { candidate ->
                 async {
-                    val resolved = runCatching { resolveSources(candidate.id) }.getOrDefault(emptyList())
+                    val resolved = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                        runCatching { resolveSources(candidate.id) }.getOrDefault(emptyList())
+                    }.orEmpty()
                     if (resolved.isNotEmpty()) {
                         candidate.copy(sources = resolved, hasPlayableStream = true, streamHealth = "active")
                     } else null
                 }
             }.awaitAll().filterNotNull()
         }
+        if (verified.isNotEmpty()) searchCache.put(cacheKey, verified)
+        verified
     }
 
     suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
         val slug = slugCache[numericId] ?: return@withContext emptyList()
         runCatching {
-            val raw = executeRequest("$BASE/anime/$slug")
+            val raw = executeRequestFast("$BASE/anime/$slug")
             val detail = JSONObject(raw).optJSONObject("detail") ?: return@runCatching emptyList()
             val poster = detail.optString("poster", "").trim()
             val epArr = detail.optJSONArray("episode_list") ?: return@runCatching emptyList()
@@ -101,18 +111,14 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
             val ordered = episodes.sortedBy {
                 Regex("\\d+").find(it.title)?.value?.toIntOrNull() ?: Int.MAX_VALUE
             }
-
-            val enriched = coroutineScope {
-                ordered.take(12).map { ep ->
-                    async {
-                        val resolved = resolveEpisodeSources(ep.id)
-                        ep.copy(sources = resolved)
-                    }
-                }.awaitAll()
-            }.filter { it.sources.isNotEmpty() }
-
-            if (enriched.isEmpty()) emptyList()
-            else listOf(Season(id = 1, title = "Episode (Anoboy Sub Indo)", episodes = enriched))
+            if (ordered.isEmpty()) return@runCatching emptyList()
+            val firstResolved = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                resolveEpisodeSources(ordered.first().id)
+            }.orEmpty()
+            val updated = ordered.mapIndexed { idx, ep ->
+                if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+            }
+            listOf(Season(id = 1, title = "Episode (Anoboy Sub Indo)", episodes = updated))
         }.getOrDefault(emptyList())
     }
 
@@ -128,7 +134,7 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
             return@withContext s
         }
         runCatching {
-            val raw = executeRequest("$BASE/anime/$slug")
+            val raw = executeRequestFast("$BASE/anime/$slug")
             val detail = JSONObject(raw).optJSONObject("detail") ?: return@runCatching emptyList()
             val epArr = detail.optJSONArray("episode_list") ?: return@runCatching emptyList()
             val firstEpSlug = epArr.optJSONObject(0)?.optString("slug", "")?.trim().orEmpty()
@@ -157,11 +163,10 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
         .replace("&quot;", "\"")
 
     private suspend fun fetchEpisodeStreamsBySlug(epSlug: String): List<Source> = runCatching {
-        val raw = executeRequest("$BASE/episode/$epSlug")
+        val raw = executeRequestFast("$BASE/episode/$epSlug")
         val root = JSONObject(raw)
-        val candidates = mutableListOf<Source>()
 
-        // 1. Pixeldrain direct MP4 links from downloads (verified via HEAD)
+        val pdrainCandidates = mutableListOf<Pair<String, String>>()
         val downloads = root.optJSONArray("downloads")
         if (downloads != null) {
             for (di in 0 until downloads.length()) {
@@ -174,44 +179,60 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
                     val m = Regex("pixeldrain\\.com/u/([a-zA-Z0-9]+)", RegexOption.IGNORE_CASE).find(href)
                     if (m != null) {
                         val direct = "https://pixeldrain.com/api/file/${m.groupValues[1]}"
-                        if (SeasonsRepository.isDirectPlayableVideoUrl(direct) && isReachableHead(direct)) {
-                            candidates.add(Source(candidates.size + 1, "Pixeldrain $quality", "mp4", direct))
+                        if (SeasonsRepository.isDirectPlayableVideoUrl(direct) &&
+                            pdrainCandidates.none { it.second == direct }
+                        ) {
+                            pdrainCandidates.add(quality to direct)
                         }
                     }
                 }
             }
         }
 
-        // 2. Blogger embed -> clean googlevideo direct MP4 stream verified via HEAD
+        val bloggerEmbeds = mutableListOf<String>()
         val streams = root.optJSONArray("streams")
         if (streams != null) {
             for (si in 0 until streams.length()) {
-                val sObj = streams.optJSONObject(si) ?: continue
-                val embedUrl = sObj.optString("url", "").trim()
+                val embedUrl = streams.optJSONObject(si)?.optString("url", "")?.trim().orEmpty()
                 if (embedUrl.contains("blogger.com/video.g", ignoreCase = true)) {
-                    runCatching {
-                        val html = unescapeBloggerHtml(executeRequest(embedUrl))
-                        val gv = Regex("https://[a-z0-9-]+\\.googlevideo\\.com/videoplayback[^\"'<>\\s\\\\]+", RegexOption.IGNORE_CASE)
-                            .findAll(html)
-                            .map { it.value }
-                            .firstOrNull { url ->
-                                SeasonsRepository.isDirectPlayableVideoUrl(url) && isReachableHead(url)
-                            }
-                        if (!gv.isNullOrBlank()) {
-                            candidates.add(Source(candidates.size + 1, "Anoboy MP4", "mp4", gv))
-                        }
-                    }
-                    if (candidates.any { it.quality == "Anoboy MP4" }) break
+                    bloggerEmbeds.add(embedUrl)
                 }
             }
         }
 
-        candidates.distinctBy { it.url }
+        val verified = kotlinx.coroutines.withTimeoutOrNull(3_500L) {
+            coroutineScope {
+                val pJobs = pdrainCandidates.take(3).mapIndexed { idx, (quality, direct) ->
+                    async {
+                        if (isReachableHead(direct)) {
+                            Source(idx + 1, "Pixeldrain $quality", "mp4", direct)
+                        } else null
+                    }
+                }
+                val bJobs = bloggerEmbeds.take(2).mapIndexed { idx, embedUrl ->
+                    async {
+                        runCatching {
+                            val html = unescapeBloggerHtml(executeRequestFast(embedUrl))
+                            val gv = Regex("https://[a-z0-9-]+\\.googlevideo\\.com/videoplayback[^\"'<>\\s\\\\]+", RegexOption.IGNORE_CASE)
+                                .findAll(html)
+                                .map { it.value }
+                                .firstOrNull { url ->
+                                    SeasonsRepository.isDirectPlayableVideoUrl(url) && isReachableHead(url)
+                                }
+                            gv?.let { Source(10 + idx, "Anoboy MP4", "mp4", it) }
+                        }.getOrNull()
+                    }
+                }
+                (pJobs + bJobs).awaitAll().filterNotNull()
+            }
+        }.orEmpty()
+
+        verified.distinctBy { it.url }.mapIndexed { idx, s -> s.copy(id = idx + 1) }
     }.getOrDefault(emptyList())
 
     private fun isReachableHead(url: String): Boolean = runCatching {
         val req = Request.Builder().url(url).head().build()
-        client.newCall(req).execute().use { it.code in 200..399 }
+        fastClient.newCall(req).execute().use { it.code in 200..399 }
     }.getOrDefault(false)
 
     private fun isTokusatsuTitle(title: String): Boolean =

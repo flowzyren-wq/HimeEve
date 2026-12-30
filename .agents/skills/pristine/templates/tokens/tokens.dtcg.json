@@ -1,0 +1,77 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "color": {
+    "canvas": {
+      "$type": "color",
+      "$value": "#F8FAFC",
+      "$description": "Base page background"
+    },
+    "surface": {
+      "$type": "color",
+      "$value": "#FFFFFF",
+      "$description": "Card and table container surface"
+    },
+    "ink": {
+      "primary": {
+        "$type": "color",
+        "$value": "#0F172A"
+      },
+      "secondary": {
+        "$type": "color",
+        "$value": "#334155"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": "#475569"
+      }
+    },
+    "accent": {
+      "primary": {
+        "$type": "color",
+        "$value": "#1D4ED8"
+      },
+      "onPrimary": {
+        "$type": "color",
+        "$value": "#FFFFFF"
+      }
+    }
+  },
+  "dimension": {
+    "space": {
+      "1": {
+        "$type": "dimension",
+        "$value": "4px"
+      },
+      "2": {
+        "$type": "dimension",
+        "$value": "8px"
+      },
+      "3": {
+        "$type": "dimension",
+        "$value": "12px"
+      },
+      "4": {
+        "$type": "dimension",
+        "$value": "16px"
+      },
+      "6": {
+        "$type": "dimension",
+        "$value": "24px"
+      }
+    },
+    "controlHeight": {
+      "compact": {
+        "$type": "dimension",
+        "$value": "32px"
+      },
+      "default": {
+        "$type": "dimension",
+        "$value": "40px"
+      },
+      "touch": {
+        "$type": "dimension",
+        "$value": "44px"
+      }
+    }
+  }
+}

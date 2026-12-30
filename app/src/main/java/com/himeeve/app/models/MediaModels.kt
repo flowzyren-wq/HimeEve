@@ -1,5 +1,7 @@
 package com.himeeve.app.models
 
+import androidx.compose.runtime.Immutable
+
 enum class FilterType {
     DEFAULT,
     BY_YEAR,
@@ -11,11 +13,13 @@ enum class ContentType {
     SERIES
 }
 
+@Immutable
 data class Genre(
     val id: Int,
     val title: String
 )
 
+@Immutable
 data class Source(
     val id: Int,
     val quality: String,
@@ -23,12 +27,14 @@ data class Source(
     val url: String
 )
 
+@Immutable
 data class Country(
     val id: Int,
     val title: String,
     val image: String
 )
 
+@Immutable
 data class Movie(
     val id: Int,
     val type: String = "movie",
@@ -50,6 +56,7 @@ data class Movie(
     val streamHealth: String = "active"
 )
 
+@Immutable
 data class Series(
     val id: Int,
     val type: String = "serie",
@@ -93,12 +100,14 @@ data class Series(
     }
 }
 
+@Immutable
 data class Season(
     val id: Int,
     val title: String,
     val episodes: List<Episode> = emptyList()
 )
 
+@Immutable
 data class Episode(
     val id: Int,
     val title: String,
@@ -108,6 +117,7 @@ data class Episode(
     val sources: List<Source> = emptyList()
 )
 
+@Immutable
 data class Poster(
     val id: Int,
     val title: String,
@@ -155,6 +165,7 @@ data class Poster(
     fun isSeries(): Boolean = type == "serie"
 }
 
+@Immutable
 data class SearchResult(
     val posters: List<Poster> = emptyList()
 )

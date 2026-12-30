@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <style name="Theme.HimeEve.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#F5F6F8</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/himeeve_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.HimeEve</item>
+    </style>
     <style name="Theme.HimeEve" parent="android:Theme.Material.Light.NoActionBar" />
     <style name="Theme.HimeEve.Tv" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowActionModeOverlay">true</item>

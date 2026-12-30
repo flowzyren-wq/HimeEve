@@ -178,15 +178,8 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         val rawThumb = baseMovie.image.ifBlank {
             posters?.optString("720", posters.optString("480", "")).orEmpty()
         }
-        val catLabel = baseMovie.genres.firstOrNull()?.title.orEmpty()
-        val official = if (com.himeeve.app.utils.PosterArtworkResolver.isLowQualityVideoThumbnail(rawThumb)) {
-            com.himeeve.app.utils.PosterArtworkResolver.resolveOfficialPoster(
-                title = resolvedTitle,
-                category = catLabel,
-                type = baseMovie.type
-            )
-        } else null
-        val poster = official?.posterUrl?.takeIf { it.isNotBlank() } ?: rawThumb
+        val cachedPoster = com.himeeve.app.utils.PosterArtworkResolver.getCached(resolvedTitle, 0)?.posterUrl
+        val poster = cachedPoster?.takeIf { it.isNotBlank() } ?: rawThumb
         baseMovie.copy(
             title = resolvedTitle,
             description = desc.ifBlank { baseMovie.description },

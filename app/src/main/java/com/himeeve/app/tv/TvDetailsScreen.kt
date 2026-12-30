@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -66,11 +67,15 @@ import com.himeeve.app.models.Episode
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Season
 import com.himeeve.app.models.Source
+import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.utils.CustomCollectionManager
 import com.himeeve.app.utils.EpisodeProgress
 import com.himeeve.app.utils.EpisodeTrackerManager
 import com.himeeve.app.utils.EpisodeTrackingLaunch
 import com.himeeve.app.viewModel.MovieViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -96,6 +101,10 @@ fun TvDetailsScreen(
     var collections by remember(movie.id) { mutableStateOf(CustomCollectionManager.getCollections(context)) }
     val firstActionFocus = remember(movie.id) { FocusRequester() }
 
+    val scope = rememberCoroutineScope()
+    var resolvedMovieSources by remember(movie.id) { mutableStateOf<List<Source>>(emptyList()) }
+    var isResolvingEpisodeId by remember(movie.id) { mutableStateOf<Int?>(null) }
+
     LaunchedEffect(movie.id) {
         withFrameNanos { }
         runCatching { firstActionFocus.requestFocus() }
@@ -104,7 +113,13 @@ fun TvDetailsScreen(
     LaunchedEffect(movie.id, isSeries) {
         movieViewModel.loadWatchlist(context)
         movieViewModel.loadMovieDetails(movie.id, isSeries)
-        if (isSeries) movieViewModel.refreshEpisodeProgress(context, movie.id)
+        if (isSeries) {
+            movieViewModel.refreshEpisodeProgress(context, movie.id)
+        } else if (validSources(movie.sources).isEmpty() && ProviderManager.ownsId(movie.id)) {
+            resolvedMovieSources = withContext(Dispatchers.IO) {
+                runCatching { ProviderManager.resolveSources(movie.id) }.getOrDefault(emptyList())
+            }
+        }
     }
 
     val selectedSeason = state.seasons.getOrNull(selectedSeasonIndex)
@@ -143,7 +158,7 @@ fun TvDetailsScreen(
                         contentScale = ContentScale.Crop
                     )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        androidx.compose.material3.Text(if (isSeries) "SERIES DETAILS" else "MOVIE DETAILS", color = TvAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        androidx.compose.material3.Text(if (isSeries) "DETAIL SERIAL" else "DETAIL FILM", color = TvAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         androidx.compose.material3.Text(
                             movie.title,
                             color = Color.White,
@@ -159,13 +174,13 @@ fun TvDetailsScreen(
                                 Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFF2B544), modifier = Modifier.size(16.dp))
                                 androidx.compose.material3.Text("${String.format("%.1f", movie.imdb)} IMDb", color = Color(0xFFFFD27A), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            androidx.compose.material3.Text(if (isSeries) "TV Series" else "Movie", color = TvMuted, fontSize = 14.sp)
+                            androidx.compose.material3.Text(if (isSeries) "Serial TV" else "Film", color = TvMuted, fontSize = 14.sp)
                         }
                         if (movie.genres.isNotEmpty()) {
                             androidx.compose.material3.Text(movie.genres.joinToString("  ·  ") { it.title }, color = Color.White.copy(alpha = 0.78f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         androidx.compose.material3.Text(
-                            movie.description.ifBlank { "No description is available for this title." },
+                            movie.description.ifBlank { "Deskripsi untuk judul ini belum tersedia." },
                             color = Color.White.copy(alpha = 0.76f),
                             fontSize = 14.sp,
                             lineHeight = 21.sp,
@@ -174,12 +189,12 @@ fun TvDetailsScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             TvActionButton(
-                                if (watchlisted) "Remove from watchlist" else "Add to watchlist",
+                                if (watchlisted) "Hapus dari Daftar Tonton" else "Tambah ke Daftar Tonton",
                                 onClick = { movieViewModel.toggleWatchlist(context, movie) },
                                 primary = true,
                                 modifier = Modifier.focusRequester(firstActionFocus)
                             )
-                            TvActionButton("Add to collection", onClick = {
+                            TvActionButton("Tambah ke Koleksi", onClick = {
                                 collections = CustomCollectionManager.getCollections(context)
                                 showCollectionDialog = true
                             })
@@ -191,19 +206,22 @@ fun TvDetailsScreen(
 
         if (!isSeries) {
             item(key = "tv_movie_sources") {
+                val displaySources = remember(movie.sources, resolvedMovieSources) {
+                    (validSources(movie.sources) + validSources(resolvedMovieSources)).distinctBy { it.url }
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TvSectionTitle("Available sources", "Choose a quality to play or save offline")
-                    if (validSources(movie.sources).isEmpty()) {
-                        EmptyInline("No playable source is currently available for this title.")
+                    TvSectionTitle("Sumber Video Tersedia", "Pilih kualitas untuk diputar atau diunduh")
+                    if (displaySources.isEmpty()) {
+                        EmptyInline("Belum ada sumber video yang dapat diputar untuk judul ini.")
                     } else {
-                        validSources(movie.sources).forEach { source ->
+                        displaySources.forEach { source ->
                             TvSourceRow(
                                 source = source,
                                 title = movie.title,
                                 posterUrl = posterUrl,
                                 onPlay = {
                                     movieViewModel.recordLastWatched(context, movie)
-                                    navController.openTvPlayer(movie.title, source.url, sourcesToJson(movie.sources))
+                                    navController.openTvPlayer(movie.title, source.url, sourcesToJson(displaySources))
                                 },
                                 onDownload = { startDownload(context, movie.title, source, posterUrl) }
                             )
@@ -213,13 +231,13 @@ fun TvDetailsScreen(
             }
         } else {
             item(key = "tv_series_header") {
-                TvSectionTitle("Episodes", "Select a season, then choose an episode")
+                TvSectionTitle("Daftar Episode", "Pilih season lalu pilih episode untuk diputar")
             }
             if (state.isDetailsLoading) {
-                item(key = "tv_series_loading") { LoadingPanel("Loading seasons and episodes…") }
+                item(key = "tv_series_loading") { LoadingPanel("Memuat season dan episode…") }
             } else if (state.seasons.isEmpty()) {
                 item(key = "tv_series_empty") {
-                    EmptyInline(state.detailsError ?: "No episodes are available for this series yet.")
+                    EmptyInline(state.detailsError ?: "Belum ada episode tersedia untuk serial ini.")
                 }
             } else {
                 item(key = "tv_season_selector") {
@@ -247,14 +265,38 @@ fun TvDetailsScreen(
                             episode = episode,
                             episodeNumber = index + 1,
                             progress = progress,
-                            onPlay = { source ->
-                                movieViewModel.recordLastWatched(context, movie)
-                                navController.openTvPlayer(
-                                    title = "${movie.title} · ${episode.title}",
-                                    url = source.url,
-                                    sourcesJson = sourcesToJson(episode.sources),
-                                    tracking = tracking
-                                )
+                            isResolving = isResolvingEpisodeId == episode.id,
+                            onPlay = { preResolved ->
+                                if (preResolved != null) {
+                                    movieViewModel.recordLastWatched(context, movie)
+                                    navController.openTvPlayer(
+                                        title = "${movie.title} · ${episode.title}",
+                                        url = preResolved.url,
+                                        sourcesJson = sourcesToJson(episode.sources),
+                                        tracking = tracking
+                                    )
+                                } else if (isResolvingEpisodeId == null && ProviderManager.ownsId(episode.id)) {
+                                    scope.launch {
+                                        isResolvingEpisodeId = episode.id
+                                        val resolved = withContext(Dispatchers.IO) {
+                                            runCatching { ProviderManager.resolveSources(episode.id) }.getOrDefault(emptyList())
+                                        }
+                                        isResolvingEpisodeId = null
+                                        val usable = validSources(resolved)
+                                        if (usable.isNotEmpty()) {
+                                            movieViewModel.updateEpisodeSources(episode.id, resolved)
+                                            movieViewModel.recordLastWatched(context, movie)
+                                            navController.openTvPlayer(
+                                                title = "${movie.title} · ${episode.title}",
+                                                url = usable.first().url,
+                                                sourcesJson = sourcesToJson(usable),
+                                                tracking = tracking
+                                            )
+                                        } else {
+                                            Toast.makeText(context, "No playable stream available yet.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
                             },
                             onDownload = { source -> startDownload(context, episode.title, source, episode.image.ifBlank { posterUrl }) },
                             onToggleWatched = { movieViewModel.setEpisodeWatched(context, tracking, progress?.watched != true) }
@@ -271,32 +313,32 @@ fun TvDetailsScreen(
                 modifier = Modifier.width(560.dp).clip(RoundedCornerShape(22.dp)).background(TvPanel).padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                androidx.compose.material3.Text("Add to collection", color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+                androidx.compose.material3.Text("Tambah ke Koleksi", color = TvInk, style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
                 if (collections.isEmpty()) {
-                    androidx.compose.material3.Text("You haven't created a collection yet. Open My Library → Collections to create one.", color = TvMuted, fontSize = 14.sp)
+                    androidx.compose.material3.Text("Belum ada koleksi. Buka tab Koleksi untuk membuat daftar baru.", color = TvMuted, fontSize = 14.sp)
                 } else {
                     collections.forEach { collection ->
                         val alreadyAdded = collection.movies.any { it.id == movie.id && it.type == movie.type }
                         androidx.compose.material3.Surface(onClick = {
                             CustomCollectionManager.toggleMovie(context, collection.id, movie)
                             collections = CustomCollectionManager.getCollections(context)
-                        }, modifier = Modifier.fillMaxWidth()) {
+                        }, modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().background(Color(0xFF202734), RoundedCornerShape(12.dp)).padding(horizontal = 15.dp, vertical = 13.dp),
+                                modifier = Modifier.fillMaxWidth().background(TvPanelSoft, RoundedCornerShape(12.dp)).padding(horizontal = 15.dp, vertical = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Rounded.CollectionsBookmark, contentDescription = null, tint = TvAccent)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    androidx.compose.material3.Text(collection.name, color = Color.White, fontSize = 15.sp)
-                                    androidx.compose.material3.Text("${collection.movies.size} titles", color = TvMuted, fontSize = 12.sp)
+                                    androidx.compose.material3.Text(collection.name, color = TvInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    androidx.compose.material3.Text("${collection.movies.size} judul", color = TvMuted, fontSize = 12.sp)
                                 }
-                                androidx.compose.material3.Text(if (alreadyAdded) "Added · Remove" else "Add", color = TvAccent, fontSize = 13.sp)
+                                androidx.compose.material3.Text(if (alreadyAdded) "Tersimpan · Hapus" else "Tambah", color = TvAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                    TvActionButton("Done", onClick = { showCollectionDialog = false }, primary = true)
+                    TvActionButton("Selesai", onClick = { showCollectionDialog = false }, primary = true)
                 }
             }
         }
@@ -306,32 +348,32 @@ fun TvDetailsScreen(
 @Composable
 private fun TvSectionTitle(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        androidx.compose.material3.Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        androidx.compose.material3.Text(title, color = TvInk, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         androidx.compose.material3.Text(subtitle, color = TvMuted, fontSize = 14.sp)
     }
 }
 
 @Composable
 private fun EmptyInline(message: String) {
-    Box(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).padding(20.dp)) {
+    Box(Modifier.fillMaxWidth().background(TvPanel, RoundedCornerShape(14.dp)).padding(20.dp)) {
         androidx.compose.material3.Text(message, color = TvMuted, fontSize = 14.sp)
     }
 }
 
 @Composable
 private fun TvSourceRow(source: Source, title: String, posterUrl: String, onPlay: () -> Unit, onDownload: () -> Unit) {
-    androidx.compose.material3.Surface(modifier = Modifier.fillMaxWidth()) {
+    androidx.compose.material3.Surface(modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().background(TvPanel, RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                androidx.compose.material3.Text(source.quality.ifBlank { "Auto" }, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                androidx.compose.material3.Text(source.type.ifBlank { "Streaming source" }, color = TvMuted, fontSize = 12.sp)
+                androidx.compose.material3.Text(source.quality.ifBlank { "Otomatis" }, color = TvInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                androidx.compose.material3.Text(source.type.ifBlank { "Sumber streaming" }, color = TvMuted, fontSize = 12.sp)
             }
-            TvActionButton("Play", onPlay, primary = true)
-            TvActionButton("Download", onDownload)
+            TvActionButton("Putar", onPlay, primary = true)
+            TvActionButton("Unduh", onDownload)
         }
     }
 }
@@ -341,40 +383,45 @@ private fun TvEpisodeRow(
     episode: Episode,
     episodeNumber: Int,
     progress: EpisodeProgress?,
-    onPlay: (Source) -> Unit,
+    isResolving: Boolean = false,
+    onPlay: (Source?) -> Unit,
     onDownload: (Source) -> Unit,
     onToggleWatched: () -> Unit
 ) {
     val playable = validSources(episode.sources)
-    androidx.compose.material3.Surface(modifier = Modifier.fillMaxWidth()) {
+    val canResolveOnDemand = playable.isEmpty() && ProviderManager.ownsId(episode.id)
+    androidx.compose.material3.Surface(modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(15.dp)).padding(15.dp),
+            modifier = Modifier.fillMaxWidth().background(TvPanel, RoundedCornerShape(15.dp)).padding(15.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             AsyncImage(
                 model = episode.image,
                 contentDescription = null,
-                modifier = Modifier.width(130.dp).aspectRatio(1.65f).clip(RoundedCornerShape(9.dp)),
+                modifier = Modifier.width(130.dp).aspectRatio(1.65f).clip(RoundedCornerShape(9.dp)).background(TvPanelSoft),
                 contentScale = ContentScale.Crop
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 androidx.compose.material3.Text("EPISODE $episodeNumber", color = TvAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                androidx.compose.material3.Text(episode.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                androidx.compose.material3.Text(episode.title, color = TvInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 androidx.compose.material3.Text(episode.description.ifBlank { episode.duration ?: "Episode" }, color = TvMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (progress != null && progress.durationMs > 0) {
                     androidx.compose.material3.Text(
-                        if (progress.watched) "Watched" else "${(progress.progressFraction * 100).toInt()}% watched",
+                        if (progress.watched) "Sudah ditonton" else "${(progress.progressFraction * 100).toInt()}% ditonton",
                         color = TvAccent,
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.End) {
-                TvActionButton(if (progress?.watched == true) "Mark unwatched" else "Mark watched", onToggleWatched)
+                TvActionButton(if (progress?.watched == true) "Tandai belum ditonton" else "Tandai ditonton", onToggleWatched)
                 if (playable.isNotEmpty()) {
-                    TvActionButton("Play ${playable.first().quality}", onClick = { onPlay(playable.first()) }, primary = true)
-                    if (playable.size > 1) TvActionButton("Download ${playable.first().quality}", onClick = { onDownload(playable.first()) })
+                    TvActionButton("Putar ${playable.first().quality}", onClick = { onPlay(playable.first()) }, primary = true)
+                    if (playable.size > 1) TvActionButton("Unduh ${playable.first().quality}", onClick = { onDownload(playable.first()) })
+                } else if (canResolveOnDemand) {
+                    TvActionButton(if (isResolving) "Menyiapkan..." else "Putar", onClick = { if (!isResolving) onPlay(null) }, primary = true)
                 }
             }
         }

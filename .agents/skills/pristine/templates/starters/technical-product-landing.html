@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VektorSQL — Embedded Columnar Engine</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --ink-primary: #0F172A;
+      --ink-secondary: #334155;
+      --ink-muted: #475569;
+      --accent-primary: #1D4ED8;
+      --ink-on-accent: #FFFFFF;
+      --status-success: #15803D;
+      --status-danger: #B91C1C;
+      --border-subtle: rgba(15, 23, 42, 0.12);
+      --focus-ring: #1D4ED8;
+      --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-canvas: #090D16;
+      --bg-surface: #111827;
+      --bg-subtle: #1E293B;
+      --ink-primary: #F8FAFC;
+      --ink-secondary: #CBD5E1;
+      --ink-muted: #94A3B8;
+      --accent-primary: #60A5FA;
+      --ink-on-accent: #090D16;
+      --status-success: #4ADE80;
+      --status-danger: #F87171;
+      --border-subtle: rgba(248, 250, 252, 0.12);
+      --focus-ring: #60A5FA;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; overflow-x: clip; background: var(--bg-canvas); color: var(--ink-primary); font-family: var(--font-sans); line-height: 1.5; }
+    .skip-link { position: absolute; left: -9999px; top: 8px; background: var(--accent-primary); color: var(--ink-on-accent); padding: 10px 16px; border-radius: 6px; z-index: 100; }
+    .skip-link:focus-visible { left: 12px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    button, input, select, textarea { font: inherit; font-size: 16px; min-height: 44px; border-radius: 8px; }
+    :where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--accent-primary); color: var(--ink-on-accent); border: 1px solid transparent; padding: 10px 16px; font-weight: 600; cursor: pointer; transition: opacity 140ms var(--ease-out), transform 100ms var(--ease-out); }
+    .btn-secondary { background: var(--bg-surface); color: var(--ink-primary); border: 1px solid var(--border-subtle); padding: 10px 16px; font-weight: 500; cursor: pointer; transition: background-color 140ms var(--ease-out); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary:hover { opacity: 0.92; }
+      .btn-secondary:hover { background: var(--bg-subtle); }
+    }
+    .btn-primary:active { transform: scale(0.985); }
+    .shell-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); }
+    .container { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+    .surface-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 80ms !important; }
+    }
+
+    .hero-split { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 28px; align-items: start; padding: 28px 0; }
+    @media (max-width: 860px) { .hero-split { grid-template-columns: 1fr; } }
+    .display-h1 { font-size: clamp(2rem, 1.5rem + 2.2vw, 3.25rem); line-height: 1.08; letter-spacing: -0.035em; margin: 8px 0 16px; }
+    .lead { font-size: 1.0625rem; color: var(--ink-secondary); max-width: 60ch; margin: 0 0 24px; }
+    .code-panel { font-family: var(--font-mono); font-size: 0.875rem; background: var(--bg-subtle); padding: 14px; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border-subtle); }
+    .spec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header class="shell-header">
+    <nav aria-label="Primary" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+      <strong>VektorSQL</strong>
+      <a href="#benchmarks" style="color:var(--ink-secondary);">Benchmarks</a>
+      <a href="#estimator" style="color:var(--ink-secondary);">Memory Estimator</a>
+    </nav>
+    <button type="button" class="btn-secondary" id="theme-toggle">Switch theme</button>
+  </header>
+
+  <main id="main-content" class="container" data-sample="true">
+    <section class="hero-split" aria-labelledby="hero-title">
+      <div>
+        <p class="tabular" style="margin:0;font-size:0.875rem;color:var(--ink-secondary);font-family:var(--font-mono);">v2.4 · MIT Licensed · Zero External Daemon</p>
+        <h1 id="hero-title" class="display-h1">Run analytical SQL directly over Parquet files in 40 milliseconds</h1>
+        <p class="lead">Embed a single 3.8 MB library into Node.js, Python, or Rust to filter, join, and aggregate S3 datasets without maintaining a separate warehouse cluster.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a href="#estimator" class="btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;">Estimate scan latency</a>
+          <button type="button" class="btn-secondary" id="copy-install">Copy npm install command</button>
+        </div>
+        <p id="copy-feedback" role="status" aria-live="polite" style="font-size:0.875rem;color:var(--status-success);min-height:1.4em;margin:8px 0 0;"></p>
+      </div>
+
+      <div class="surface-card" id="estimator">
+        <h2 style="margin:0 0 12px;font-size:1.0625rem;">Interactive Scan Estimator (Sample Benchmark)</h2>
+        <label for="row-slider" style="display:block;font-weight:600;margin-bottom:6px;">Dataset size: <span id="row-count-label" class="tabular">10M rows</span></label>
+        <input id="row-slider" type="range" min="1" max="100" value="10" style="width:100%;" />
+        <div class="code-panel tabular" style="margin-top:12px;">
+          <div>Parquet compressed size: <strong id="est-mb">140 MB</strong></div>
+          <div>Projected cold-scan p95: <strong id="est-ms">38 ms</strong></div>
+          <div>Peak RSS memory budget: <strong id="est-ram">96 MB</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks" class="spec-grid" aria-label="Technical capabilities">
+      <article class="surface-card">
+        <h2 style="margin:0 0 8px;font-size:1.125rem;">Predicate Pushdown</h2>
+        <p style="margin:0;color:var(--ink-secondary);max-width:58ch;">Reads Parquet row-group min/max statistics first, skipping 94% of irrelevant byte ranges over HTTP range requests.</p>
+      </article>
+      <article class="surface-card">
+        <h2 style="margin:0 0 8px;font-size:1.125rem;">SIMD Vectorized Joins</h2>
+        <p style="margin:0;color:var(--ink-secondary);max-width:58ch;">Processes 2,048-tuple columnar vectors inside CPU L1 cache on x86_64 AVX2 and Apple Silicon NEON.</p>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const slider = document.getElementById("row-slider");
+    slider.addEventListener("input", () => {
+      const m = Number(slider.value);
+      document.getElementById("row-count-label").textContent = `${m}M rows`;
+      document.getElementById("est-mb").textContent = `${m * 14} MB`;
+      document.getElementById("est-ms").textContent = `${Math.round(14 + m * 2.4)} ms`;
+      document.getElementById("est-ram").textContent = `${Math.min(512, 64 + Math.round(m * 3.2))} MB`;
+    });
+    document.getElementById("copy-install").addEventListener("click", () => {
+      document.getElementById("copy-feedback").textContent = "Copied: npm install @vektorsql/node";
+    });
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      const r = document.documentElement;
+      r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+    });
+  </script>
+</body>
+</html>

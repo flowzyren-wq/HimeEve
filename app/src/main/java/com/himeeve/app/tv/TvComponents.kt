@@ -53,6 +53,8 @@ import com.himeeve.app.models.Movie
 
 val TvBackground = Color(0xFFF5F6F8)
 val TvPanel = Color(0xFFFFFFFF)
+val TvPanelSoft = Color(0xFFEAEDF2)
+val TvInk = Color(0xFF15171A)
 val TvMuted = Color(0xFF717782)
 val TvAccent = Color(0xFFFE6F01)
 
@@ -77,7 +79,7 @@ fun TvNavigationRail(selected: String, navController: NavHostController) {
 
     Column(
         modifier = Modifier
-            .width(178.dp)
+            .width(184.dp)
             .fillMaxHeight()
             .background(Color(0xFFEAECEF))
             .padding(start = 18.dp, end = 12.dp, top = 28.dp, bottom = 24.dp),
@@ -95,24 +97,24 @@ fun TvNavigationRail(selected: String, navController: NavHostController) {
                 contentScale = ContentScale.Fit
             )
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                Text("HIMEEVE", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                Text("MOVIE", color = TvMuted, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 2.sp)
+                Text("HIMEEVE", color = TvInk, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Text("TV STREAM", color = TvMuted, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.8.sp)
             }
         }
-        RailItem("home", "Home", Icons.Rounded.Home, selected == "home", Modifier.focusRequester(homeFocus)) {
+        RailItem("home", "Beranda", Icons.Rounded.Home, selected == "home", Modifier.focusRequester(homeFocus)) {
             navController.navigate("tv/home") { launchSingleTop = true }
         }
-        RailItem("search", "Search", Icons.Rounded.Search, selected == "search", Modifier.focusRequester(searchFocus)) {
+        RailItem("search", "Cari", Icons.Rounded.Search, selected == "search", Modifier.focusRequester(searchFocus)) {
             navController.navigate("tv/search") { launchSingleTop = true }
         }
-        RailItem("library", "My Library", Icons.Rounded.VideoLibrary, selected == "library", Modifier.focusRequester(libraryFocus)) {
+        RailItem("library", "Koleksi", Icons.Rounded.VideoLibrary, selected == "library", Modifier.focusRequester(libraryFocus)) {
             navController.navigate("tv/library") { launchSingleTop = true }
         }
-        RailItem("downloads", "Downloads", Icons.Rounded.Download, selected == "downloads", Modifier.focusRequester(downloadsFocus)) {
+        RailItem("downloads", "Unduhan", Icons.Rounded.Download, selected == "downloads", Modifier.focusRequester(downloadsFocus)) {
             navController.navigate("tv/downloads") { launchSingleTop = true }
         }
         Spacer(Modifier.weight(1f))
-        Text("HIMEEVE  ·  TV", color = Color(0xFF687386), fontSize = 10.sp, modifier = Modifier.padding(start = 9.dp))
+        Text("HIMEEVE  ·  TV", color = TvMuted, fontSize = 10.sp, modifier = Modifier.padding(start = 9.dp))
     }
 }
 
@@ -125,18 +127,18 @@ private fun RailItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), color = Color.Transparent) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(13.dp))
-                .background(if (selected) Color(0xFF34202C) else Color.Transparent)
+                .background(if (selected) Color(0xFFFFF0E3) else Color.Transparent)
                 .padding(horizontal = 13.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Icon(icon, contentDescription = null, tint = if (selected) TvAccent else TvMuted, modifier = Modifier.size(22.dp))
-            Text(label, color = if (selected) Color.White else TvMuted, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, fontSize = 14.sp)
+            Text(label, color = if (selected) TvAccent else TvInk, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
         }
     }
 }
@@ -144,7 +146,7 @@ private fun RailItem(
 @Composable
 fun TvPageHeader(title: String, subtitle: String? = null) {
     Column(modifier = Modifier.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.Bold)
+        Text(title, style = MaterialTheme.typography.headlineLarge, color = TvInk, fontWeight = FontWeight.Bold)
         if (!subtitle.isNullOrBlank()) {
             Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = TvMuted)
         }
@@ -172,7 +174,7 @@ fun TvActionButton(
 
 @Composable
 fun TvPosterCard(movie: Movie, onOpen: () -> Unit, width: Int = 174) {
-    Surface(onClick = onOpen, modifier = Modifier.width(width.dp)) {
+    Surface(onClick = onOpen, modifier = Modifier.width(width.dp), color = Color.Transparent) {
         Column(
             modifier = Modifier
                 .clip(RoundedCornerShape(15.dp))
@@ -185,7 +187,7 @@ fun TvPosterCard(movie: Movie, onOpen: () -> Unit, width: Int = 174) {
                     .fillMaxWidth()
                     .aspectRatio(0.68f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF252D39))
+                    .background(TvPanelSoft)
             ) {
                 AsyncImage(
                     model = movie.image.ifBlank { movie.cover },
@@ -202,14 +204,14 @@ fun TvPosterCard(movie: Movie, onOpen: () -> Unit, width: Int = 174) {
                             .background(Color.Black.copy(alpha = 0.76f))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text("SERIES", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                        Text("SERIAL", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
                     }
                 }
             }
-            Text(movie.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(movie.title, color = TvInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 if (movie.imdb > 0.0) {
-                    Icon(Icons.Rounded.Star, contentDescription = "IMDb rating", tint = Color(0xFFF2B544), modifier = Modifier.size(14.dp))
+                    Icon(Icons.Rounded.Star, contentDescription = "Rating IMDb", tint = Color(0xFFF2B544), modifier = Modifier.size(14.dp))
                     Text(String.format("%.1f", movie.imdb), color = TvMuted, fontSize = 12.sp)
                 }
                 if (movie.year > 0) Text(movie.year.toString(), color = TvMuted, fontSize = 12.sp)
@@ -224,7 +226,7 @@ fun TvMovieRow(title: String, subtitle: String? = null, movies: List<Movie>, onO
     if (movies.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(start = 4.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Text(title, color = TvInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
             if (!subtitle.isNullOrBlank()) Text(subtitle, color = TvMuted, style = MaterialTheme.typography.bodyMedium)
         }
         androidx.compose.foundation.lazy.LazyRow(
@@ -251,7 +253,7 @@ fun TvProgressBar(
         modifier = modifier
             .height(barHeight)
             .clip(RoundedCornerShape(barHeight / 2))
-            .background(Color.White.copy(alpha = 0.20f))
+            .background(TvInk.copy(alpha = 0.14f))
     ) {
         Box(
             modifier = Modifier

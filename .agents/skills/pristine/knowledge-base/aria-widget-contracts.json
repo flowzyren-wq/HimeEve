@@ -1,0 +1,166 @@
+{
+  "schema_version": "2.0.0",
+  "widget_count": 20,
+  "widgets": [
+    {
+      "id": "W-01",
+      "widget": "Modal Dialog",
+      "dom_structure": "<dialog> or role='dialog' aria-modal='true'",
+      "required_aria": "aria-labelledby (title id), optional aria-describedby",
+      "keyboard_contract": "Tab/Shift+Tab cycles inside dialog; Escape closes and restores focus to trigger",
+      "common_failure_mode": "Forgetting to restore focus on close or leaving background scrollable/focusable"
+    },
+    {
+      "id": "W-02",
+      "widget": "Alert Dialog",
+      "dom_structure": "<dialog role='alertdialog'>",
+      "required_aria": "aria-labelledby + aria-describedby pointing to destructive consequence",
+      "keyboard_contract": "Initial focus on safest non-destructive button (Cancel) for high-risk actions; Escape cancels",
+      "common_failure_mode": "Auto-focusing 'Delete Everything' where accidental Enter causes irreversible loss"
+    },
+    {
+      "id": "W-03",
+      "widget": "Tabs",
+      "dom_structure": "role='tablist' -> role='tab' + role='tabpanel'",
+      "required_aria": "aria-selected='true/false', aria-controls on tab, aria-labelledby on tabpanel",
+      "keyboard_contract": "Left/Right arrows move between tabs (roving tabindex: active=0, inactive=-1); Tab moves into panel",
+      "common_failure_mode": "Making every inactive tab `tabindex='0'`, forcing keyboard users through 8 tabs to reach content"
+    },
+    {
+      "id": "W-04",
+      "widget": "Accordion / Disclosure",
+      "dom_structure": "<button aria-expanded='true/false' aria-controls='panel-id'>",
+      "required_aria": "Native <button> inside heading `<h3><button>`",
+      "keyboard_contract": "Enter/Space toggles panel; Tab moves to next interactive element",
+      "common_failure_mode": "Using `<div onclick>` or hiding panel content via `opacity: 0` while leaving links tabbable"
+    },
+    {
+      "id": "W-05",
+      "widget": "Combobox / Autocomplete",
+      "dom_structure": "input[role='combobox'] + ul[role='listbox']",
+      "required_aria": "aria-expanded, aria-controls, aria-activedescendant, aria-autocomplete='list'",
+      "keyboard_contract": "Down/Up navigates options while DOM focus stays in input; Enter selects; Escape collapses",
+      "common_failure_mode": "Stealing DOM focus out of the text input on every keystroke so user cannot keep typing"
+    },
+    {
+      "id": "W-06",
+      "widget": "Menu / Action Dropdown",
+      "dom_structure": "button[aria-haspopup='menu'] + [role='menu'] -> [role='menuitem']",
+      "required_aria": "aria-expanded on trigger; roving tabindex on menuitems",
+      "keyboard_contract": "Enter/Space/Down opens & focuses first item; Up/Down/Home/End/Typeahead navigate; Escape closes",
+      "common_failure_mode": "Using `role='menu'` for site navigation links (use `<nav><ul><li><a>` instead!)"
+    },
+    {
+      "id": "W-07",
+      "widget": "Switch (Binary Immediate Toggle)",
+      "dom_structure": "button[role='switch']",
+      "required_aria": "aria-checked='true/false' (never 'mixed')",
+      "keyboard_contract": "Space/Enter toggles state immediately without separate Save button",
+      "common_failure_mode": "Using a toggle switch inside an unsubmitted form where nothing actually changes until 'Save'"
+    },
+    {
+      "id": "W-08",
+      "widget": "Checkbox (Single & Tri-State)",
+      "dom_structure": "<input type='checkbox'>",
+      "required_aria": "indeterminate JS property / aria-checked='mixed' for parent bulk-select",
+      "keyboard_contract": "Space toggles checked state",
+      "common_failure_mode": "Failing to sync parent 'Select all' checkbox to `mixed` when 2 of 10 rows are selected"
+    },
+    {
+      "id": "W-09",
+      "widget": "Radio Group",
+      "dom_structure": "<fieldset><legend> + <input type='radio'> or role='radiogroup'",
+      "required_aria": "Shared `name` attribute or roving tabindex on custom radios",
+      "keyboard_contract": "Arrow keys select + move focus within group; Tab enters/exits group once",
+      "common_failure_mode": "Building custom card selectors as `<div>`s with no keyboard arrow support or group legend"
+    },
+    {
+      "id": "W-10",
+      "widget": "Slider / Range",
+      "dom_structure": "<input type='range'> or role='slider'",
+      "required_aria": "aria-valuemin, aria-valuemax, aria-valuenow, aria-valuetext ('45 minutes')",
+      "keyboard_contract": "Left/Down -1 step, Right/Up +1 step, PageUp/PageDown +/-10%, Home/End min/max",
+      "common_failure_mode": "Omitting human-readable `aria-valuetext` when raw numeric value (`3`) means `'High priority'`"
+    },
+    {
+      "id": "W-11",
+      "widget": "Tooltip",
+      "dom_structure": "role='tooltip' linked via aria-describedby on trigger",
+      "required_aria": "Trigger is real focusable control; tooltip contains brief supplementary text only",
+      "keyboard_contract": "Shows on both hover AND keyboard focus; Escape dismisses without closing parent modal",
+      "common_failure_mode": "Putting interactive links/buttons inside a tooltip (use a Popover/Dialog instead!)"
+    },
+    {
+      "id": "W-12",
+      "widget": "Toast / Status Live Region",
+      "dom_structure": "role='status' aria-live='polite' (or role='alert' for urgent failures)",
+      "required_aria": "aria-atomic='true'",
+      "keyboard_contract": "Never steal keyboard focus automatically; provide keyboard shortcut or persistent history if actionable",
+      "common_failure_mode": "Mounting `aria-live` container dynamically *with* the text (must exist in DOM empty first!)"
+    },
+    {
+      "id": "W-13",
+      "widget": "Data Table (Sortable)",
+      "dom_structure": "<table><thead><th scope='col' aria-sort='ascending|descending|none'>",
+      "required_aria": "`<caption>` or `aria-label`; `<button>` inside `<th>` for sort trigger",
+      "keyboard_contract": "Tab reaches sort button inside header; Enter/Space cycles sort direction",
+      "common_failure_mode": "Putting `onclick` directly on `<th>` so keyboard users can never sort columns"
+    },
+    {
+      "id": "W-14",
+      "widget": "Interactive Data Grid (2D)",
+      "dom_structure": "role='grid' -> role='row' -> role='gridcell'",
+      "required_aria": "aria-rowcount, aria-colcount, aria-rowindex (mandatory when virtualized!)",
+      "keyboard_contract": "2D Arrow navigation across cells; Enter/F2 enters cell edit mode; Escape exits edit mode",
+      "common_failure_mode": "Using `role='grid'` on a static read-only table, breaking standard screen-reader table commands"
+    },
+    {
+      "id": "W-15",
+      "widget": "Command Palette (Cmd+K)",
+      "dom_structure": "<dialog aria-label='Command menu'> containing combobox + listbox",
+      "required_aria": "aria-activedescendant on search input pointing to highlighted command option",
+      "keyboard_contract": "Cmd/Ctrl+K opens; Up/Down navigates groups; Enter executes; Escape closes & restores focus",
+      "common_failure_mode": "Failing to announce zero-result state (`0 commands found`) via polite status region"
+    },
+    {
+      "id": "W-16",
+      "widget": "Breadcrumb Trail",
+      "dom_structure": "<nav aria-label='Breadcrumb'><ol><li>",
+      "required_aria": "aria-current='page' on final item",
+      "keyboard_contract": "Standard link Tab navigation",
+      "common_failure_mode": "Using visual `/` or `>` characters inside DOM without `aria-hidden='true'`, causing noisy reading"
+    },
+    {
+      "id": "W-17",
+      "widget": "Treeview (File Explorer)",
+      "dom_structure": "role='tree' -> role='treeitem'",
+      "required_aria": "aria-expanded on folders, aria-level, aria-selected",
+      "keyboard_contract": "Up/Down visible nodes; Right expands or moves to child; Left collapses or moves to parent",
+      "common_failure_mode": "Requiring Tab per file in a 500-file tree instead of single-tab roving tabindex"
+    },
+    {
+      "id": "W-18",
+      "widget": "Window Splitter (Resizable Pane)",
+      "dom_structure": "role='separator' tabindex='0'",
+      "required_aria": "aria-valuenow (% width), aria-valuemin, aria-valuemax, aria-controls",
+      "keyboard_contract": "Left/Right (or Up/Down) resizes pane by 2-5%; Enter toggles collapse/restore",
+      "common_failure_mode": "Mouse-only 2px drag handle with zero keyboard resize support or `<24px` hit area"
+    },
+    {
+      "id": "W-19",
+      "widget": "Segmented View Switcher",
+      "dom_structure": "role='group' aria-label='View mode' + `<button aria-pressed='true/false'>`",
+      "required_aria": "aria-pressed on each toggle button (when content updates in-place without separate tabpanels)",
+      "keyboard_contract": "Tab + Enter/Space toggles active view",
+      "common_failure_mode": "Confusing `aria-selected` (valid only on tab/option/gridcell/treeitem) with `aria-pressed` (valid on button)"
+    },
+    {
+      "id": "W-20",
+      "widget": "Stepper / Progress Indicator",
+      "dom_structure": "<nav aria-label='Checkout steps'><ol>",
+      "required_aria": "aria-current='step' on active step; visually hidden 'Completed:' prefix on finished steps",
+      "keyboard_contract": "Completed step links remain focusable; future locked steps are plain text or `aria-disabled='true'`",
+      "common_failure_mode": "Conveying completed vs current vs error step purely by green/blue/gray circle color"
+    }
+  ]
+}

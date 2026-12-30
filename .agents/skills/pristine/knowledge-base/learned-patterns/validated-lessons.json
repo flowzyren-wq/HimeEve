@@ -1,0 +1,87 @@
+{
+  "schema_version": "2.0.0",
+  "description": "Validated empirical lessons learned from real benchmarks and user feedback.",
+  "validated_lessons": [
+    {
+      "id": "LRN-001",
+      "domain": "frontend-forms",
+      "modality": "MUST",
+      "epistemic_type": "VALIDATED_EMPIRICAL",
+      "title": "Explicit `<select>` height & font reset for Linux/Chromium UA stylesheets",
+      "rule": "Always set `min-height: 44px; padding: 8px 12px; font-size: 16px;` on native `<select>` elements; unstyled `<select>` collapses to `19px` on Linux Chromium, failing WCAG 2.5.8 (`>=24px`).",
+      "evidence": "Discovered and verified via Playwright Chromium in REG-07 (v1.0.0 -> v1.1.0).",
+      "status": "PROMOTED"
+    },
+    {
+      "id": "LRN-002",
+      "domain": "responsive-tables",
+      "modality": "MUST",
+      "epistemic_type": "VALIDATED_EMPIRICAL",
+      "title": "Native 390px mobile column fit for <=4-column operational tables",
+      "rule": "For data tables with `<=4` compact columns, drop `min-width: 520px` below `600px` and use `padding: 8px 6px; font-size: 13px` so all columns remain visible without clipping trailing headers; reserve horizontal scroll + scroll-fade hint for `>=5` columns.",
+      "evidence": "Discovered via visual screenshot inspection of BM-02 (`390x844`) in v1.0.0 -> v1.1.0.",
+      "status": "PROMOTED"
+    },
+    {
+      "id": "LRN-003",
+      "domain": "anti-slop-precision",
+      "modality": "MUST",
+      "epistemic_type": "VALIDATED_EMPIRICAL",
+      "title": "Require >=3 nested bordered boxes before flagging LS-03 box-in-box slop",
+      "rule": "Legitimate SaaS cards often place 1 inner code/metric well inside 1 outer card (depth=2); setting `LS-03` threshold to `>=3` nested bordered+padded containers catches real bento-disease while preserving 0.0% false positives on clean UIs.",
+      "evidence": "Empirically validated across BM-01..BM-09 comparative benchmark suite.",
+      "status": "PROMOTED"
+    },
+    {
+      "id": "LRN-004",
+      "domain": "portability-spec",
+      "modality": "MUST",
+      "epistemic_type": "VALIDATED_EMPIRICAL",
+      "title": "Avoid YAML flow collections `[...]` in SKILL.md frontmatter",
+      "rule": "The official `agentskills.io` `skills-ref` validator uses `strictyaml` without flow-sequence schemas; comma-separated scalar strings or block mappings ensure 100% parser compatibility across Claude Code, Codex, Cursor, and Hermes.",
+      "evidence": "Verified directly against `agentskills/agentskills` `validator.py` & `parser.py`.",
+      "status": "PROMOTED"
+    },
+    {
+      "id": "LRN-005",
+      "domain": "humanizer-bilingual",
+      "modality": "SHOULD",
+      "epistemic_type": "VALIDATED_EMPIRICAL",
+      "title": "Use concise active verbs in Bahasa Indonesia UI rather than passive system announcements",
+      "rule": "Replace literal passive translations ('Perubahan Anda telah berhasil disimpan oleh sistem') with crisp natural Indonesian UI copy ('Perubahan disimpan', 'Simpan kunci API', 'Gagal memuat tagihan — coba lagi').",
+      "evidence": "Validated in `humanize_audit.py` bilingual UX microcopy suite.",
+      "status": "PROMOTED"
+    },
+    {
+      "id": "LRN-006",
+      "domain": "css-sticky-overflow",
+      "modality": "MUST",
+      "epistemic_type": "VALIDATED_EMPIRICAL",
+      "title": "Prefer `overflow-x: clip` over `overflow-x: hidden` on page wrappers",
+      "rule": "`overflow-x: hidden` creates a scroll container that silently breaks `position: sticky` on descendant headers and rails; `overflow-x: clip` prevents horizontal overflow without breaking sticky positioning.",
+      "evidence": "Verified across desktop/mobile app-shell benchmarks.",
+      "status": "PROMOTED"
+    },
+    {
+      "id": "LRN-007",
+      "domain": "dark-mode-contrast",
+      "modality": "SHOULD",
+      "epistemic_type": "VALIDATED_EMPIRICAL",
+      "title": "Cross-check WCAG 2.x with APCA Lc on dark surfaces",
+      "rule": "Pure WCAG 2.x treats `#767676` identically on `#FFFFFF` and `#000000`, whereas human vision needs higher lightness delta for thin body text on dark backgrounds (`|Lc| >= 60` for body copy, `|Lc| >= 75` for long-form reading).",
+      "evidence": "Verified in `contrast_checker.py` v2.0.0 dual WCAG + APCA engine.",
+      "status": "PROMOTED"
+    },
+    {
+      "id": "LRN-008",
+      "domain": "progressive-disclosure",
+      "modality": "MUST",
+      "epistemic_type": "VALIDATED_EMPIRICAL",
+      "title": "Route tasks through Tier 0 (`SKILL.md`) -> Tier 1 (`INDEX.md`) -> Tier 2 leaf modules",
+      "rule": "Loading <3% of total skill files per task prevents LLM instruction dilution ('lost in the middle') while maintaining access to deep framework, data-viz, and troubleshooting manuals when needed.",
+      "evidence": "Verified in `skill_router.py` context-budget telemetry.",
+      "status": "PROMOTED"
+    }
+  ],
+  "staged_candidates": []
+}

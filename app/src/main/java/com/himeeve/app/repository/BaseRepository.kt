@@ -15,16 +15,11 @@ import java.util.concurrent.TimeUnit
  * fallback and zero legacy hardcoded third-party servers.
  */
 open class BaseRepository {
-    protected val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .addInterceptor { chain ->
-            val req = chain.request().newBuilder()
-                .header("User-Agent", APP_USER_AGENT)
-                .build()
-            chain.proceed(req)
-        }
-        .build()
+    protected val client: OkHttpClient
+        get() = com.himeeve.app.network.HimeEveHttpClient.apiClient
+
+    protected val fastClient: OkHttpClient
+        get() = com.himeeve.app.network.HimeEveHttpClient.fastProbeClient
 
     protected companion object {
         const val APP_USER_AGENT = "HimeEve/1.4 (https://github.com/flowzyren-wq/HimeEve)"
@@ -33,6 +28,19 @@ open class BaseRepository {
         const val KITSU_BASE = "https://kitsu.app/api/edge"
         const val TVMAZE_BASE = "https://api.tvmaze.com"
         val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+    }
+
+    protected suspend fun executeRequestFast(
+        primaryUrl: String,
+        requestBuilder: (String) -> Request = { Request.Builder().url(it).build() }
+    ): String = withContext(Dispatchers.IO) {
+        val request = requestBuilder(primaryUrl)
+        fastClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw Exception("HTTP ${response.code} for $primaryUrl")
+            }
+            response.body?.string() ?: throw Exception("Empty response body from $primaryUrl")
+        }
     }
 
     protected suspend fun executeRequest(

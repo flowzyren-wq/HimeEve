@@ -33,11 +33,35 @@ describe('HimeEve v1.7.0 Centralized Backend Sync (No YouTube) E2E Suite', () =>
     await expect(screen.getByText(/SINGULARITY/i).first()).toBeVisible();
   });
 
+  test('progressively searches Film, Anime, and Tokusatsu quickly and opens playable details', async ({ app, screen }) => {
+    await passSplashAndOnboarding(app, screen);
+
+    await screen.getByText('Cari').first().tap();
+    const searchBox = screen.getByRole('textbox').first();
+    await searchBox.waitFor({ timeout: 10000 });
+
+    // Anime progressive search
+    await searchBox.fill('Naruto');
+    await screen.getByText(/Naruto/i).first().waitFor({ timeout: 5000 });
+
+    // Film progressive search
+    await searchBox.fill('Batman');
+    await screen.getByText(/Batman/i).first().waitFor({ timeout: 5000 });
+
+    // Tokusatsu progressive search -> open Details & verify Tonton action
+    await searchBox.fill('Kamen Rider');
+    const tokuMatch = screen.getByText(/Kamen Rider/i).first();
+    await tokuMatch.waitFor({ timeout: 5000 });
+    await tokuMatch.tap();
+
+    await screen.getByText(/Tonton|Episode/i).first().waitFor({ timeout: 8000 });
+  });
+
   test('verifies Koleksi, Unduhan, Profil (TikTok + Instagram), and Email/Google-only Login', async ({ app, screen }) => {
     await passSplashAndOnboarding(app, screen);
 
     await screen.getByText('Koleksi').first().tap();
-    await expect(screen.getByText('Your library').first()).toBeVisible();
+    await expect(screen.getByText('Koleksi Anda').first()).toBeVisible();
 
     await screen.getByText('Unduhan').first().tap();
     await expect(screen.getByText('Belum ada unduhan').first()).toBeVisible();

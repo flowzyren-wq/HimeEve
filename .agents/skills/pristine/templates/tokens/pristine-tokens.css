@@ -1,0 +1,98 @@
+/* PRISTINE v2.0.0 — 3-Tier Semantic Design Token Foundation (Light + Dark + Forced-Colors) */
+:root {
+  color-scheme: light;
+
+  /* Tier 1: Primitives */
+  --p-slate-50: #F8FAFC;
+  --p-slate-100: #F1F5F9;
+  --p-slate-200: #E2E8F0;
+  --p-slate-600: #475569;
+  --p-slate-700: #334155;
+  --p-slate-900: #0F172A;
+  --p-slate-950: #090D16;
+  --p-cobalt-600: #1D4ED8;
+  --p-cobalt-700: #1E40AF;
+  --p-cobalt-400: #60A5FA;
+  --p-green-700: #15803D;
+  --p-green-400: #4ADE80;
+  --p-amber-700: #B45309;
+  --p-amber-300: #FCD34D;
+  --p-red-700: #B91C1C;
+  --p-red-400: #F87171;
+
+  /* Tier 2: Semantic Surfaces & Inks (Verified >= 4.5:1 WCAG AA) */
+  --bg-canvas: var(--p-slate-50);
+  --bg-surface: #FFFFFF;
+  --bg-subtle: var(--p-slate-100);
+  --bg-elevated: #FFFFFF;
+  --ink-primary: var(--p-slate-900);      /* 16.98:1 on canvas */
+  --ink-secondary: var(--p-slate-700);    /* 9.85:1 on canvas */
+  --ink-muted: var(--p-slate-600);        /* 7.12:1 on canvas */
+  --accent-primary: var(--p-cobalt-600);
+  --accent-hover: var(--p-cobalt-700);
+  --ink-on-accent: #FFFFFF;               /* 6.70:1 on accent */
+  --status-success: var(--p-green-700);
+  --status-warning: var(--p-amber-700);
+  --status-danger: var(--p-red-700);
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.24);
+  --focus-ring: var(--p-cobalt-600);
+
+  /* Typography, Spatial & Motion Tokens */
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #090D16;
+  --bg-surface: #111827;
+  --bg-subtle: #1E293B;
+  --bg-elevated: #1E293B;
+  --ink-primary: #F8FAFC;
+  --ink-secondary: #CBD5E1;
+  --ink-muted: #94A3B8;
+  --accent-primary: var(--p-cobalt-400);
+  --accent-hover: #93C5FD;
+  --ink-on-accent: #090D16;
+  --status-success: var(--p-green-400);
+  --status-warning: var(--p-amber-300);
+  --status-danger: var(--p-red-400);
+  --border-subtle: rgba(248, 250, 252, 0.10);
+  --border-strong: rgba(248, 250, 252, 0.24);
+  --focus-ring: var(--p-cobalt-400);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+@media (forced-colors: active) {
+  :root {
+    --border-subtle: CanvasText;
+    --border-strong: CanvasText;
+    --focus-ring: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 90ms !important;
+    scroll-behavior: auto !important;
+  }
+}

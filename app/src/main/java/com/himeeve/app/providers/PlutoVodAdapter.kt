@@ -51,6 +51,7 @@ object PlutoVodAdapter : BaseRepository(), ProviderAdapter {
     private var cachedSession: PlutoSession? = null
     private val itemRefCache = ConcurrentHashMap<Int, PlutoItemRef>()
     private val epPathCache = ConcurrentHashMap<Int, String>()
+    private val categoryCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(16, 5L * 60 * 1000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -70,13 +71,17 @@ object PlutoVodAdapter : BaseRepository(), ProviderAdapter {
     }
 
     suspend fun fetchCategory(catId: String, category: String, page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val cacheKey = "$catId:$category:$page"
+        categoryCache.get(cacheKey)?.let { return@withContext it }
         val sess = getOrBootSession() ?: return@withContext emptyList()
-        runCatching {
+        val parsed = runCatching {
             val url = "${sess.vodBase}/v4/vod/categories/$catId/items?offset=20&page=${page + 1}"
             val raw = authedGet(url, sess.token)
             val arr = JSONObject(raw).optJSONArray("items") ?: JSONArray()
             parseItems(arr, category, sess)
         }.getOrDefault(emptyList())
+        if (parsed.isNotEmpty()) categoryCache.put(cacheKey, parsed)
+        parsed
     }
 
     suspend fun fetchTokusatsu(page: Int = 0): List<Movie> =
@@ -105,33 +110,38 @@ object PlutoVodAdapter : BaseRepository(), ProviderAdapter {
         val sess = getOrBootSession() ?: return@withContext emptyList()
         val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
 
-        // Strategy: query category caches / search v1 endpoint and match against VOD catalog items
         val needle = clean.lowercase()
-        val hitSlugs = runCatching {
-            val raw = authedGet("https://service-media-search.clusters.pluto.tv/v1/search?q=$enc&limit=10", sess.token)
-            val dataArr = JSONObject(raw).optJSONArray("data") ?: JSONArray()
-            buildSet {
-                for (i in 0 until dataArr.length()) {
-                    dataArr.optJSONObject(i)?.optString("slug", "")?.takeIf { it.isNotBlank() }?.let { add(it.lowercase()) }
-                    dataArr.optJSONObject(i)?.optString("id", "")?.takeIf { it.isNotBlank() }?.let { add(it.lowercase()) }
-                }
+        val (hitSlugs, pool) = coroutineScope {
+            val slugsDef = async {
+                withTimeoutOrNull(3_500L) {
+                    runCatching {
+                        val raw = authedGet("https://service-media-search.clusters.pluto.tv/v1/search?q=$enc&limit=10", sess.token)
+                        val dataArr = JSONObject(raw).optJSONArray("data") ?: JSONArray()
+                        buildSet {
+                            for (i in 0 until dataArr.length()) {
+                                dataArr.optJSONObject(i)?.optString("slug", "")?.takeIf { it.isNotBlank() }?.let { add(it.lowercase()) }
+                                dataArr.optJSONObject(i)?.optString("id", "")?.takeIf { it.isNotBlank() }?.let { add(it.lowercase()) }
+                            }
+                        }
+                    }.getOrDefault(emptySet())
+                }.orEmpty()
             }
-        }.getOrDefault(emptySet())
-
-        val pool = coroutineScope {
-            listOf(
-                CAT_TOKUSATSU to "tokusatsu",
-                CAT_ANIME_MOVIES to "anime",
-                CAT_ANIME_SHOWS to "anime",
-                CAT_ACTION_MOVIES to "film",
-                CAT_SCIFI_MOVIES to "film",
-                CAT_HORROR_MOVIES to "film"
-            ).map { (cid, cat) ->
-                async {
-                    withTimeoutOrNull(6_000L) { fetchCategory(cid, cat, 0) }.orEmpty()
-                }
-            }.awaitAll().flatten()
-        }.distinctBy { it.id }
+            val poolDef = async {
+                listOf(
+                    CAT_TOKUSATSU to "tokusatsu",
+                    CAT_ANIME_MOVIES to "anime",
+                    CAT_ANIME_SHOWS to "anime",
+                    CAT_ACTION_MOVIES to "film",
+                    CAT_SCIFI_MOVIES to "film",
+                    CAT_HORROR_MOVIES to "film"
+                ).map { (cid, cat) ->
+                    async {
+                        withTimeoutOrNull(4_000L) { fetchCategory(cid, cat, 0) }.orEmpty()
+                    }
+                }.awaitAll().flatten().distinctBy { it.id }
+            }
+            slugsDef.await() to poolDef.await()
+        }
 
         pool.filter { m ->
             val ref = itemRefCache[m.id]
@@ -270,6 +280,7 @@ object PlutoVodAdapter : BaseRepository(), ProviderAdapter {
         return fallback
     }
 
+    @Synchronized
     private fun getOrBootSession(): PlutoSession? {
         val cur = cachedSession
         val now = System.currentTimeMillis()
@@ -279,7 +290,7 @@ object PlutoVodAdapter : BaseRepository(), ProviderAdapter {
             val req = Request.Builder().url(bootUrl)
                 .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
                 .build()
-            val body = client.newCall(req).execute().use { res ->
+            val body = fastClient.newCall(req).execute().use { res ->
                 if (!res.isSuccessful) return@runCatching null
                 res.body?.string().orEmpty()
             }
@@ -297,7 +308,7 @@ object PlutoVodAdapter : BaseRepository(), ProviderAdapter {
             .header("User-Agent", "Mozilla/5.0")
             .header("Authorization", "Bearer $token")
             .build()
-        client.newCall(req).execute().use { res ->
+        fastClient.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw RuntimeException("Pluto HTTP ${res.code}")
             return res.body?.string().orEmpty()
         }

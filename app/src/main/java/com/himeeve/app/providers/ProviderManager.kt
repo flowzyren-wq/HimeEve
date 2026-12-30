@@ -5,8 +5,19 @@ import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Source
 import com.himeeve.app.repository.OpenVideoRepository
 import com.himeeve.app.utils.ContentDeduplicator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Central modular router coordinating all ZERO-ARCHIVE.ORG playable provider adapters.
@@ -85,137 +96,116 @@ object ProviderManager {
         }
     }.getOrDefault(emptyList())
 
-    suspend fun searchAll(query: String): List<Movie> = coroutineScope {
+    /**
+     * Streams search results progressively as fastest providers respond (Curated / Backend / Pluto /
+     * Dailymotion / AnimeGG / Samehadaku / VidPrime / etc.), enforcing strict per-provider timeouts
+     * so slow or stalled providers never block fast results.
+     */
+    fun searchStreaming(query: String): Flow<List<Movie>> = channelFlow {
         val clean = query.trim()
-        if (clean.length < 2) return@coroutineScope emptyList()
-        val curatedDef = async {
-            runCatching {
+        if (clean.length < 2) {
+            send(emptyList())
+            return@channelFlow
+        }
+
+        val tasks: List<Pair<Long, suspend () -> List<Movie>>> = buildList {
+            // Instant / Local in-memory providers
+            add(1_500L to {
                 CuratedCatalogAdapter.search(
                     ProviderConfig(displayName = "Curated", value = "curated", type = "all", sourceType = "curated_catalog"),
                     clean
                 )
-            }.getOrDefault(emptyList())
-        }
-        val backendDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                runCatching { BackendCatalogAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val vidPrimeDef = async {
-            runCatching { VidPrimeAdapter.search(clean) }.getOrDefault(emptyList())
-        }
-        val samehadakuDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(10_000L) {
-                runCatching { SamehadakuAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val anirakuDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(12_000L) {
-                runCatching { AnirakuAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val donghuaDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                runCatching { DonghuaAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val donghubKompiDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(10_000L) {
-                runCatching { DonghubAnimekompiAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val nimegamiWinbuDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_500L) {
-                runCatching { NimegamiWinbuAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val anoboyDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                runCatching { AnoboyAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val plutoDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                runCatching { PlutoVodAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val dailymotionDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                runCatching { DailymotionAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val peertubeFedDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                runCatching { PeerTubeFederatedAdapter.search(clean) }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val blenderDef = async {
-            runCatching {
+            })
+            add(1_500L to {
+                IptvOrgAdapter.search(
+                    ProviderConfig(displayName = "IPTV", value = "iptv", type = "film", sourceType = "iptv_org"),
+                    clean
+                )
+            })
+            // Fast centralized Cloudflare Worker catalog
+            add(4_500L to { BackendCatalogAdapter.search(clean) })
+            // Open / VOD / Federated adapters
+            add(4_500L to {
                 val needle = clean.lowercase()
                 openVideo.fetchBlenderOpenMovies(25).filter {
                     it.title.lowercase().contains(needle) ||
                         it.description.lowercase().contains(needle) ||
                         needle == "blender" || needle == "anime" || needle == "animasi"
                 }
-            }.getOrDefault(emptyList())
-        }
-        val locDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                runCatching {
-                    LocScreeningRoomAdapter.search(
-                        ProviderConfig(displayName = "LOC", value = "loc", type = "film", sourceType = "loc_screening_room"),
-                        clean
-                    )
-                }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val wikiDef = async {
-            kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                runCatching {
-                    WikimediaCommonsAdapter.search(
-                        ProviderConfig(displayName = "Wikimedia", value = "wikimedia", type = "film", sourceType = "wikimedia_commons", query = "Category:Videos_of_films_in_the_public_domain"),
-                        clean
-                    )
-                }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
-        val iptvDef = async {
-            runCatching {
-                IptvOrgAdapter.search(
-                    ProviderConfig(displayName = "IPTV", value = "iptv", type = "film", sourceType = "iptv_org"),
+            })
+            add(5_500L to { PlutoVodAdapter.search(clean) })
+            add(5_500L to { DailymotionAdapter.search(clean) })
+            add(5_500L to { PeerTubeFederatedAdapter.search(clean) })
+            add(5_500L to { VidPrimeAdapter.search(clean) })
+            // Anime / Donghua / Sub-Indo adapters
+            add(6_500L to { AnirakuAdapter.search(clean) })
+            add(6_500L to { SamehadakuAdapter.search(clean) })
+            add(6_000L to { DonghubAnimekompiAdapter.search(clean) })
+            add(5_500L to { DonghuaAdapter.search(clean) })
+            add(6_000L to { NimegamiWinbuAdapter.search(clean) })
+            add(5_500L to { AnoboyAdapter.search(clean) })
+            // Archive-free public domain adapters
+            add(4_500L to {
+                LocScreeningRoomAdapter.search(
+                    ProviderConfig(displayName = "LOC", value = "loc", type = "film", sourceType = "loc_screening_room"),
                     clean
                 )
-            }.getOrDefault(emptyList())
-        }
-        val customConfigs = ProviderRegistry.getCachedBySourceType("custom_json")
-        val customDefs = customConfigs.map { cfg ->
-            async {
-                kotlinx.coroutines.withTimeoutOrNull(7_000L) {
-                    runCatching { CustomJsonProviderAdapter.search(cfg, clean) }.getOrDefault(emptyList())
-                }.orEmpty()
+            })
+            add(4_500L to {
+                WikimediaCommonsAdapter.search(
+                    ProviderConfig(
+                        displayName = "Wikimedia",
+                        value = "wikimedia",
+                        type = "film",
+                        sourceType = "wikimedia_commons",
+                        query = "Category:Videos_of_films_in_the_public_domain"
+                    ),
+                    clean
+                )
+            })
+            ProviderRegistry.getCachedBySourceType("custom_json").forEach { cfg ->
+                add(4_500L to { CustomJsonProviderAdapter.search(cfg, clean) })
             }
         }
 
-        val combined = (
-            vidPrimeDef.await() +
-                anirakuDef.await() +
-                samehadakuDef.await() +
-                donghubKompiDef.await() +
-                donghuaDef.await() +
-                nimegamiWinbuDef.await() +
-                anoboyDef.await() +
-                plutoDef.await() +
-                dailymotionDef.await() +
-                peertubeFedDef.await() +
-                backendDef.await() +
-                curatedDef.await() +
-                blenderDef.await() +
-                customDefs.flatMap { it.await() } +
-                locDef.await() +
-                wikiDef.await() +
-                iptvDef.await()
-            ).filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
+        val mutex = Mutex()
+        val accumulated = mutableListOf<Movie>()
+        val notifyChannel = Channel<Unit>(Channel.CONFLATED)
 
-        ContentDeduplicator.deduplicate(combined)
-    }
+        val emitterJob = launch {
+            for (ignored in notifyChannel) {
+                val snapshot = mutex.withLock {
+                    ContentDeduplicator.deduplicate(accumulated)
+                }
+                send(snapshot)
+            }
+        }
+
+        coroutineScope {
+            tasks.map { (timeoutMs, block) ->
+                launch {
+                    val found = withTimeoutOrNull(timeoutMs) {
+                        runCatching { block() }.getOrDefault(emptyList())
+                    }.orEmpty().filter {
+                        com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it)
+                    }
+                    if (found.isNotEmpty()) {
+                        mutex.withLock { accumulated.addAll(found) }
+                        notifyChannel.trySend(Unit)
+                    }
+                }
+            }.forEach { it.join() }
+        }
+
+        notifyChannel.close()
+        emitterJob.join()
+
+        val finalSnapshot = mutex.withLock {
+            ContentDeduplicator.deduplicate(accumulated)
+        }
+        send(finalSnapshot)
+    }.flowOn(Dispatchers.IO)
+
+    suspend fun searchAll(query: String): List<Movie> =
+        searchStreaming(query).lastOrNull().orEmpty()
 }

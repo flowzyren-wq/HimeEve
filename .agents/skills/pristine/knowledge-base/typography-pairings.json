@@ -1,0 +1,831 @@
+{
+  "schema_version": "2.0.0",
+  "pairing_count": 25,
+  "pairings": [
+    {
+      "id": "TYP-01",
+      "name": "Precision Technical Sans",
+      "primary_surface_mode": "Operate",
+      "recommended_domains": "DevTools, Cloud SaaS, Analytics",
+      "fonts": {
+        "display": "Plus Jakarta Sans",
+        "body": "Inter",
+        "mono": "JetBrains Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.03em",
+        "body_line_height": "1.5",
+        "prose_measure": "66ch",
+        "opentype_features": "cv02, cv03, cv04, tnum"
+      }
+    },
+    {
+      "id": "TYP-02",
+      "name": "Editorial Broadsheet Authority",
+      "primary_surface_mode": "Read",
+      "recommended_domains": "Journalism, Research, Long-form Essays",
+      "fonts": {
+        "display": "Fraunces",
+        "body": "Source Sans 3",
+        "mono": "IBM Plex Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Georgia, serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.035em",
+        "body_line_height": "1.62",
+        "prose_measure": "62ch",
+        "opentype_features": "kern, liga, onum"
+      }
+    },
+    {
+      "id": "TYP-03",
+      "name": "Swiss Industrial Neo-Grotesk",
+      "primary_surface_mode": "Persuade",
+      "recommended_domains": "AI Infrastructure, Robotics, Hardware",
+      "fonts": {
+        "display": "Space Grotesk",
+        "body": "IBM Plex Sans",
+        "mono": "IBM Plex Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(2.0rem, 1.5rem + 2.4vw, 3.5rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.035em",
+        "body_line_height": "1.5",
+        "prose_measure": "66ch",
+        "opentype_features": "ss01, zero, tnum"
+      }
+    },
+    {
+      "id": "TYP-04",
+      "name": "Institutional Treasury Serif-Sans",
+      "primary_surface_mode": "Persuade",
+      "recommended_domains": "Private Banking, Wealth, LegalTech",
+      "fonts": {
+        "display": "Newsreader",
+        "body": "Inter",
+        "mono": "JetBrains Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Georgia, serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(2.0rem, 1.5rem + 2.4vw, 3.5rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.025em",
+        "body_line_height": "1.55",
+        "prose_measure": "66ch",
+        "opentype_features": "liga, tnum"
+      }
+    },
+    {
+      "id": "TYP-05",
+      "name": "Clinical High-Legibility Humanist",
+      "primary_surface_mode": "Operate",
+      "recommended_domains": "Healthcare EHR, Civic Portals, GovTech",
+      "fonts": {
+        "display": "Public Sans",
+        "body": "Public Sans",
+        "mono": "Fira Code"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.02em",
+        "body_line_height": "1.55",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum, zero"
+      }
+    },
+    {
+      "id": "TYP-06",
+      "name": "Warm Literary Essay",
+      "primary_surface_mode": "Read",
+      "recommended_domains": "Publishing, Cultural Archives, Substack-grade Readers",
+      "fonts": {
+        "display": "Instrument Serif",
+        "body": "DM Sans",
+        "mono": "DM Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Georgia, serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.02em",
+        "body_line_height": "1.65",
+        "prose_measure": "62ch",
+        "opentype_features": "kern, liga"
+      }
+    },
+    {
+      "id": "TYP-07",
+      "name": "Curated Cinema Display",
+      "primary_surface_mode": "Experience",
+      "recommended_domains": "Film Festivals, Audio Showcases, Galleries",
+      "fonts": {
+        "display": "Syne",
+        "body": "Plus Jakarta Sans",
+        "mono": "Space Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(2.0rem, 1.5rem + 2.4vw, 3.5rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.04em",
+        "body_line_height": "1.5",
+        "prose_measure": "66ch",
+        "opentype_features": "liga"
+      }
+    },
+    {
+      "id": "TYP-08",
+      "name": "Enterprise Data Density",
+      "primary_surface_mode": "Operate",
+      "recommended_domains": "IDEs, SQL Studios, Deployment Logs, Observability",
+      "fonts": {
+        "display": "Geist",
+        "body": "Geist",
+        "mono": "Geist Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.03em",
+        "body_line_height": "1.48",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum, zero, ss01"
+      }
+    },
+    {
+      "id": "TYP-09",
+      "name": "Architectural Monograph",
+      "primary_surface_mode": "Experience",
+      "recommended_domains": "Architecture, Interior Studios, Luxury Retail",
+      "fonts": {
+        "display": "Cormorant Garamond",
+        "body": "Work Sans",
+        "mono": "Inconsolata"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Georgia, serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(2.0rem, 1.5rem + 2.4vw, 3.5rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.02em",
+        "body_line_height": "1.58",
+        "prose_measure": "66ch",
+        "opentype_features": "kern, liga"
+      }
+    },
+    {
+      "id": "TYP-10",
+      "name": "Friendly Consumer Fintech",
+      "primary_surface_mode": "Operate",
+      "recommended_domains": "Mobile Wallets, Personal Finance, Indonesian Super-Apps",
+      "fonts": {
+        "display": "Outfit",
+        "body": "Plus Jakarta Sans",
+        "mono": "JetBrains Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.025em",
+        "body_line_height": "1.52",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum"
+      }
+    },
+    {
+      "id": "TYP-11",
+      "name": "Academic Documentation & Math",
+      "primary_surface_mode": "Read",
+      "recommended_domains": "Scientific Docs, BioTech, University Platforms",
+      "fonts": {
+        "display": "STIX Two Text",
+        "body": "Source Sans 3",
+        "mono": "JuliaMono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Georgia, serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.015em",
+        "body_line_height": "1.62",
+        "prose_measure": "62ch",
+        "opentype_features": "kern, lnum, tnum"
+      }
+    },
+    {
+      "id": "TYP-12",
+      "name": "High-Velocity Commerce",
+      "primary_surface_mode": "Persuade",
+      "recommended_domains": "Marketplaces, Consumer Electronics, Launch Pages",
+      "fonts": {
+        "display": "Sora",
+        "body": "Inter",
+        "mono": "Roboto Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(2.0rem, 1.5rem + 2.4vw, 3.5rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.03em",
+        "body_line_height": "1.5",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum"
+      }
+    },
+    {
+      "id": "TYP-13",
+      "name": "Hyperlegible Assistive First",
+      "primary_surface_mode": "Read",
+      "recommended_domains": "Low-Vision Accessibility, Medical Devices, Senior UX",
+      "fonts": {
+        "display": "Atkinson Hyperlegible",
+        "body": "Atkinson Hyperlegible",
+        "mono": "Fira Code"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.01em",
+        "body_line_height": "1.6",
+        "prose_measure": "62ch",
+        "opentype_features": "zero, tnum"
+      }
+    },
+    {
+      "id": "TYP-14",
+      "name": "Editorial Tech Magazine",
+      "primary_surface_mode": "Persuade",
+      "recommended_domains": "Annual Reports, Brand Storytelling, Media",
+      "fonts": {
+        "display": "Playfair Display",
+        "body": "IBM Plex Sans",
+        "mono": "IBM Plex Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Georgia, serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(2.0rem, 1.5rem + 2.4vw, 3.5rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.03em",
+        "body_line_height": "1.58",
+        "prose_measure": "66ch",
+        "opentype_features": "kern, liga"
+      }
+    },
+    {
+      "id": "TYP-15",
+      "name": "Compact SCADA & Avionics",
+      "primary_surface_mode": "Operate",
+      "recommended_domains": "Fleet Dispatch, Energy Grids, Manufacturing Terminals",
+      "fonts": {
+        "display": "Barlow",
+        "body": "Barlow",
+        "mono": "Share Tech Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.02em",
+        "body_line_height": "1.45",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum, zero"
+      }
+    },
+    {
+      "id": "TYP-16",
+      "name": "Multilingual Global Product (Latin + CJK)",
+      "primary_surface_mode": "Operate",
+      "recommended_domains": "Global SaaS, Localization Platforms, Travel",
+      "fonts": {
+        "display": "Noto Sans",
+        "body": "Noto Sans",
+        "mono": "Noto Sans Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.015em",
+        "body_line_height": "1.58",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum"
+      }
+    },
+    {
+      "id": "TYP-17",
+      "name": "Middle-East & RTL Bilingual (Arabic + Latin)",
+      "primary_surface_mode": "Operate",
+      "recommended_domains": "MENA FinTech, Bilingual Portals, E-Gov",
+      "fonts": {
+        "display": "Cairo",
+        "body": "IBM Plex Sans Arabic",
+        "mono": "IBM Plex Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "0em",
+        "body_line_height": "1.65",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum"
+      }
+    },
+    {
+      "id": "TYP-18",
+      "name": "Craft Hospitality & Culinary",
+      "primary_surface_mode": "Persuade",
+      "recommended_domains": "Boutique Hotels, Dining Reservations, Artisanal Brands",
+      "fonts": {
+        "display": "Lora",
+        "body": "Karla",
+        "mono": "Courier Prime"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Georgia, serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(2.0rem, 1.5rem + 2.4vw, 3.5rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.02em",
+        "body_line_height": "1.58",
+        "prose_measure": "66ch",
+        "opentype_features": "liga"
+      }
+    },
+    {
+      "id": "TYP-19",
+      "name": "Modernist Product Documentation",
+      "primary_surface_mode": "Read",
+      "recommended_domains": "SDK Guides, API Reference, Changelog Portals",
+      "fonts": {
+        "display": "Manrope",
+        "body": "Inter",
+        "mono": "JetBrains Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.025em",
+        "body_line_height": "1.58",
+        "prose_measure": "62ch",
+        "opentype_features": "tnum, cv02"
+      }
+    },
+    {
+      "id": "TYP-20",
+      "name": "Zero-Network Native System Stack",
+      "primary_surface_mode": "Operate",
+      "recommended_domains": "Offline PWAs, Embedded Admin Panels, Ultra-Fast Tools",
+      "fonts": {
+        "display": "system-ui",
+        "body": "system-ui",
+        "mono": "ui-monospace"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.022em",
+        "body_line_height": "1.5",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum"
+      }
+    },
+    {
+      "id": "TYP-21",
+      "name": "Neo-Brutalist Cultural Zine",
+      "primary_surface_mode": "Experience",
+      "recommended_domains": "Music Labels, Streetwear, Design Conferences",
+      "fonts": {
+        "display": "Archivo Black",
+        "body": "Archivo",
+        "mono": "Space Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(2.0rem, 1.5rem + 2.4vw, 3.5rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.035em",
+        "body_line_height": "1.5",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum"
+      }
+    },
+    {
+      "id": "TYP-22",
+      "name": "Legal Contract Precision",
+      "primary_surface_mode": "Read",
+      "recommended_domains": "Court Filings, Compliance, Policy Portals",
+      "fonts": {
+        "display": "Libre Baskerville",
+        "body": "Public Sans",
+        "mono": "IBM Plex Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Georgia, serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.015em",
+        "body_line_height": "1.64",
+        "prose_measure": "62ch",
+        "opentype_features": "liga, tnum"
+      }
+    },
+    {
+      "id": "TYP-23",
+      "name": "Compact Financial Terminal",
+      "primary_surface_mode": "Operate",
+      "recommended_domains": "Order Books, Options Chains, FX Tickers",
+      "fonts": {
+        "display": "Roboto Condensed",
+        "body": "Roboto",
+        "mono": "Roboto Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.015em",
+        "body_line_height": "1.42",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum, zero"
+      }
+    },
+    {
+      "id": "TYP-24",
+      "name": "Warm EdTech & Classroom",
+      "primary_surface_mode": "Read",
+      "recommended_domains": "Reading Comprehension, Courseware, Dyslexia-Friendly UI",
+      "fonts": {
+        "display": "Lexend",
+        "body": "Plus Jakarta Sans",
+        "mono": "Fira Code"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(1.625rem, 1.35rem + 1.2vw, 2.25rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.01em",
+        "body_line_height": "1.62",
+        "prose_measure": "62ch",
+        "opentype_features": "tnum"
+      }
+    },
+    {
+      "id": "TYP-25",
+      "name": " Crisp Geometric SaaS",
+      "primary_surface_mode": "Persuade",
+      "recommended_domains": "Collaborative Canvases, Design Ops, Product Roadmaps",
+      "fonts": {
+        "display": "Urbanist",
+        "body": "DM Sans",
+        "mono": "DM Mono"
+      },
+      "cls_zero_fallback_metrics": {
+        "fallback_base": "Arial, sans-serif",
+        "size_adjust": "100.5%",
+        "ascent_override": "94%",
+        "descent_override": "24%",
+        "line_gap_override": "0%"
+      },
+      "fluid_type_scale_css": {
+        "text_xs": "clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem)",
+        "text_sm": "clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem)",
+        "text_base": "clamp(1rem, 0.97rem + 0.15vw, 1.0625rem)",
+        "text_lg": "clamp(1.125rem, 1.06rem + 0.3vw, 1.25rem)",
+        "text_xl": "clamp(1.25rem, 1.12rem + 0.6vw, 1.5rem)",
+        "text_2xl": "clamp(1.5rem, 1.28rem + 1.1vw, 2.0rem)",
+        "text_display": "clamp(2.0rem, 1.5rem + 2.4vw, 3.5rem)"
+      },
+      "optical_rules": {
+        "display_letter_spacing": "-0.03em",
+        "body_line_height": "1.52",
+        "prose_measure": "66ch",
+        "opentype_features": "tnum"
+      }
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Pembayaran Tagihan QRIS / BI-FAST — PRISTINE Starter</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --ink-primary: #0F172A;
+      --ink-secondary: #334155;
+      --ink-muted: #475569;
+      --accent-primary: #1D4ED8;
+      --ink-on-accent: #FFFFFF;
+      --status-success: #15803D;
+      --status-danger: #B91C1C;
+      --border-subtle: rgba(15, 23, 42, 0.12);
+      --focus-ring: #1D4ED8;
+      --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-canvas: #090D16;
+      --bg-surface: #111827;
+      --bg-subtle: #1E293B;
+      --ink-primary: #F8FAFC;
+      --ink-secondary: #CBD5E1;
+      --ink-muted: #94A3B8;
+      --accent-primary: #60A5FA;
+      --ink-on-accent: #090D16;
+      --status-success: #4ADE80;
+      --status-danger: #F87171;
+      --border-subtle: rgba(248, 250, 252, 0.12);
+      --focus-ring: #60A5FA;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; overflow-x: clip; background: var(--bg-canvas); color: var(--ink-primary); font-family: var(--font-sans); line-height: 1.5; }
+    .skip-link { position: absolute; left: -9999px; top: 8px; background: var(--accent-primary); color: var(--ink-on-accent); padding: 10px 16px; border-radius: 6px; z-index: 100; }
+    .skip-link:focus-visible { left: 12px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    button, input, select, textarea { font: inherit; font-size: 16px; min-height: 44px; border-radius: 8px; }
+    :where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--accent-primary); color: var(--ink-on-accent); border: 1px solid transparent; padding: 10px 16px; font-weight: 600; cursor: pointer; transition: opacity 140ms var(--ease-out), transform 100ms var(--ease-out); }
+    .btn-secondary { background: var(--bg-surface); color: var(--ink-primary); border: 1px solid var(--border-subtle); padding: 10px 16px; font-weight: 500; cursor: pointer; transition: background-color 140ms var(--ease-out); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary:hover { opacity: 0.92; }
+      .btn-secondary:hover { background: var(--bg-subtle); }
+    }
+    .btn-primary:active { transform: scale(0.985); }
+    .shell-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); }
+    .container { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+    .surface-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 80ms !important; }
+    }
+
+    .sheet-wrap { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+    .row-kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); }
+    .input-field { width: 100%; background: var(--bg-canvas); color: var(--ink-primary); border: 1px solid var(--border-subtle); padding: 10px 12px; }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Lewati ke pembayaran</a>
+  <header class="shell-header">
+    <strong>NusaPay · Pembayaran Instan</strong>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn-secondary" id="lang-btn">EN / ID</button>
+      <button type="button" class="btn-secondary" id="theme-btn">Tema</button>
+    </div>
+  </header>
+
+  <main id="main-content" class="sheet-wrap" data-sample="true">
+    <section class="surface-card" aria-labelledby="pay-title">
+      <p style="margin:0;font-size:0.875rem;color:var(--ink-muted);">Faktur #INV-2026-884 ( Data Contoh )</p>
+      <h1 id="pay-title" style="margin:4px 0 16px;font-size:1.375rem;">Konfirmasi Transfer BI-FAST</h1>
+
+      <div class="row-kv">
+        <span style="color:var(--ink-secondary);">Penerima</span>
+        <strong>PT Sinar Logistik Nusantara</strong>
+      </div>
+      <div class="row-kv">
+        <span style="color:var(--ink-secondary);">Tagihan Pokok</span>
+        <span class="tabular" style="white-space:nowrap;">Rp&nbsp;1.250.000</span>
+      </div>
+      <div class="row-kv">
+        <span style="color:var(--ink-secondary);">Biaya BI-FAST</span>
+        <span class="tabular" style="white-space:nowrap;">Rp&nbsp;2.500</span>
+      </div>
+      <div class="row-kv" style="border-bottom:0;font-size:1.125rem;">
+        <strong>Total Bayar</strong>
+        <strong class="tabular" style="white-space:nowrap;">Rp&nbsp;1.252.500</strong>
+      </div>
+
+      <form id="pay-form" style="margin-top:16px;" novalidate>
+        <label for="note-in" style="display:block;font-weight:600;margin-bottom:6px;">Catatan berita transfer (opsional)</label>
+        <input id="note-in" type="text" class="input-field" placeholder="Contoh: Pelunasan INV-884" />
+        <button type="submit" class="btn-primary" style="width:100%;margin-top:16px;" id="submit-pay">Bayar Rp&nbsp;1.252.500 sekarang</button>
+      </form>
+      <p id="pay-feedback" role="status" aria-live="polite" style="margin:12px 0 0;color:var(--status-success);font-weight:500;"></p>
+    </section>
+  </main>
+
+  <script>
+    let lang = "id";
+    document.getElementById("pay-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      document.getElementById("pay-feedback").textContent = lang === "id"
+        ? "Pembayaran Rp 1.252.500 dijadwalkan. Bukti transaksi tersimpan."
+        : "Payment of IDR 1,252,500 scheduled. Receipt saved.";
+    });
+    document.getElementById("lang-btn").addEventListener("click", () => {
+      lang = lang === "id" ? "en" : "id";
+      document.documentElement.lang = lang;
+      document.getElementById("pay-title").textContent = lang === "id" ? "Konfirmasi Transfer BI-FAST" : "Confirm BI-FAST Transfer";
+      document.getElementById("submit-pay").textContent = lang === "id" ? "Bayar Rp 1.252.500 sekarang" : "Pay IDR 1,252,500 now";
+    });
+    document.getElementById("theme-btn").addEventListener("click", () => {
+      const r = document.documentElement;
+      r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+    });
+  </script>
+</body>
+</html>

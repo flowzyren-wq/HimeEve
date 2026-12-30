@@ -263,6 +263,68 @@ object SubtitleFileSupport {
         return decoder.decode(ByteBuffer.wrap(bytes)).toString()
     }
 
+    /** Pure text timestamp shifter for SRT and VTT subtitles, clamped at 0ms. */
+    internal fun shiftSubtitleText(content: String, mimeType: String, offsetMs: Long): String {
+        if (offsetMs == 0L) return content
+        if (mimeType != MimeTypes.APPLICATION_SUBRIP && mimeType != MimeTypes.TEXT_VTT) {
+            return content
+        }
+        val separator = if (mimeType == MimeTypes.TEXT_VTT) '.' else ','
+        val timingLine = Regex(
+            """^(\s*)(\d+:)?(\d{1,2}):(\d{1,2})(?:[.,](\d+))?(\s*-->\s*)(\d+:)?(\d{1,2}):(\d{1,2})(?:[.,](\d+))?(.*)$"""
+        )
+        fun toMs(hStr: String, mStr: String, sStr: String, fStr: String): Long {
+            val h = hStr.trimEnd(':').toLongOrNull() ?: 0L
+            val m = mStr.toLongOrNull() ?: 0L
+            val s = sStr.toLongOrNull() ?: 0L
+            val f = fStr.padEnd(3, '0').take(3).toLongOrNull() ?: 0L
+            return ((h * 3600L + m * 60L + s) * 1000L) + f
+        }
+        fun fromMs(rawMs: Long, includeHours: Boolean): String {
+            val clamped = rawMs.coerceAtLeast(0L)
+            val h = clamped / 3_600_000L
+            val rem = clamped % 3_600_000L
+            val m = rem / 60_000L
+            val s = (rem % 60_000L) / 1000L
+            val ms = rem % 1000L
+            return if (includeHours || h > 0L) {
+                String.format(java.util.Locale.US, "%02d:%02d:%02d%c%03d", h, m, s, separator, ms)
+            } else {
+                String.format(java.util.Locale.US, "%02d:%02d%c%03d", m, s, separator, ms)
+            }
+        }
+        return content.lineSequence().joinToString("\n") { line ->
+            val match = timingLine.matchEntire(line) ?: return@joinToString line
+            val g = match.groupValues
+            val leftMs = toMs(g[2], g[3], g[4], g[5]) + offsetMs
+            val rightMs = toMs(g[7], g[8], g[9], g[10]) + offsetMs
+            val useHours = mimeType == MimeTypes.APPLICATION_SUBRIP || g[2].isNotEmpty() || g[7].isNotEmpty()
+            g[1] + fromMs(leftMs, useHours) + g[6] + fromMs(rightMs, useHours) + g[11]
+        }
+    }
+
+    /**
+     * Generates a time-shifted copy of an SRT or VTT subtitle file in cache so users can fix
+     * audio/subtitle desync cleanly via `-0.5s / +0.5s` controls.
+     */
+    fun createShiftedSubtitleFile(
+        context: Context,
+        sourceFile: File,
+        mimeType: String,
+        offsetMs: Long
+    ): File {
+        if (offsetMs == 0L) return sourceFile
+        if (mimeType != MimeTypes.APPLICATION_SUBRIP && mimeType != MimeTypes.TEXT_VTT) {
+            return sourceFile
+        }
+        val content = decodeSubtitleBytes(sourceFile.readBytes())
+        val shifted = shiftSubtitleText(content, mimeType, offsetMs)
+        val ext = if (mimeType == MimeTypes.TEXT_VTT) "vtt" else "srt"
+        val outFile = File(context.cacheDir, "sub_sync_${sourceFile.name.hashCode()}_${offsetMs}.$ext")
+        outFile.writeText(shifted, StandardCharsets.UTF_8)
+        return outFile
+    }
+
     private val CharsetWindows1256 = java.nio.charset.Charset.forName("windows-1256")
 
     private const val SUBTITLE_DIRECTORY = "player_subtitles"

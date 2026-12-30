@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PatchStudio AI — Cited Diff Review</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --ink-primary: #0F172A;
+      --ink-secondary: #334155;
+      --ink-muted: #475569;
+      --accent-primary: #1D4ED8;
+      --ink-on-accent: #FFFFFF;
+      --status-success: #15803D;
+      --status-danger: #B91C1C;
+      --border-subtle: rgba(15, 23, 42, 0.12);
+      --focus-ring: #1D4ED8;
+      --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-canvas: #090D16;
+      --bg-surface: #111827;
+      --bg-subtle: #1E293B;
+      --ink-primary: #F8FAFC;
+      --ink-secondary: #CBD5E1;
+      --ink-muted: #94A3B8;
+      --accent-primary: #60A5FA;
+      --ink-on-accent: #090D16;
+      --status-success: #4ADE80;
+      --status-danger: #F87171;
+      --border-subtle: rgba(248, 250, 252, 0.12);
+      --focus-ring: #60A5FA;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; overflow-x: clip; background: var(--bg-canvas); color: var(--ink-primary); font-family: var(--font-sans); line-height: 1.5; }
+    .skip-link { position: absolute; left: -9999px; top: 8px; background: var(--accent-primary); color: var(--ink-on-accent); padding: 10px 16px; border-radius: 6px; z-index: 100; }
+    .skip-link:focus-visible { left: 12px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    button, input, select, textarea { font: inherit; font-size: 16px; min-height: 44px; border-radius: 8px; }
+    :where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--accent-primary); color: var(--ink-on-accent); border: 1px solid transparent; padding: 10px 16px; font-weight: 600; cursor: pointer; transition: opacity 140ms var(--ease-out), transform 100ms var(--ease-out); }
+    .btn-secondary { background: var(--bg-surface); color: var(--ink-primary); border: 1px solid var(--border-subtle); padding: 10px 16px; font-weight: 500; cursor: pointer; transition: background-color 140ms var(--ease-out); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary:hover { opacity: 0.92; }
+      .btn-secondary:hover { background: var(--bg-subtle); }
+    }
+    .btn-primary:active { transform: scale(0.985); }
+    .shell-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); }
+    .container { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+    .surface-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 80ms !important; }
+    }
+
+    .studio-grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 20px; align-items: start; }
+    @media (max-width: 860px) { .studio-grid { grid-template-columns: 1fr; } }
+    .diff-del { background: rgba(248, 113, 113, 0.14); padding: 6px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 0.85rem; margin-bottom: 6px; overflow-x: auto; }
+    .diff-add { background: rgba(74, 222, 128, 0.14); padding: 6px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 0.85rem; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to diff review</a>
+  <header class="shell-header">
+    <strong>PatchStudio · Automated PR Review</strong>
+    <button type="button" class="btn-secondary" id="theme-btn">Switch theme</button>
+  </header>
+
+  <main id="main-content" class="container">
+    <div class="studio-grid">
+      <section class="surface-card" aria-labelledby="analysis-heading">
+        <h1 id="analysis-heading" style="margin:0 0 10px;font-size:1.35rem;">Sticky Header Overflow Diagnosis</h1>
+        <details style="margin-bottom:14px;background:var(--bg-subtle);padding:10px 12px;border-radius:8px;">
+          <summary style="cursor:pointer;font-weight:600;">Inspected 2 workspace files (120 ms)</summary>
+          <p style="margin:8px 0 0;font-size:0.875rem;color:var(--ink-secondary);font-family:var(--font-mono);">Read src/styles/shell.css:14 · Read src/Table.tsx:38</p>
+        </details>
+        <p style="color:var(--ink-secondary);margin:0 0 16px;"><code>.app-wrapper</code> sets <code>overflow-x: hidden</code>, which creates an implicit scroll container and disables <code>position: sticky</code> on table headers. Switching to <code>overflow-x: clip</code> prevents horizontal scrollbars while preserving sticky headers.</p>
+
+        <form id="followup-form" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <label for="prompt-in" class="sr-only">Ask follow-up question</label>
+          <input id="prompt-in" type="text" style="flex:1;min-width:180px;background:var(--bg-canvas);color:var(--ink-primary);border:1px solid var(--border-subtle);padding:8px 12px;" placeholder="Ask about browser support…" />
+          <button type="submit" class="btn-primary">Ask</button>
+        </form>
+        <p id="reply-box" role="status" aria-live="polite" style="margin:10px 0 0;font-size:0.9rem;color:var(--ink-secondary);"></p>
+      </section>
+
+      <section class="surface-card" aria-labelledby="hunk-heading">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <h2 id="hunk-heading" style="margin:0;font-size:1.0625rem;font-family:var(--font-mono);">src/styles/shell.css</h2>
+          <span id="patch-badge" class="tabular" style="font-size:0.875rem;color:var(--ink-secondary);">Pending review</span>
+        </div>
+        <div class="diff-del">- .app-wrapper { overflow-x: hidden; }</div>
+        <div class="diff-add">+ .app-wrapper { overflow-x: clip; }</div>
+        <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+          <button type="button" class="btn-primary" id="accept-btn">Apply hunk</button>
+          <button type="button" class="btn-secondary" id="reject-btn">Discard hunk</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    document.getElementById("accept-btn").addEventListener("click", () => {
+      const b = document.getElementById("patch-badge");
+      b.textContent = "Applied to shell.css";
+      b.style.color = "var(--status-success)";
+    });
+    document.getElementById("reject-btn").addEventListener("click", () => {
+      document.getElementById("patch-badge").textContent = "Discarded";
+    });
+    document.getElementById("followup-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      document.getElementById("reply-box").textContent = "overflow-x: clip is supported across Chrome 90+, Firefox 81+, and Safari 16+.";
+    });
+    document.getElementById("theme-btn").addEventListener("click", () => {
+      const r = document.documentElement;
+      r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+    });
+  </script>
+</body>
+</html>

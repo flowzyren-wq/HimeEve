@@ -84,7 +84,7 @@ import com.himeeve.app.utils.CustomCollectionManager
 import com.himeeve.app.viewModel.MovieViewModel
 
 private enum class LibraryTab(val label: String) {
-    WATCHLIST("Watchlist"), COLLECTIONS("Collections")
+    WATCHLIST("Daftar Tonton"), COLLECTIONS("Koleksi")
 }
 
 @Composable
@@ -117,8 +117,8 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Your library", color = HimeEveInk, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("Everything you want to keep close.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Koleksi Anda", color = HimeEveInk, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Semua tontonan yang kamu simpan dalam satu tempat.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 Surface(
                     shape = CircleShape,
@@ -127,7 +127,7 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                     modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.CollectionsBookmark, contentDescription = "Your collections", tint = HimeEveAccent, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.CollectionsBookmark, contentDescription = "Koleksi Anda", tint = HimeEveAccent, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -173,22 +173,22 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                     ) {
                         item(key = "watchlist_movies") {
                             WatchlistSection(
-                                title = "Movies",
-                                subtitle = "Films saved for another night",
+                                title = "Film",
+                                subtitle = "Daftar film untuk ditonton nanti",
                                 icon = { Icon(Icons.Rounded.Movie, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(19.dp)) },
                                 movies = movies,
-                                emptyMessage = "Movies you save will appear here",
+                                emptyMessage = "Film yang kamu simpan akan muncul di sini",
                                 onOpen = { movie -> openDetails(navController, movie.type, movie.id) },
                                 onRemove = { movieViewModel.toggleWatchlist(context, it) }
                             )
                         }
                         item(key = "watchlist_series") {
                             WatchlistSection(
-                                title = "TV Series",
-                                subtitle = "Shows waiting for your next binge",
+                                title = "Serial & Anime",
+                                subtitle = "Serial yang siap kamu lanjutkan",
                                 icon = { Icon(Icons.Rounded.Tv, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(19.dp)) },
                                 movies = series,
-                                emptyMessage = "Series you save will appear here",
+                                emptyMessage = "Serial yang kamu simpan akan muncul di sini",
                                 onOpen = { movie -> openDetails(navController, movie.type, movie.id) },
                                 onRemove = { movieViewModel.toggleWatchlist(context, it) }
                             )
@@ -201,8 +201,8 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Made by you", color = HimeEveInk, style = MaterialTheme.typography.titleLarge)
-                                Text("Group titles around your own plans.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
+                                Text("Daftar Buatanmu", color = HimeEveInk, style = MaterialTheme.typography.titleLarge)
+                                Text("Kelompokkan judul sesuai seleramu.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
                             }
                             Button(
                                 onClick = { collectionName = ""; nameError = null; showCreateDialog = true },
@@ -212,7 +212,7 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("New list", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                                Text("Daftar Baru", style = MaterialTheme.typography.labelLarge, color = Color.White)
                             }
                         }
 
@@ -242,10 +242,10 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
     if (showCreateDialog) {
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            title = { Text("New collection", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
+            title = { Text("Buat Koleksi Baru", color = HimeEveInk, style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Give this list a name you'll recognize.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Beri nama yang mudah kamu kenali.", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = collectionName,
                         onValueChange = { collectionName = it.take(36); nameError = null },
@@ -260,7 +260,7 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                 Button(onClick = {
                     val created = CustomCollectionManager.createCollection(context, collectionName)
                     if (created == null) {
-                        nameError = "Enter a unique collection name."
+                        nameError = "Masukkan nama koleksi yang unik."
                     } else {
                         refreshCollections()
                         showCreateDialog = false
@@ -268,10 +268,10 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                         collectionName = ""
                     }
                 }, colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)) {
-                    Text("Create", color = Color.White)
+                    Text("Buat", color = Color.White)
                 }
             },
-            dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text("Cancel", color = HimeEveMuted) } },
+            dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text("Batal", color = HimeEveMuted) } },
             containerColor = HimeEveSurface
         )
     }
@@ -351,12 +351,12 @@ private fun WatchlistPoster(movie: Movie, onOpen: () -> Unit, onRemove: () -> Un
                 onClick = onRemove,
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(33.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.48f))
             ) {
-                Icon(Icons.Rounded.Bookmark, contentDescription = "Remove from Watchlist", tint = HimeEveAccent, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Bookmark, contentDescription = "Hapus dari Daftar Tonton", tint = HimeEveAccent, modifier = Modifier.size(18.dp))
             }
         }
         Text(movie.title, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            listOfNotNull(movie.year.takeIf { it > 0 }?.toString(), if (movie.type == "serie") "TV Series" else "Movie").joinToString(" · "),
+            listOfNotNull(movie.year.takeIf { it > 0 }?.toString(), if (movie.type == "serie") "Serial" else "Film").joinToString(" · "),
             color = HimeEveMuted,
             style = MaterialTheme.typography.labelSmall
         )
@@ -418,7 +418,7 @@ private fun CollectionCard(collection: CustomCollection, onClick: () -> Unit) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(collection.name, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${collection.movies.size} titles", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+            Text("${collection.movies.size} judul", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -435,12 +435,12 @@ private fun CollectionEmptyState(onCreate: () -> Unit) {
                 Icon(Icons.Rounded.CollectionsBookmark, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(29.dp))
             }
         }
-        Text("Start with a collection", color = HimeEveInk, style = MaterialTheme.typography.titleLarge)
-        Text("Make a list for movie nights, favourites, or anything you're planning to watch.", color = HimeEveMuted, style = MaterialTheme.typography.bodyMedium)
+        Text("Mulai dengan Koleksi", color = HimeEveInk, style = MaterialTheme.typography.titleLarge)
+        Text("Buat daftar khusus untuk maraton anime, film favorit, atau tontonan akhir pekan.", color = HimeEveMuted, style = MaterialTheme.typography.bodyMedium)
         Button(onClick = onCreate, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)) {
             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(7.dp))
-            Text("Create collection", color = Color.White)
+            Text("Buat Koleksi", color = Color.White)
         }
     }
 }

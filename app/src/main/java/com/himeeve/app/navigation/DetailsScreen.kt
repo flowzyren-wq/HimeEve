@@ -200,8 +200,8 @@ fun DetailsScreen(
     var retryEpoch by remember(id) { mutableIntStateOf(0) }
     var resolvedSources by remember(id) { mutableStateOf<List<Source>>(emptyList()) }
     val resolvedSourceIds = remember(resolvedSources) { resolvedSources.mapTo(mutableSetOf()) { it.id } }
-    val needsResolve = remember(id, currentMovie.sources) {
-        currentMovie.sources.isEmpty() && ProviderManager.ownsId(id)
+    val needsResolve = remember(id, isSeries, currentMovie.sources) {
+        !isSeries && currentMovie.sources.isEmpty() && ProviderManager.ownsId(id)
     }
     var isResolvingStreams by remember(id) { mutableStateOf(needsResolve) }
 
@@ -277,21 +277,44 @@ fun DetailsScreen(
         }
     }
 
-    // Episode sources are resolved on demand (same pattern as Samehadaku/Anoboy): when the
-    // first playable episode has no sources yet, ask the adapter that owns its id.
-    LaunchedEffect(firstPlayableEpisode?.id, retryEpoch) {
+    // Episode sources are resolved on demand (same pattern as Samehadaku/Anoboy): resolve
+    // the primary playable episode first, then quietly prefetch the next 2 upcoming episodes
+    // in the background so "Next Episode" playback starts instantaneously.
+    LaunchedEffect(firstPlayableEpisode?.id, retryEpoch, state.seasons) {
         val ep = firstPlayableEpisode ?: return@LaunchedEffect
         if (ep.sources.isEmpty() && ProviderManager.ownsId(ep.id)) {
-            val resolved = runCatching { ProviderManager.resolveSources(ep.id) }.getOrDefault(emptyList())
+            val resolved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ProviderManager.resolveSources(ep.id) }.getOrDefault(emptyList())
+            }
             if (resolved.isNotEmpty()) {
-                // Store resolved sources back into the season list for playback + episode grid.
                 movieViewModel.updateEpisodeSources(ep.id, resolved)
+            }
+        }
+        val flattened = state.seasons.flatMap { it.episodes }
+        val currentIdx = flattened.indexOfFirst { it.id == ep.id }
+        if (currentIdx >= 0) {
+            val upcoming = flattened.drop(currentIdx + 1)
+                .filter { it.sources.isEmpty() && ProviderManager.ownsId(it.id) }
+                .take(2)
+            for (nextEp in upcoming) {
+                val prefetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { ProviderManager.resolveSources(nextEp.id) }.getOrDefault(emptyList())
+                }
+                if (prefetched.isNotEmpty()) {
+                    movieViewModel.updateEpisodeSources(nextEp.id, prefetched)
+                }
             }
         }
     }
 
     val primarySources = if (isSeries) {
-        firstPlayableEpisode?.sources.orEmpty().filter(isUsableSource)
+        val ep = firstPlayableEpisode
+        if (ep == null) emptyList()
+        else ep.sources.filter { src ->
+            isUsableSource(src) ||
+                (ProviderManager.ownsId(ep.id) &&
+                    (src.url.startsWith("http://", ignoreCase = true) || src.url.startsWith("https://", ignoreCase = true)))
+        }
     } else movieSources
     val primaryPlayTitle = if (isSeries) firstPlayableEpisode?.title ?: currentMovie.title else currentMovie.title
 

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Telemetry & Settlement Analytics — PRISTINE Starter</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --ink-primary: #0F172A;
+      --ink-secondary: #334155;
+      --ink-muted: #475569;
+      --accent-primary: #1D4ED8;
+      --ink-on-accent: #FFFFFF;
+      --status-success: #15803D;
+      --status-danger: #B91C1C;
+      --border-subtle: rgba(15, 23, 42, 0.12);
+      --focus-ring: #1D4ED8;
+      --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-canvas: #090D16;
+      --bg-surface: #111827;
+      --bg-subtle: #1E293B;
+      --ink-primary: #F8FAFC;
+      --ink-secondary: #CBD5E1;
+      --ink-muted: #94A3B8;
+      --accent-primary: #60A5FA;
+      --ink-on-accent: #090D16;
+      --status-success: #4ADE80;
+      --status-danger: #F87171;
+      --border-subtle: rgba(248, 250, 252, 0.12);
+      --focus-ring: #60A5FA;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; overflow-x: clip; background: var(--bg-canvas); color: var(--ink-primary); font-family: var(--font-sans); line-height: 1.5; }
+    .skip-link { position: absolute; left: -9999px; top: 8px; background: var(--accent-primary); color: var(--ink-on-accent); padding: 10px 16px; border-radius: 6px; z-index: 100; }
+    .skip-link:focus-visible { left: 12px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    button, input, select, textarea { font: inherit; font-size: 16px; min-height: 44px; border-radius: 8px; }
+    :where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--accent-primary); color: var(--ink-on-accent); border: 1px solid transparent; padding: 10px 16px; font-weight: 600; cursor: pointer; transition: opacity 140ms var(--ease-out), transform 100ms var(--ease-out); }
+    .btn-secondary { background: var(--bg-surface); color: var(--ink-primary); border: 1px solid var(--border-subtle); padding: 10px 16px; font-weight: 500; cursor: pointer; transition: background-color 140ms var(--ease-out); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary:hover { opacity: 0.92; }
+      .btn-secondary:hover { background: var(--bg-subtle); }
+    }
+    .btn-primary:active { transform: scale(0.985); }
+    .shell-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); }
+    .container { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+    .surface-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 80ms !important; }
+    }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .kpi-value { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; margin: 4px 0; }
+    .kpi-meta { font-size: 0.875rem; color: var(--ink-secondary); margin: 0; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .input-box { background: var(--bg-canvas); color: var(--ink-primary); border: 1px solid var(--border-subtle); padding: 8px 12px; min-width: 0; width: 100%; max-width: 300px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: start; padding: 10px 8px; border-bottom: 1px solid var(--border-subtle); font-size: 0.9375rem; }
+    .num { text-align: end; }
+    @media (max-width: 600px) { th, td { padding: 8px 6px; font-size: 0.8125rem; } }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to workspace</a>
+  <header class="shell-header">
+    <nav aria-label="Workspace navigation" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+      <strong>Northstar Ledger</strong>
+      <a href="#main-content" aria-current="page" style="color:var(--ink-primary);font-weight:600;">Settlements</a>
+    </nav>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn-secondary" id="state-btn">Simulate empty view</button>
+      <button type="button" class="btn-secondary" id="theme-btn">Toggle dark theme</button>
+    </div>
+  </header>
+
+  <main id="main-content" class="container" data-sample="true">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;">
+      <div>
+        <h1 style="margin:0;font-size:1.5rem;letter-spacing:-0.025em;">Settlement & API Telemetry</h1>
+        <p style="margin:4px 0 0;color:var(--ink-secondary);font-size:0.875rem;">Sample operational dataset · Updated 2m ago</p>
+      </div>
+      <button type="button" class="btn-primary" id="export-btn">Export CSV (4 rows)</button>
+    </div>
+
+    <section class="kpi-grid" aria-label="Key operational metrics">
+      <div class="surface-card">
+        <p class="kpi-meta">Settled Volume (30d)</p>
+        <p class="kpi-value tabular">$184,920</p>
+        <p class="kpi-meta tabular" style="color:var(--status-success);">+8.4% vs prior 30d</p>
+      </div>
+      <div class="surface-card">
+        <p class="kpi-meta">Checkout Latency (p95)</p>
+        <p class="kpi-value tabular">136 ms</p>
+        <p class="kpi-meta tabular" style="color:var(--status-success);">-18 ms vs 7d baseline</p>
+      </div>
+      <div class="surface-card">
+        <p class="kpi-meta">Webhook Success Rate</p>
+        <p class="kpi-value tabular">99.94%</p>
+        <p class="kpi-meta tabular">3 retries queued</p>
+      </div>
+    </section>
+
+    <section class="surface-card" style="margin-bottom:20px;" aria-labelledby="chart-heading">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <h2 id="chart-heading" style="margin:0;font-size:1.0625rem;">Daily Settled Volume (Zero-Baseline USD)</h2>
+        <span class="tabular" style="font-size:0.875rem;color:var(--ink-secondary);">Peak: $31,400 (Fri)</span>
+      </div>
+      <svg viewBox="0 0 600 140" style="width:100%;height:140px;display:block;" role="img" aria-label="Bar chart showing daily volume from $22,100 Monday to $31,400 Friday">
+        <line x1="0" y1="130" x2="600" y2="130" stroke="var(--border-subtle)" />
+        <rect x="30" y="45" width="64" height="85" rx="4" fill="var(--accent-primary)" />
+        <rect x="140" y="36" width="64" height="94" rx="4" fill="var(--accent-primary)" />
+        <rect x="250" y="52" width="64" height="78" rx="4" fill="var(--accent-primary)" />
+        <rect x="360" y="28" width="64" height="102" rx="4" fill="var(--accent-primary)" />
+        <rect x="470" y="14" width="64" height="116" rx="4" fill="var(--accent-primary)" />
+      </svg>
+    </section>
+
+    <section class="surface-card" aria-labelledby="ledger-heading">
+      <div class="toolbar">
+        <h2 id="ledger-heading" style="margin:0;font-size:1.0625rem;">Recent Batches</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <label for="batch-filter" class="sr-only">Filter merchant or batch ID</label>
+          <input id="batch-filter" type="search" class="input-box" placeholder="Filter merchant or ID…" />
+        </div>
+      </div>
+      <div id="live-msg" role="status" aria-live="polite" class="sr-only"></div>
+      <table id="ledger-table">
+        <thead>
+          <tr>
+            <th scope="col">Batch</th>
+            <th scope="col">Merchant</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="num">Net USD</th>
+          </tr>
+        </thead>
+        <tbody id="ledger-body"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const DATA = [
+      { id: "STL-9041", merchant: "Kopi Nusantara Roasters", status: "Settled", usd: "$42,810.00" },
+      { id: "STL-9040", merchant: "Atlas Freight Systems", status: "Settled", usd: "$68,150.00" },
+      { id: "STL-9039", merchant: "Bintang Medika Lab", status: "Pending", usd: "$19,400.00" },
+      { id: "STL-9038", merchant: "Surya Solar Grid", status: "Settled", usd: "$54,560.00" }
+    ];
+    let forceEmpty = false;
+    const tbody = document.getElementById("ledger-body");
+    const filterIn = document.getElementById("batch-filter");
+    const liveMsg = document.getElementById("live-msg");
+
+    function render() {
+      const q = filterIn.value.trim().toLowerCase();
+      const rows = forceEmpty ? [] : DATA.filter(r => r.merchant.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="padding:24px 8px;color:var(--ink-secondary);">No settlement batches match current view. <button type="button" class="btn-secondary" id="reset-view-btn" style="margin-left:8px;">Restore all batches</button></td></tr>`;
+        document.getElementById("reset-view-btn")?.addEventListener("click", () => { forceEmpty = false; filterIn.value = ""; render(); });
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `<tr><td class="tabular">${r.id}</td><td>${r.merchant}</td><td>${r.status}</td><td class="num tabular">${r.usd}</td></tr>`).join("");
+    }
+    filterIn.addEventListener("input", render);
+    document.getElementById("state-btn").addEventListener("click", (e) => {
+      forceEmpty = !forceEmpty;
+      e.target.textContent = forceEmpty ? "Restore sample rows" : "Simulate empty view";
+      render();
+    });
+    document.getElementById("theme-btn").addEventListener("click", () => {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    });
+    document.getElementById("export-btn").addEventListener("click", () => {
+      liveMsg.textContent = "Prepared 4 settlement rows for CSV export.";
+    });
+    render();
+  </script>
+</body>
+</html>

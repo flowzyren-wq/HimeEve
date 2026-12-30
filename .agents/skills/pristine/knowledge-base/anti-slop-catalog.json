@@ -1,0 +1,366 @@
+{
+  "schema_version": "2.0.0",
+  "pattern_count": 40,
+  "patterns": [
+    {
+      "id": "VS-01",
+      "category": "Visual",
+      "default_severity": "P0",
+      "title": "Default Indigo/Purple-to-Pink Hero or Clipped Text Gradient",
+      "signature": "bg-clip-text + #6366F1/#A855F7/#EC4899",
+      "legitimate_override": "Explicit user brand guidelines specifying violet/indigo",
+      "surgical_repair": "Replace with crisp solid display ink (`--ink-primary`) and domain-grounded semantic accent."
+    },
+    {
+      "id": "VS-02",
+      "category": "Visual",
+      "default_severity": "HIGH",
+      "title": "Unmotivated Multi-Layer Glassmorphism Soup",
+      "signature": ">=3 backdrop-filter: blur() containers over neon blobs",
+      "legitimate_override": "Single sticky header bar or native iOS/macOS material with >=4.5:1 verified scrim",
+      "surgical_repair": "Use opaque elevated surface tokens (`--bg-surface`) with 1px subtle border hairlines."
+    },
+    {
+      "id": "VS-03",
+      "category": "Visual",
+      "default_severity": "HIGH",
+      "title": "Ambient Colored Drop-Shadow Neon Glows",
+      "signature": "box-shadow: 0 0 >=24px rgba(accent, >=0.35)",
+      "legitimate_override": "Hardware synth/cyber brief or <=2px focus ring",
+      "surgical_repair": "Use crisp border contrast + subtle neutral ambient shadow (`0 1px 2px rgba(0,0,0,0.05)`)."
+    },
+    {
+      "id": "VS-04",
+      "category": "Visual",
+      "default_severity": "MEDIUM",
+      "title": "2nd-Gen Unprompted Cream + Terracotta Cliché",
+      "signature": "#F4F1EA + #D97757 on technical/clinical/financial UIs",
+      "legitimate_override": "Editorial literary journal, hospitality, or ceramic craft brand",
+      "surgical_repair": "Select domain-aligned palette from `color-palettes-wcag.json` matching user expectations."
+    },
+    {
+      "id": "VS-05",
+      "category": "Visual",
+      "default_severity": "MEDIUM",
+      "title": "Muddy High-Spread Black Shadows on Light Cards",
+      "signature": "box-shadow blur >=40px with black alpha >=0.25 on cards",
+      "legitimate_override": "Modal `<dialog>` backdrop scrim",
+      "surgical_repair": "Use 2-layer subtle elevation (`0 1px 2px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.06)`)."
+    },
+    {
+      "id": "VS-06",
+      "category": "Visual",
+      "default_severity": "MEDIUM",
+      "title": "Monotonous Single-Accent Saturation (>15% Area)",
+      "signature": "Every icon box, badge, border, and button uses primary accent",
+      "legitimate_override": "None — violates focal hierarchy",
+      "surgical_repair": "Enforce 85/12/3 chromatic budget: reserve primary solid accent for the 1 primary CTA per view."
+    },
+    {
+      "id": "VS-07",
+      "category": "Visual",
+      "default_severity": "HIGH",
+      "title": "Pure #000000 Background with Pure #FFFFFF Halation",
+      "signature": "background:#000000 + color:#FFFFFF + 1px solid #FFFFFF everywhere",
+      "legitimate_override": "Explicit high-contrast assistive AAA mode (`PAL-20`)",
+      "surgical_repair": "Use OLED-safe `#090D16` canvas, `#111827` surface, `#F1F5F9` primary ink, and 10% alpha borders."
+    },
+    {
+      "id": "VS-08",
+      "category": "Visual",
+      "default_severity": "HIGH",
+      "title": "Un-Scrimmed White Text Over Raw Photography",
+      "signature": "color:#FFF directly on `<img>` without gradient/solid scrim",
+      "legitimate_override": "Verified dark studio asset with guaranteed luminance <= 0.08",
+      "surgical_repair": "Apply linear-gradient scrim (`rgba(9,13,22,0.78)`) under text region and verify >=4.5:1."
+    },
+    {
+      "id": "LS-01",
+      "category": "Layout",
+      "default_severity": "HIGH",
+      "title": "Cloned 3-Column Icon-Box Feature Grid",
+      "signature": "3+ sibling cards with identical `[icon-box + h3 + p]` signature",
+      "legitimate_override": "Genuine 3-tier pricing plans or uniform catalog items",
+      "surgical_repair": "Use asymmetric product specimen + spec list, interactive tabs, or varied editorial hierarchy."
+    },
+    {
+      "id": "LS-02",
+      "category": "Layout",
+      "default_severity": "HIGH",
+      "title": "Predictable 7-Block AI Landing Assembly Line",
+      "signature": "Pill -> Gradient H1 -> 2 CTAs -> Fake Logos -> 3 Cards -> 3 Quotes -> CTA Banner",
+      "legitimate_override": "None",
+      "surgical_repair": "Lead with interactive workbench or authentic product proof tailored to buyer technical depth."
+    },
+    {
+      "id": "LS-03",
+      "category": "Layout",
+      "default_severity": "HIGH",
+      "title": "Triple Box-in-Box Border Nesting",
+      "signature": ">=3 nested bordered + padded card containers",
+      "legitimate_override": "Independent embedded widget preview",
+      "surgical_repair": "Keep 1 outer container border; separate inner groups with whitespace, headings, or 1px hairlines."
+    },
+    {
+      "id": "LS-04",
+      "category": "Layout",
+      "default_severity": "MEDIUM",
+      "title": "Non-Concentric Nested Border Radii",
+      "signature": "Inner radius >= outer radius on padded child (e.g., 16px inside 16px)",
+      "legitimate_override": "Circular avatar/pill badge",
+      "surgical_repair": "Apply `R_inner = max(4px, R_outer - padding)`."
+    },
+    {
+      "id": "LS-05",
+      "category": "Layout",
+      "default_severity": "P0",
+      "title": "100vw Scrollbar Overflow & Horizontal Clipping",
+      "signature": "`width: 100vw` or fixed `min-width` overflowing 320px/390px viewport",
+      "legitimate_override": "None — WCAG 1.4.10 failure",
+      "surgical_repair": "Use `width: 100%`, `overflow-x: clip` on root, `min-width: 0` on flex/grid children."
+    },
+    {
+      "id": "LS-06",
+      "category": "Layout",
+      "default_severity": "HIGH",
+      "title": "Marketing Hero Banner Inside Operational Dashboard",
+      "signature": "Tall welcome hero pushing primary workspace below 350px on `Operate` view",
+      "legitimate_override": "Dismissible 1st-run setup checklist",
+      "surgical_repair": "Place compact page title + primary actions in a 56-64px header bar above immediate data."
+    },
+    {
+      "id": "LS-07",
+      "category": "Layout",
+      "default_severity": "MEDIUM",
+      "title": "Center-Aligned Multi-Line Body Copy (>3 Lines)",
+      "signature": "`text-align: center` on paragraphs >200 chars or bullet lists",
+      "legitimate_override": "Short 1-2 line hero subtitle <= 65ch",
+      "surgical_repair": "Left-align (`text-align: start`) all body paragraphs, lists, forms, and cards."
+    },
+    {
+      "id": "LS-08",
+      "category": "Layout",
+      "default_severity": "MEDIUM",
+      "title": "Orphaned Grid Card on Desktop Breakpoints",
+      "signature": "4-item collection rendered in a strict 3-column grid leaving 2 empty slots",
+      "legitimate_override": "Dynamic user-generated gallery",
+      "surgical_repair": "Match column count to item count (2x2 or 4-col for 4 items; asymmetric 1+2 for 3 items)."
+    },
+    {
+      "id": "TC-01",
+      "category": "Typography & Copy",
+      "default_severity": "HIGH",
+      "title": "Emoji Used as Functional UI Chrome Icons",
+      "signature": "🚀 ✨ ⚡ 🔒 📊 inside `<nav>`, `<button>`, `<th>`, or KPI headers",
+      "legitimate_override": "User-customizable workspace page emoji",
+      "surgical_repair": "Replace with crisp inline SVG icons (`stroke-width: 1.75`, `currentColor`, `aria-hidden='true'`)."
+    },
+    {
+      "id": "TC-02",
+      "category": "Typography & Copy",
+      "default_severity": "MEDIUM",
+      "title": "Tracked-Out Uppercase Eyebrow Pill Spam",
+      "signature": ">=3 pill badges (`uppercase tracking-widest`) above every `<h2>`",
+      "legitimate_override": "Numbered architectural section index (`01 — Storage`)",
+      "surgical_repair": "Let clear, specific `<h2>` headings stand on their own without repetitive badge crutches."
+    },
+    {
+      "id": "TC-03",
+      "category": "Typography & Copy",
+      "default_severity": "MEDIUM",
+      "title": "Mechanical One-Word Italic/Color Headline Gimmick",
+      "signature": "Every heading wraps one random adjective in `<em>` or accent `<span>`",
+      "legitimate_override": "Used once with editorial intent on masthead",
+      "surgical_repair": "Create emphasis through concise phrasing and typographic scale, not repetitive inline spans."
+    },
+    {
+      "id": "TC-04",
+      "category": "Typography & Copy",
+      "default_severity": "P0",
+      "title": "Fabricated Social Proof, Fake Quotes & Lorem Ipsum",
+      "signature": "`Trusted by 10,000+ teams`, `AcmeCorp`, `Sarah J.`, `Lorem ipsum`, `[TODO]`",
+      "legitimate_override": "Sample datasets explicitly marked `data-sample='true'` with visible notice",
+      "surgical_repair": "Remove invented claims; prove value via interactive product mechanics, real benchmarks, or spec tables."
+    },
+    {
+      "id": "TC-05",
+      "category": "Typography & Copy",
+      "default_severity": "MEDIUM",
+      "title": "Hollow AI Marketing Buzzword Soup",
+      "signature": "`supercharge`, `unleash`, `seamlessly`, `synergy`, `game-changing`",
+      "legitimate_override": "Direct quote from external user source",
+      "surgical_repair": "Rewrite with concrete domain nouns and measurable verbs."
+    },
+    {
+      "id": "TC-06",
+      "category": "Typography & Copy",
+      "default_severity": "MEDIUM",
+      "title": "Jittering Proportional Digits in Metrics & Tables",
+      "signature": "KPI counters, prices, or numeric `<td>` missing `tabular-nums`",
+      "legitimate_override": "Prose dates inside narrative essays",
+      "surgical_repair": "Set `font-variant-numeric: tabular-nums` and right-align numeric table columns."
+    },
+    {
+      "id": "TC-07",
+      "category": "Typography & Copy",
+      "default_severity": "HIGH",
+      "title": "Unbounded Full-Width Reading Measure (>85ch)",
+      "signature": "Long-form paragraphs stretching 1100px+ across desktop container",
+      "legitimate_override": "Data tables and code grids",
+      "surgical_repair": "Constrain prose containers to `max-width: 65ch`."
+    },
+    {
+      "id": "TC-08",
+      "category": "Typography & Copy",
+      "default_severity": "HIGH",
+      "title": "Sub-16px Mobile Form Input Triggering iOS Auto-Zoom",
+      "signature": "`font-size: 13px/14px` on `<input>`, `<select>`, `<textarea>` below `768px`",
+      "legitimate_override": "Desktop-only `@media (min-width: 768px)` override",
+      "surgical_repair": "Enforce `font-size: 1rem` (`16px`) minimum on mobile form controls."
+    },
+    {
+      "id": "MF-01",
+      "category": "Motion & Function",
+      "default_severity": "P0",
+      "title": "Dead / Unwired Interactive Controls",
+      "signature": "`href='#'`, `<button>` with no handler/type, search box that ignores input",
+      "legitimate_override": "Explicitly `disabled` control with explanatory hint",
+      "surgical_repair": "Wire real state transitions (filter, sort, dialog, tab, validation) or remove the control."
+    },
+    {
+      "id": "MF-02",
+      "category": "Motion & Function",
+      "default_severity": "P0",
+      "title": "Blanket `transition: all` Style Thrashing",
+      "signature": "`transition: all` or Tailwind `transition-all` on interactive/layout nodes",
+      "legitimate_override": "None",
+      "surgical_repair": "Specify exact compositor-safe properties: `transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out)`."
+    },
+    {
+      "id": "MF-03",
+      "category": "Motion & Function",
+      "default_severity": "HIGH",
+      "title": "Card Hover Scale-Up (`hover:scale-105`)",
+      "signature": "Scaling whole information cards `>1.02` on pointer hover",
+      "legitimate_override": "Dedicated media poster thumbnail in `Experience` mode (`<=1.02`)",
+      "surgical_repair": "Use subtle border/background luminance shift on hover; `scale(0.98)` only on `:active` button press."
+    },
+    {
+      "id": "MF-04",
+      "category": "Motion & Function",
+      "default_severity": "P0",
+      "title": "Missing `prefers-reduced-motion` Vestibular Gate",
+      "signature": "`@keyframes` or spatial transitions with zero `@media (prefers-reduced-motion: reduce)` rule",
+      "legitimate_override": "Pure color/opacity state with zero movement",
+      "surgical_repair": "Collapse spatial translations/rotations and shorten durations under `prefers-reduced-motion: reduce`."
+    },
+    {
+      "id": "MF-05",
+      "category": "Motion & Function",
+      "default_severity": "HIGH",
+      "title": "Happy-Path-Only Async / Form Screen",
+      "signature": "Data views missing `loading`, `empty`, `error`, or `:focus-visible` states",
+      "legitimate_override": "Static prose document",
+      "surgical_repair": "Implement complete 9-state coverage with actionable empty/error recovery."
+    },
+    {
+      "id": "MF-06",
+      "category": "Motion & Function",
+      "default_severity": "MEDIUM",
+      "title": "Rainbow Left-Border Stripe on Standard KPI Cards",
+      "signature": "`border-left: 4px solid` applied across >=3 non-alert dashboard cards",
+      "legitimate_override": "Semantic inline warning/error alert callout",
+      "surgical_repair": "Use clean uniform borders and small semantic status dots or delta badges."
+    },
+    {
+      "id": "MF-07",
+      "category": "Motion & Function",
+      "default_severity": "HIGH",
+      "title": "Implausible `scale(0)` Entrance, `ease-in` UI Entry, or Layout Keyframes",
+      "signature": "`scale(0)`, entrance `ease-in`, or `@keyframes` mutating `top/left/width/height`",
+      "legitimate_override": "Exit transition using fast `ease-in` (`<=140ms`)",
+      "surgical_repair": "Enter from `scale(0.96) + opacity: 0` using `--ease-out` on `transform`/`opacity` only."
+    },
+    {
+      "id": "MF-08",
+      "category": "Motion & Function",
+      "default_severity": "MEDIUM",
+      "title": "Hover-Only Critical Actions Hidden from Touch/Keyboard",
+      "signature": "Edit/Delete row buttons with `opacity: 0` only revealed on `:hover`",
+      "legitimate_override": "Also revealed on `:focus-within` AND always visible/accessible via menu on `@media (hover: none)`",
+      "surgical_repair": "Pair `:hover` with `:focus-within` and provide explicit `...` action menu on touch viewports."
+    },
+    {
+      "id": "A11Y-01",
+      "category": "Accessibility",
+      "default_severity": "P0",
+      "title": "Non-Semantic `<div onclick>` Pseudo-Button",
+      "signature": "`<div>` or `<span>` with click handler lacking `<button>`, `tabindex`, and key handlers",
+      "legitimate_override": "None — always use `<button type='button'>`",
+      "surgical_repair": "Replace with native `<button type='button'>`."
+    },
+    {
+      "id": "A11Y-02",
+      "category": "Accessibility",
+      "default_severity": "P0",
+      "title": "Unlabeled Form Input or Icon-Only Button",
+      "signature": "`<input>` with placeholder only or SVG `<button>` with no `aria-label`/text",
+      "legitimate_override": "Decorative wrapper with no interactive role",
+      "surgical_repair": "Pair every input with `<label for='...'>` and every icon button with `aria-label`."
+    },
+    {
+      "id": "A11Y-03",
+      "category": "Accessibility",
+      "default_severity": "HIGH",
+      "title": "Missing `<main>` Landmark or Broken Heading Hierarchy",
+      "signature": "Document lacks `<main>` or skips `<h1> -> <h4>`",
+      "legitimate_override": "Isolated component snippet",
+      "surgical_repair": "Provide `<header>`, `<nav>`, `<main id='main-content'>`, skip-link, and sequential `h1..h3`."
+    },
+    {
+      "id": "A11Y-04",
+      "category": "Accessibility",
+      "default_severity": "P0",
+      "title": "Removed Focus Ring (`outline: none` Without `:focus-visible`)",
+      "signature": "Global `*:focus { outline: none }` suppressing keyboard navigation indicator",
+      "legitimate_override": "Replaced immediately with `:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px }`",
+      "surgical_repair": "Always preserve high-contrast (`>=3:1`) `:focus-visible` rings."
+    },
+    {
+      "id": "DV-01",
+      "category": "Data-Viz",
+      "default_severity": "HIGH",
+      "title": "Truncated Non-Zero Bar Chart Baseline",
+      "signature": "Bar/column chart starting y-axis at 92% to exaggerate a 2% delta",
+      "legitimate_override": "Line chart with explicit axis range caption where zero baseline flattens critical variance",
+      "surgical_repair": "Always start bar/area charts at `0`; use line or dot-plot when zooming narrow ranges."
+    },
+    {
+      "id": "DV-02",
+      "category": "Data-Viz",
+      "default_severity": "HIGH",
+      "title": "Red-Green Only Status/Series Encoding",
+      "signature": "Chart or table relying solely on `#EF4444` vs `#22C55E` with no symbol/label",
+      "legitimate_override": "Paired with `+`/`-` signs, directional arrows, text labels, or stroke dash patterns",
+      "surgical_repair": "Use Okabe-Ito / blue-amber CVD-safe pairs plus direct text/icon redundancy."
+    },
+    {
+      "id": "HM-01",
+      "category": "Humanizer",
+      "default_severity": "HIGH",
+      "title": "Robotic AI Prose Openers & Sycophancy",
+      "signature": "`Certainly!`, `Let's delve`, `Tentu saja! Mari kita selami`",
+      "legitimate_override": "None",
+      "surgical_repair": "Begin directly with the concrete answer, architectural decision, or UI action."
+    },
+    {
+      "id": "HM-04",
+      "category": "Humanizer",
+      "default_severity": "HIGH",
+      "title": "Vague / Blameful UI Microcopy",
+      "signature": "`Click here`, `Klik di sini`, `Invalid input`, `Terjadi kesalahan`",
+      "legitimate_override": "None",
+      "surgical_repair": "Use verb+object button labels and `What + Why + Next Action` error recovery."
+    }
+  ]
+}

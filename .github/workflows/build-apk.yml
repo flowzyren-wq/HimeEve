@@ -107,28 +107,44 @@ jobs:
       - name: Build Release APK
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Sign Release APK (optional keystore secret)
+      - name: Sign Release APKs (all ABI splits if secrets set)
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
           STORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          UNSIGNED_APK=$(ls app/build/outputs/apk/release/*-unsigned.apk 2>/dev/null | head -n 1)
-          if [ -n "$KEYSTORE_B64" ] && [ -n "$UNSIGNED_APK" ]; then
+          shopt -s nullglob
+          UNSIGNED_APKS=(app/build/outputs/apk/release/*-unsigned.apk)
+          if [ "${#UNSIGNED_APKS[@]}" -eq 0 ]; then
+            echo "Error: No unsigned release APKs found."
+            exit 1
+          fi
+          if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 --decode > release.jks
-            $ANDROID_HOME/build-tools/36.0.0/apksigner sign \
-              --ks release.jks \
-              --ks-pass "pass:$STORE_PASS" \
-              --ks-key-alias "$KEY_ALIAS" \
-              --key-pass "pass:$KEY_PASS" \
-              --out app/build/outputs/apk/release/HimeEve-release-signed.apk \
-              "$UNSIGNED_APK"
-            $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs app/build/outputs/apk/release/HimeEve-release-signed.apk
-            rm -f release.jks "$UNSIGNED_APK"
-            echo "Release APK signed and verified."
+            trap 'rm -f release.jks' EXIT
+            for UNSIGNED_APK in "${UNSIGNED_APKS[@]}"; do
+              BASE_NAME="$(basename "$UNSIGNED_APK")"
+              ABI_PART="${BASE_NAME#app-}"
+              ABI_PART="${ABI_PART%-release-unsigned.apk}"
+              if [ -z "$ABI_PART" ] || [ "$ABI_PART" = "$BASE_NAME" ]; then
+                ABI_PART="universal"
+              fi
+              OUT_APK="app/build/outputs/apk/release/HimeEve-${ABI_PART}-release-signed.apk"
+              "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+                --ks release.jks \
+                --ks-pass "pass:$STORE_PASS" \
+                --ks-key-alias "$KEY_ALIAS" \
+                --key-pass "pass:$KEY_PASS" \
+                --out "$OUT_APK" \
+                "$UNSIGNED_APK"
+              "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$OUT_APK"
+              rm -f "$UNSIGNED_APK"
+              echo "Release APK signed and verified: $OUT_APK"
+            done
+            rm -f release.jks
           else
-            echo "No signing secrets provided; uploading unsigned release APK."
+            echo "No signing secrets provided; uploading unsigned release APKs."
           fi
 
       - name: Upload Release APK Artifact
@@ -145,14 +161,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
-          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          RELEASE_APK="HimeEve-${TAG}-release-signed.apk"
-          cp "$APK_FILE" "$RELEASE_APK"
+          shopt -s nullglob
+          SIGNED_APKS=(app/build/outputs/apk/release/*-release-signed.apk)
+          if [ "${#SIGNED_APKS[@]}" -eq 0 ]; then
+            echo "Error: No signed release APKs found; refusing to publish unsigned APKs."
+            exit 1
+          fi
+          mkdir -p release-assets
+          RELEASE_FILES=()
+          for APK_FILE in "${SIGNED_APKS[@]}"; do
+            BASE_NAME="$(basename "$APK_FILE")"
+            SUFFIX="${BASE_NAME#HimeEve-}"
+            TARGET_FILE="release-assets/HimeEve-${TAG}-${SUFFIX}"
+            cp "$APK_FILE" "$TARGET_FILE"
+            RELEASE_FILES+=("$TARGET_FILE")
+          done
+          ls -lh "${RELEASE_FILES[@]}"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$RELEASE_APK" --repo "${{ github.repository }}" --clobber
+            gh release upload "$TAG" "${RELEASE_FILES[@]}" --repo "${{ github.repository }}" --clobber
           else
-            gh release create "$TAG" "$RELEASE_APK" \
+            gh release create "$TAG" "${RELEASE_FILES[@]}" \
               --repo "${{ github.repository }}" \
               --title "HimeEve ${TAG}" \
-              --notes "Build rilis resmi HimeEve ${TAG} (Signed APK, Native Google Sign-In, Auto-Landscape Player, Poster 2:3 & Provider Verified)."
+              --notes "Build rilis resmi HimeEve ${TAG}: Signed Multi-ABI APKs (arm64-v8a, armeabi-v7a, universal), Optimasi Pencarian Paralel Progresif, Video Player Kelas Loklok (Gesture, Lock, Aspect Ratio, Episode Drawer, +85s, Subtitle Sync), Light Theme & TV Kontras Diperbaiki, SplashScreen Native, Jadwal Rilis Mingguan, dan In-App APK Updater."
           fi

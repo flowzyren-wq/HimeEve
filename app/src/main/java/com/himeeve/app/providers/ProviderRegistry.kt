@@ -152,12 +152,8 @@ object ProviderRegistry {
         return parsed.mapNotNull { it?.toSafeConfig() }
     }
 
-    private val httpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
-            .build()
-    }
+    private val httpClient: OkHttpClient
+        get() = com.himeeve.app.network.HimeEveHttpClient.apiClient
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

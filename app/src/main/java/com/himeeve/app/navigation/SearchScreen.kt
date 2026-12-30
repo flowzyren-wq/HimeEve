@@ -94,7 +94,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var showFilters by remember { mutableStateOf(false) }
-    var selectedType by remember { mutableStateOf("All") }
+    var selectedType by remember { mutableStateOf("Semua") }
     var selectedGenreId by remember { mutableStateOf(0) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -109,8 +109,8 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
             }
             .filter { poster ->
                 val matchesType = when (selectedType) {
-                    "Movies" -> poster.isMovie()
-                    "TV Series" -> poster.isSeries()
+                    "Film" -> poster.isMovie()
+                    "Serial" -> poster.isSeries()
                     else -> true
                 }
                 val matchesGenre = selectedGenreId == 0 || poster.genres.any { g ->
@@ -122,7 +122,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 matchesType && matchesGenre
             }
     }
-    val activeFilterCount = (if (selectedType == "All") 0 else 1) + (if (selectedGenreId == 0) 0 else 1)
+    val activeFilterCount = (if (selectedType == "Semua") 0 else 1) + (if (selectedGenreId == 0) 0 else 1)
 
     Scaffold(containerColor = HimeEveBackground) { innerPadding ->
         Column(
@@ -135,12 +135,12 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 modifier = Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { navController.popBackStack() }, modifier = Modifier.size(42.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = HimeEveInk)
+                IconButton(onClick = { navController.popBackStack() }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = HimeEveInk)
                 }
                 Column(modifier = Modifier.weight(1f).padding(start = 7.dp)) {
                     Text("Cari & Temukan", style = MaterialTheme.typography.headlineMedium, color = HimeEveInk)
-                    Text("Hanya menampilkan konten playable yang siap ditonton", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                    Text("Menampilkan hasil tercepat langsung dari seluruh sumber", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                 }
             }
 
@@ -161,7 +161,10 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                     }
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
+                keyboardActions = KeyboardActions(onSearch = {
+                    keyboardController?.hide()
+                    movieViewModel.submitSearch(state.searchQuery)
+                }),
                 shape = RoundedCornerShape(17.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = HimeEveAccent,
@@ -196,7 +199,12 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (state.searchQuery.isBlank()) "Jelajahi" else if (state.isSearchLoading) "Mencari stream..." else "Hasil (${filteredResults.size})",
+                    text = when {
+                        state.searchQuery.isBlank() -> "Jelajahi"
+                        state.isSearchLoading && filteredResults.isNotEmpty() -> "Hasil (${filteredResults.size}) · mencari sumber lain..."
+                        state.isSearchLoading -> "Mencari stream..."
+                        else -> "Hasil (${filteredResults.size})"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = HimeEveInk
                 )
@@ -216,15 +224,16 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 }
             }
 
+            if (state.isSearchLoading && filteredResults.isNotEmpty()) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).height(2.5.dp),
+                    color = HimeEveAccent,
+                    trackColor = HimeEveAccentSoft
+                )
+            }
+
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
-                    state.isSearchLoading -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = HimeEveAccent,
-                            strokeWidth = 3.dp
-                        )
-                    }
                     state.searchQuery.isBlank() -> {
                         Column(
                             modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
@@ -243,6 +252,13 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                                 color = HimeEveMuted
                             )
                         }
+                    }
+                    state.isSearchLoading && filteredResults.isEmpty() -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                            color = HimeEveAccent,
+                            strokeWidth = 3.dp
+                        )
                     }
                     filteredResults.isEmpty() -> {
                         Column(
@@ -300,16 +316,16 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Filter results", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                        Text("Keep it broad or get specific", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                        Text("Filter hasil", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                        Text("Sesuaikan jenis tayangan dan genre", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                     }
-                    TextButton(onClick = { selectedType = "All"; selectedGenreId = 0 }) {
-                        Text("Reset", color = HimeEveAccent)
+                    TextButton(onClick = { selectedType = "Semua"; selectedGenreId = 0 }) {
+                        Text("Atur Ulang", color = HimeEveAccent)
                     }
                 }
-                Text("Content type", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                Text("Jenis konten", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("All", "Movies", "TV Series").forEach { type ->
+                    listOf("Semua", "Film", "Serial").forEach { type ->
                         FilterChip(
                             selected = selectedType == type,
                             onClick = { selectedType = type },
@@ -323,7 +339,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                     FilterChip(
                         selected = selectedGenreId == 0,
                         onClick = { selectedGenreId = 0 },
-                        label = { Text("All genres") },
+                        label = { Text("Semua genre") },
                         colors = searchFilterChipColors()
                     )
                     state.genres.forEach { genre ->

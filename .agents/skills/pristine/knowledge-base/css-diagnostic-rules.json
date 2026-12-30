@@ -1,0 +1,146 @@
+{
+  "schema_version": "2.0.0",
+  "rule_count": 20,
+  "rules": [
+    {
+      "id": "CSS-01",
+      "title": "Flex/Grid Child Horizontal Overflow Blowout",
+      "symptom": "Long URL, `<pre>`, or table inside flex/grid column pushes card wider than 100% viewport",
+      "root_cause": "Flex/Grid items default to `min-width: auto` (content min-content size)",
+      "production_fix": "Set `min-width: 0` on the flex/grid item and `overflow-wrap: anywhere` or `overflow-x: auto` on the inner content."
+    },
+    {
+      "id": "CSS-02",
+      "title": "`position: sticky` Refuses to Stick",
+      "symptom": "Sticky sidebar or table header scrolls away with page",
+      "root_cause": "An ancestor element has `overflow: hidden`, `overflow: auto`, or `overflow: scroll`",
+      "production_fix": "Replace ancestor `overflow-x: hidden` with `overflow-x: clip` (which clips paint without creating a scroll container!)."
+    },
+    {
+      "id": "CSS-03",
+      "title": "`width: 100vw` Triggers 15px Horizontal Scrollbar",
+      "symptom": "Windows/Linux classic scrollbars add horizontal page overflow whenever `100vw` is used",
+      "root_cause": "`100vw` includes the vertical scrollbar track width inside its calculation",
+      "production_fix": "Use `width: 100%` on full-bleed blocks and `overflow-x: clip` on `html, body`."
+    },
+    {
+      "id": "CSS-04",
+      "title": "iOS Safari `100vh` Cuts Off Bottom Sticky CTA",
+      "symptom": "Bottom bar hides behind mobile browser dynamic URL toolbar on initial load",
+      "root_cause": "Legacy `100vh` equals the *largest* viewport height (toolbar retracted)",
+      "production_fix": "Use `min-height: 100dvh` (with `100vh` fallback) and `padding-bottom: calc(16px + env(safe-area-inset-bottom))`."
+    },
+    {
+      "id": "CSS-05",
+      "title": "iOS Safari Auto-Zooms Page on Input Tap",
+      "symptom": "Viewport zooms in jarring 1.25x when user taps search or email field on iPhone",
+      "root_cause": "WebKit auto-zooms any focused form control with computed `font-size < 16px`",
+      "production_fix": "Enforce `font-size: max(16px, 1rem)` on `<input>`, `<select>`, and `<textarea>` below `768px`."
+    },
+    {
+      "id": "CSS-06",
+      "title": "Fixed Modal Escapes Inside Transformed Card",
+      "symptom": "`position: fixed` modal or dropdown positions itself relative to a parent card instead of viewport",
+      "root_cause": "Any ancestor with `transform`, `filter`, `backdrop-filter`, or `perspective != none` creates a containing block for `fixed` descendants",
+      "production_fix": "Render modals via top-layer native `<dialog>.showModal()`, Popover API, or framework Portal at `document.body`."
+    },
+    {
+      "id": "CSS-07",
+      "title": "`z-index: 9999` Still Renders Behind Sibling Header",
+      "symptom": "Dropdown menu appears underneath next section despite huge z-index",
+      "root_cause": "Parent sits in a lower CSS stacking context created by `opacity < 1`, `transform`, or `isolation: isolate`",
+      "production_fix": "Lift overlay to top layer (`popover` / `<dialog>`) or audit stacking context roots with explicit token scale (`10, 20, 30, 40`)."
+    },
+    {
+      "id": "CSS-08",
+      "title": "Dark-Mode White Flash (FOUC) on Page Reload",
+      "symptom": "Screen flashes blinding `#FFFFFF` for 120ms before React/Vue hydrates dark theme",
+      "root_cause": "Theme class applied in `useEffect`/`onMounted` *after* first browser paint",
+      "production_fix": "Execute a tiny synchronous inline `<script>` in `<head>` reading `localStorage` + `matchMedia` before CSS paints, plus `color-scheme: light dark`."
+    },
+    {
+      "id": "CSS-09",
+      "title": "Linux Headless / UA `<select>` Height Collapse (`19px`)",
+      "symptom": "Native `<select>` fails WCAG 2.5.8 24px target size despite padded `<input>` siblings",
+      "root_cause": "Browser UA stylesheets ignore line-height on native `<select>` unless `min-height` and `padding` are explicit",
+      "production_fix": "Include `select` in control reset: `min-height: 44px; padding: 8px 12px; font: inherit;`."
+    },
+    {
+      "id": "CSS-10",
+      "title": "Hover State Sticks Permanently After Touch Tap",
+      "symptom": "Mobile button stays highlighted in `:hover` color after finger lifts",
+      "root_cause": "Touch browsers emulate `:hover` until user taps elsewhere",
+      "production_fix": "Wrap hover visuals inside `@media (hover: hover) and (pointer: fine) { .btn:hover { ... } }`."
+    },
+    {
+      "id": "CSS-11",
+      "title": "Webfont Swap Triggers Layout Shift (`CLS > 0.1`)",
+      "symptom": "Headings and nav jump vertically 300ms after page load when Google Font arrives",
+      "root_cause": "Fallback system font has different x-height, ascent, and advance width",
+      "production_fix": "Declare `font-display: swap` alongside metric-matched `@font-face` (`size-adjust`, `ascent-override`, `descent-override`)."
+    },
+    {
+      "id": "CSS-12",
+      "title": "Accordion Height Animation Janks at 25fps",
+      "symptom": "Animating `max-height: 0 -> 2000px` causes delayed close and layout recalculation",
+      "root_cause": "`max-height` triggers per-frame layout reflow and mismatches actual content height",
+      "production_fix": "Animate wrapper `display: grid; grid-template-rows: 0fr -> 1fr` with inner `overflow: hidden` (or FLIP transform)."
+    },
+    {
+      "id": "CSS-13",
+      "title": "SVG Icon Shrinks to 6px Inside Flex Button",
+      "symptom": "Button with long wrapping label squashes leading SVG icon into a sliver",
+      "root_cause": "Flex items default to `flex-shrink: 1`",
+      "production_fix": "Apply `flex-shrink: 0` on all inline `<svg>` icons and avatars."
+    },
+    {
+      "id": "CSS-14",
+      "title": "Subpixel Border Disappears at 125% Windows Display Scaling",
+      "symptom": "`1px` hairline border vanishes on one side of table cells or inputs",
+      "root_cause": "Fractional devicePixelRatio (`1.25`) rounds `0.8px` down to `0` under certain transforms",
+      "production_fix": "Avoid fractional `translate(-50%, -50%)` centering (use Flexbox/Grid centering) and use `border-collapse: separate; border-spacing: 0`."
+    },
+    {
+      "id": "CSS-15",
+      "title": "Windows High Contrast (`forced-colors`) Erases Custom Toggles",
+      "symptom": "Custom CSS background-colored switch becomes invisible in Windows Contrast Themes",
+      "root_cause": "`forced-colors: active` strips background fills while keeping real borders and `SystemColors`",
+      "production_fix": "Always pair state fills with `border: 1px solid transparent` (which becomes visible in forced-colors!) or `@media (forced-colors: active)` rules."
+    },
+    {
+      "id": "CSS-16",
+      "title": "Scrollable Modal Scrolls Underlying Page Body (Scroll Chaining)",
+      "symptom": "Reaching bottom of modal dialog scrolls background article underneath",
+      "root_cause": "Browser chains wheel/touch momentum to ancestor scroll container",
+      "production_fix": "Set `overscroll-behavior: contain` on modal/drawer scroll bodies and lock `document.documentElement` overflow while open."
+    },
+    {
+      "id": "CSS-17",
+      "title": "Sticky Header Covers `#anchor` Heading Targets",
+      "symptom": "Clicking table-of-contents link scrolls heading directly behind `64px` fixed navbar",
+      "root_cause": "Browser scrolls element top to viewport `y=0`, ignoring fixed header height",
+      "production_fix": "Set `scroll-margin-top: calc(var(--header-height, 64px) + 16px)` on `h1, h2, h3, [id]`."
+    },
+    {
+      "id": "CSS-18",
+      "title": "Card Grid Uneven CTA Alignment",
+      "symptom": "3 cards side-by-side have varying description lengths, making bottom links stair-step unevenly",
+      "root_cause": "Block flow stacks children without stretching middle body",
+      "production_fix": "Make card `display: flex; flex-direction: column` and apply `margin-top: auto` on the card footer/CTA."
+    },
+    {
+      "id": "CSS-19",
+      "title": "Blurry Text During or After `transform: scale()`",
+      "symptom": "Card text turns fuzzy on hover or after entrance animation in Chrome/Safari",
+      "root_cause": "Fractional scale matrix rasterizes layer bitmap at non-integer pixel grid",
+      "production_fix": "Never hover-scale text cards; ensure resting state resolves to `transform: none` (not `scale(1.0001)`)."
+    },
+    {
+      "id": "CSS-20",
+      "title": "RTL Arabic/Hebrew Broken Padding & Icons",
+      "symptom": "`padding-left: 36px` search icon overlaps text when `dir='rtl'` is enabled",
+      "root_cause": "Physical directional properties ignore document writing direction",
+      "production_fix": "Use CSS Logical Properties (`padding-inline-start`, `margin-inline-end`, `inset-inline-start`, `text-align: start`)."
+    }
+  ]
+}

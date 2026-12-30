@@ -201,11 +201,40 @@ class MovieViewModel : ViewModel() {
     }
 
     fun onSearchQueryChanged(query: String) {
+        executeSearch(query = query, debounceMs = 220L)
+    }
+
+    fun submitSearch(query: String) {
+        executeSearch(query = query, debounceMs = 0L)
+    }
+
+    private fun executeSearch(query: String, debounceMs: Long) {
         searchJob?.cancel()
-        if (query.trim().isEmpty()) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
             state = state.copy(
                 searchQuery = query,
                 searchResults = emptyList(),
+                isSearchLoading = false,
+                searchError = null
+            )
+            return
+        }
+        if (trimmed.length < 2) {
+            state = state.copy(
+                searchQuery = query,
+                searchResults = emptyList(),
+                isSearchLoading = false,
+                searchError = null
+            )
+            return
+        }
+
+        // Instant hit from in-memory TTL cache without flashing spinner
+        searchRepository.getCachedSearch(trimmed)?.let { cached ->
+            state = state.copy(
+                searchQuery = query,
+                searchResults = cached.posters.filter { it.isAllowedCatalogueItem() },
                 isSearchLoading = false,
                 searchError = null
             )
@@ -219,20 +248,28 @@ class MovieViewModel : ViewModel() {
             searchError = null
         )
         searchJob = viewModelScope.launch {
-            delay(350)
+            if (debounceMs > 0L) delay(debounceMs)
             try {
-                val result = searchRepository.search(query.trim())
-                state = state.copy(
-                    searchResults = result.posters.filter { it.isAllowedCatalogueItem() },
-                    isSearchLoading = false
-                )
+                searchRepository.searchStreaming(trimmed).collect { result ->
+                    if (state.searchQuery.trim() != trimmed) return@collect
+                    state = state.copy(
+                        searchResults = result.posters.filter { it.isAllowedCatalogueItem() },
+                        isSearchLoading = true,
+                        searchError = null
+                    )
+                }
+                if (state.searchQuery.trim() == trimmed) {
+                    state = state.copy(isSearchLoading = false)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                state = state.copy(
-                    searchError = error.message ?: "Search failed",
-                    isSearchLoading = false
-                )
+                if (state.searchQuery.trim() == trimmed) {
+                    state = state.copy(
+                        searchError = error.message ?: "Search failed",
+                        isSearchLoading = false
+                    )
+                }
             }
         }
     }

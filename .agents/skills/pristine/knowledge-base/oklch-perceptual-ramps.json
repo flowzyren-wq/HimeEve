@@ -1,0 +1,1039 @@
+{
+  "schema_version": "2.1.0",
+  "note": "12 canonical UI & data-viz OKLCH+CVD ramps. For ANY custom brand hex, run: python3 scripts/contrast_checker.py --ramp \"#HEX\"",
+  "family_count": 12,
+  "families": [
+    {
+      "seed": "#737373",
+      "hue_deg": 0.0,
+      "recommended_light_accent": "#74666A",
+      "recommended_dark_accent": "#AB9CA0",
+      "stops": {
+        "50": {
+          "hex": "#F8F5F6",
+          "oklch": "oklch(0.972 0.0036 0.0)",
+          "wcag_vs_white": 1.08,
+          "wcag_vs_dark950": 17.93,
+          "deuteranopia_hex": "#F6F6F6"
+        },
+        "100": {
+          "hex": "#EEE8E9",
+          "oklch": "oklch(0.935 0.0068 0.0)",
+          "wcag_vs_white": 1.21,
+          "wcag_vs_dark950": 16.06,
+          "deuteranopia_hex": "#EAEAE9"
+        },
+        "200": {
+          "hex": "#DDD3D5",
+          "oklch": "oklch(0.875 0.0112 0.0)",
+          "wcag_vs_white": 1.46,
+          "wcag_vs_dark950": 13.28,
+          "deuteranopia_hex": "#D6D6D5"
+        },
+        "300": {
+          "hex": "#C6B9BC",
+          "oklch": "oklch(0.798 0.0156 0.0)",
+          "wcag_vs_white": 1.9,
+          "wcag_vs_dark950": 10.24,
+          "deuteranopia_hex": "#BDBDBC"
+        },
+        "400": {
+          "hex": "#AB9CA0",
+          "oklch": "oklch(0.708 0.0184 0.0)",
+          "wcag_vs_white": 2.63,
+          "wcag_vs_dark950": 7.4,
+          "deuteranopia_hex": "#A1A1A0"
+        },
+        "500": {
+          "hex": "#8F8084",
+          "oklch": "oklch(0.615 0.0196 0.0)",
+          "wcag_vs_white": 3.76,
+          "wcag_vs_dark950": 5.17,
+          "deuteranopia_hex": "#858584"
+        },
+        "600": {
+          "hex": "#74666A",
+          "oklch": "oklch(0.525 0.0192 0.0)",
+          "wcag_vs_white": 5.45,
+          "wcag_vs_dark950": 3.56,
+          "deuteranopia_hex": "#6B6A6A"
+        },
+        "700": {
+          "hex": "#5B4E51",
+          "oklch": "oklch(0.438 0.0176 0.0)",
+          "wcag_vs_white": 7.91,
+          "wcag_vs_dark950": 2.46,
+          "deuteranopia_hex": "#525251"
+        },
+        "800": {
+          "hex": "#42383B",
+          "oklch": "oklch(0.352 0.0152 0.0)",
+          "wcag_vs_white": 11.29,
+          "wcag_vs_dark950": 1.72,
+          "deuteranopia_hex": "#3B3B3B"
+        },
+        "900": {
+          "hex": "#2B2426",
+          "oklch": "oklch(0.268 0.0124 0.0)",
+          "wcag_vs_white": 15.18,
+          "wcag_vs_dark950": 1.28,
+          "deuteranopia_hex": "#262626"
+        },
+        "950": {
+          "hex": "#161112",
+          "oklch": "oklch(0.185 0.0096 0.0)",
+          "wcag_vs_white": 18.7,
+          "wcag_vs_dark950": 1.04,
+          "deuteranopia_hex": "#131312"
+        }
+      },
+      "family_id": "neutral"
+    },
+    {
+      "seed": "#475569",
+      "hue_deg": 257.28,
+      "recommended_light_accent": "#5B6C82",
+      "recommended_dark_accent": "#92A2BA",
+      "stops": {
+        "50": {
+          "hex": "#F3F6FB",
+          "oklch": "oklch(0.972 0.0077 257.3)",
+          "wcag_vs_white": 1.08,
+          "wcag_vs_dark950": 17.94,
+          "deuteranopia_hex": "#F4F5FB"
+        },
+        "100": {
+          "hex": "#E3EAF4",
+          "oklch": "oklch(0.935 0.0146 257.3)",
+          "wcag_vs_white": 1.21,
+          "wcag_vs_dark950": 16.05,
+          "deuteranopia_hex": "#E5E9F4"
+        },
+        "200": {
+          "hex": "#CCD7E6",
+          "oklch": "oklch(0.875 0.0241 257.3)",
+          "wcag_vs_white": 1.46,
+          "wcag_vs_dark950": 13.35,
+          "deuteranopia_hex": "#CFD5E6"
+        },
+        "300": {
+          "hex": "#B0BED3",
+          "oklch": "oklch(0.798 0.0335 257.3)",
+          "wcag_vs_white": 1.88,
+          "wcag_vs_dark950": 10.32,
+          "deuteranopia_hex": "#B4BBD3"
+        },
+        "400": {
+          "hex": "#92A2BA",
+          "oklch": "oklch(0.708 0.0396 257.3)",
+          "wcag_vs_white": 2.59,
+          "wcag_vs_dark950": 7.49,
+          "deuteranopia_hex": "#969FB9"
+        },
+        "500": {
+          "hex": "#75869E",
+          "oklch": "oklch(0.615 0.0421 257.3)",
+          "wcag_vs_white": 3.71,
+          "wcag_vs_dark950": 5.24,
+          "deuteranopia_hex": "#79839D"
+        },
+        "600": {
+          "hex": "#5B6C82",
+          "oklch": "oklch(0.525 0.0413 257.3)",
+          "wcag_vs_white": 5.37,
+          "wcag_vs_dark950": 3.62,
+          "deuteranopia_hex": "#606982"
+        },
+        "700": {
+          "hex": "#455367",
+          "oklch": "oklch(0.438 0.0378 257.3)",
+          "wcag_vs_white": 7.82,
+          "wcag_vs_dark950": 2.49,
+          "deuteranopia_hex": "#485167"
+        },
+        "800": {
+          "hex": "#303C4C",
+          "oklch": "oklch(0.352 0.0327 257.3)",
+          "wcag_vs_white": 11.19,
+          "wcag_vs_dark950": 1.74,
+          "deuteranopia_hex": "#333A4C"
+        },
+        "900": {
+          "hex": "#1E2633",
+          "oklch": "oklch(0.268 0.0267 257.3)",
+          "wcag_vs_white": 15.21,
+          "wcag_vs_dark950": 1.28,
+          "deuteranopia_hex": "#1F2533"
+        },
+        "950": {
+          "hex": "#0D131C",
+          "oklch": "oklch(0.185 0.0206 257.3)",
+          "wcag_vs_white": 18.63,
+          "wcag_vs_dark950": 1.04,
+          "deuteranopia_hex": "#0E121C"
+        }
+      },
+      "family_id": "slate"
+    },
+    {
+      "seed": "#52525B",
+      "hue_deg": 285.79,
+      "recommended_light_accent": "#696975",
+      "recommended_dark_accent": "#9F9FAC",
+      "stops": {
+        "50": {
+          "hex": "#F5F5F8",
+          "oklch": "oklch(0.972 0.0036 285.8)",
+          "wcag_vs_white": 1.09,
+          "wcag_vs_dark950": 17.86,
+          "deuteranopia_hex": "#F4F5F8"
+        },
+        "100": {
+          "hex": "#E9E9EE",
+          "oklch": "oklch(0.935 0.0068 285.8)",
+          "wcag_vs_white": 1.21,
+          "wcag_vs_dark950": 16.06,
+          "deuteranopia_hex": "#E8E9EE"
+        },
+        "200": {
+          "hex": "#D5D5DD",
+          "oklch": "oklch(0.875 0.0112 285.8)",
+          "wcag_vs_white": 1.46,
+          "wcag_vs_dark950": 13.32,
+          "deuteranopia_hex": "#D3D5DD"
+        },
+        "300": {
+          "hex": "#BCBCC7",
+          "oklch": "oklch(0.798 0.0156 285.8)",
+          "wcag_vs_white": 1.88,
+          "wcag_vs_dark950": 10.32,
+          "deuteranopia_hex": "#B9BDC7"
+        },
+        "400": {
+          "hex": "#9F9FAC",
+          "oklch": "oklch(0.708 0.0184 285.8)",
+          "wcag_vs_white": 2.62,
+          "wcag_vs_dark950": 7.43,
+          "deuteranopia_hex": "#9CA0AC"
+        },
+        "500": {
+          "hex": "#838390",
+          "oklch": "oklch(0.615 0.0196 285.8)",
+          "wcag_vs_white": 3.74,
+          "wcag_vs_dark950": 5.19,
+          "deuteranopia_hex": "#808490"
+        },
+        "600": {
+          "hex": "#696975",
+          "oklch": "oklch(0.525 0.0192 285.8)",
+          "wcag_vs_white": 5.41,
+          "wcag_vs_dark950": 3.59,
+          "deuteranopia_hex": "#666A75"
+        },
+        "700": {
+          "hex": "#51515C",
+          "oklch": "oklch(0.438 0.0176 285.8)",
+          "wcag_vs_white": 7.83,
+          "wcag_vs_dark950": 2.48,
+          "deuteranopia_hex": "#4E525C"
+        },
+        "800": {
+          "hex": "#3A3A43",
+          "oklch": "oklch(0.352 0.0152 285.8)",
+          "wcag_vs_white": 11.25,
+          "wcag_vs_dark950": 1.73,
+          "deuteranopia_hex": "#383A43"
+        },
+        "900": {
+          "hex": "#25252C",
+          "oklch": "oklch(0.268 0.0124 285.8)",
+          "wcag_vs_white": 15.22,
+          "wcag_vs_dark950": 1.28,
+          "deuteranopia_hex": "#23252C"
+        },
+        "950": {
+          "hex": "#121217",
+          "oklch": "oklch(0.185 0.0096 285.8)",
+          "wcag_vs_white": 18.67,
+          "wcag_vs_dark950": 1.04,
+          "deuteranopia_hex": "#111217"
+        }
+      },
+      "family_id": "zinc"
+    },
+    {
+      "seed": "#57534E",
+      "hue_deg": 73.64,
+      "recommended_light_accent": "#71695E",
+      "recommended_dark_accent": "#A89F95",
+      "stops": {
+        "50": {
+          "hex": "#F7F5F3",
+          "oklch": "oklch(0.972 0.0036 73.6)",
+          "wcag_vs_white": 1.09,
+          "wcag_vs_dark950": 17.87,
+          "deuteranopia_hex": "#F6F5F3"
+        },
+        "100": {
+          "hex": "#ECE9E5",
+          "oklch": "oklch(0.935 0.0068 73.6)",
+          "wcag_vs_white": 1.21,
+          "wcag_vs_dark950": 16.06,
+          "deuteranopia_hex": "#EBEAE5"
+        },
+        "200": {
+          "hex": "#DAD5CE",
+          "oklch": "oklch(0.875 0.0112 73.6)",
+          "wcag_vs_white": 1.46,
+          "wcag_vs_dark950": 13.31,
+          "deuteranopia_hex": "#D8D6CE"
+        },
+        "300": {
+          "hex": "#C3BCB2",
+          "oklch": "oklch(0.798 0.0156 73.6)",
+          "wcag_vs_white": 1.88,
+          "wcag_vs_dark950": 10.32,
+          "deuteranopia_hex": "#C1BEB2"
+        },
+        "400": {
+          "hex": "#A89F95",
+          "oklch": "oklch(0.708 0.0184 73.6)",
+          "wcag_vs_white": 2.61,
+          "wcag_vs_dark950": 7.46,
+          "deuteranopia_hex": "#A4A195"
+        },
+        "500": {
+          "hex": "#8C8378",
+          "oklch": "oklch(0.615 0.0196 73.6)",
+          "wcag_vs_white": 3.73,
+          "wcag_vs_dark950": 5.21,
+          "deuteranopia_hex": "#898578"
+        },
+        "600": {
+          "hex": "#71695E",
+          "oklch": "oklch(0.525 0.0192 73.6)",
+          "wcag_vs_white": 5.41,
+          "wcag_vs_dark950": 3.59,
+          "deuteranopia_hex": "#6E6B5E"
+        },
+        "700": {
+          "hex": "#585147",
+          "oklch": "oklch(0.438 0.0176 73.6)",
+          "wcag_vs_white": 7.83,
+          "wcag_vs_dark950": 2.48,
+          "deuteranopia_hex": "#565347"
+        },
+        "800": {
+          "hex": "#403A32",
+          "oklch": "oklch(0.352 0.0152 73.6)",
+          "wcag_vs_white": 11.23,
+          "wcag_vs_dark950": 1.73,
+          "deuteranopia_hex": "#3E3B32"
+        },
+        "900": {
+          "hex": "#2A251F",
+          "oklch": "oklch(0.268 0.0124 73.6)",
+          "wcag_vs_white": 15.19,
+          "wcag_vs_dark950": 1.28,
+          "deuteranopia_hex": "#28261F"
+        },
+        "950": {
+          "hex": "#15120E",
+          "oklch": "oklch(0.185 0.0096 73.6)",
+          "wcag_vs_white": 18.67,
+          "wcag_vs_dark950": 1.04,
+          "deuteranopia_hex": "#14130E"
+        }
+      },
+      "family_id": "stone"
+    },
+    {
+      "seed": "#2563EB",
+      "hue_deg": 262.88,
+      "recommended_light_accent": "#1257F0",
+      "recommended_dark_accent": "#6E9EFD",
+      "stops": {
+        "50": {
+          "hex": "#F1F6FF",
+          "oklch": "oklch(0.972 0.0129 262.9)",
+          "wcag_vs_white": 1.08,
+          "wcag_vs_dark950": 17.92,
+          "deuteranopia_hex": "#F2F5FF"
+        },
+        "100": {
+          "hex": "#DFEAFF",
+          "oklch": "oklch(0.935 0.0303 262.9)",
+          "wcag_vs_white": 1.21,
+          "wcag_vs_dark950": 16.05,
+          "deuteranopia_hex": "#E1E8FE"
+        },
+        "200": {
+          "hex": "#C1D7FE",
+          "oklch": "oklch(0.875 0.0597 262.9)",
+          "wcag_vs_white": 1.46,
+          "wcag_vs_dark950": 13.34,
+          "deuteranopia_hex": "#C4D3FD"
+        },
+        "300": {
+          "hex": "#9BBDFE",
+          "oklch": "oklch(0.798 0.0995 262.9)",
+          "wcag_vs_white": 1.89,
+          "wcag_vs_dark950": 10.27,
+          "deuteranopia_hex": "#9CB8FD"
+        },
+        "400": {
+          "hex": "#6E9EFD",
+          "oklch": "oklch(0.708 0.1489 262.9)",
+          "wcag_vs_white": 2.63,
+          "wcag_vs_dark950": 7.38,
+          "deuteranopia_hex": "#6499FB"
+        },
+        "500": {
+          "hex": "#3E7BFD",
+          "oklch": "oklch(0.615 0.2035 262.9)",
+          "wcag_vs_white": 3.85,
+          "wcag_vs_dark950": 5.05,
+          "deuteranopia_hex": "#007AFA"
+        },
+        "600": {
+          "hex": "#1257F0",
+          "oklch": "oklch(0.525 0.2376 262.9)",
+          "wcag_vs_white": 5.76,
+          "wcag_vs_dark950": 3.37,
+          "deuteranopia_hex": "#005CED"
+        },
+        "700": {
+          "hex": "#023FC5",
+          "oklch": "oklch(0.438 0.2138 262.9)",
+          "wcag_vs_white": 8.33,
+          "wcag_vs_dark950": 2.33,
+          "deuteranopia_hex": "#0045C3"
+        },
+        "800": {
+          "hex": "#012D92",
+          "oklch": "oklch(0.352 0.1719 262.9)",
+          "wcag_vs_white": 11.72,
+          "wcag_vs_dark950": 1.66,
+          "deuteranopia_hex": "#003290"
+        },
+        "900": {
+          "hex": "#001C64",
+          "oklch": "oklch(0.268 0.1310 262.9)",
+          "wcag_vs_white": 15.55,
+          "wcag_vs_dark950": 1.25,
+          "deuteranopia_hex": "#001F63"
+        },
+        "950": {
+          "hex": "#000C3A",
+          "oklch": "oklch(0.185 0.0906 262.9)",
+          "wcag_vs_white": 18.86,
+          "wcag_vs_dark950": 1.03,
+          "deuteranopia_hex": "#000E39"
+        }
+      },
+      "family_id": "blue"
+    },
+    {
+      "seed": "#4F46E5",
+      "hue_deg": 276.97,
+      "recommended_light_accent": "#5242F7",
+      "recommended_dark_accent": "#8A96FD",
+      "stops": {
+        "50": {
+          "hex": "#F3F5FF",
+          "oklch": "oklch(0.972 0.0130 277.0)",
+          "wcag_vs_white": 1.09,
+          "wcag_vs_dark950": 17.87,
+          "deuteranopia_hex": "#F2F5FF"
+        },
+        "100": {
+          "hex": "#E4E8FF",
+          "oklch": "oklch(0.935 0.0306 277.0)",
+          "wcag_vs_white": 1.21,
+          "wcag_vs_dark950": 15.99,
+          "deuteranopia_hex": "#E1E8FE"
+        },
+        "200": {
+          "hex": "#CBD3FE",
+          "oklch": "oklch(0.875 0.0603 277.0)",
+          "wcag_vs_white": 1.47,
+          "wcag_vs_dark950": 13.22,
+          "deuteranopia_hex": "#C4D3FD"
+        },
+        "300": {
+          "hex": "#ACB7FE",
+          "oklch": "oklch(0.798 0.1005 277.0)",
+          "wcag_vs_white": 1.92,
+          "wcag_vs_dark950": 10.14,
+          "deuteranopia_hex": "#9CB8FC"
+        },
+        "400": {
+          "hex": "#8A96FD",
+          "oklch": "oklch(0.708 0.1507 277.0)",
+          "wcag_vs_white": 2.67,
+          "wcag_vs_dark950": 7.27,
+          "deuteranopia_hex": "#669AFB"
+        },
+        "500": {
+          "hex": "#6A6FFD",
+          "oklch": "oklch(0.615 0.2061 277.0)",
+          "wcag_vs_white": 3.96,
+          "wcag_vs_dark950": 4.91,
+          "deuteranopia_hex": "#007AFA"
+        },
+        "600": {
+          "hex": "#5242F7",
+          "oklch": "oklch(0.525 0.2540 277.0)",
+          "wcag_vs_white": 6.03,
+          "wcag_vs_dark950": 3.22,
+          "deuteranopia_hex": "#005BF4"
+        },
+        "700": {
+          "hex": "#3F29CD",
+          "oklch": "oklch(0.438 0.2329 277.0)",
+          "wcag_vs_white": 8.71,
+          "wcag_vs_dark950": 2.23,
+          "deuteranopia_hex": "#0044CA"
+        },
+        "800": {
+          "hex": "#2D13A0",
+          "oklch": "oklch(0.352 0.2011 277.0)",
+          "wcag_vs_white": 12.26,
+          "wcag_vs_dark950": 1.58,
+          "deuteranopia_hex": "#002F9E"
+        },
+        "900": {
+          "hex": "#1D0272",
+          "oklch": "oklch(0.268 0.1626 277.0)",
+          "wcag_vs_white": 16.11,
+          "wcag_vs_dark950": 1.21,
+          "deuteranopia_hex": "#001C70"
+        },
+        "950": {
+          "hex": "#0D0142",
+          "oklch": "oklch(0.185 0.1123 277.0)",
+          "wcag_vs_white": 19.09,
+          "wcag_vs_dark950": 1.02,
+          "deuteranopia_hex": "#000D41"
+        }
+      },
+      "family_id": "indigo"
+    },
+    {
+      "seed": "#0D9488",
+      "hue_deg": 184.7,
+      "recommended_light_accent": "#097B71",
+      "recommended_dark_accent": "#39B7A9",
+      "stops": {
+        "50": {
+          "hex": "#E7FBF7",
+          "oklch": "oklch(0.972 0.0215 184.7)",
+          "wcag_vs_white": 1.07,
+          "wcag_vs_dark950": 18.08,
+          "deuteranopia_hex": "#F5F5F7"
+        },
+        "100": {
+          "hex": "#CDF3ED",
+          "oklch": "oklch(0.935 0.0406 184.7)",
+          "wcag_vs_white": 1.19,
+          "wcag_vs_dark950": 16.32,
+          "deuteranopia_hex": "#E7E9EE"
+        },
+        "200": {
+          "hex": "#A4E5DB",
+          "oklch": "oklch(0.875 0.0668 184.7)",
+          "wcag_vs_white": 1.42,
+          "wcag_vs_dark950": 13.7,
+          "deuteranopia_hex": "#D3D5DC"
+        },
+        "300": {
+          "hex": "#71D1C4",
+          "oklch": "oklch(0.798 0.0931 184.7)",
+          "wcag_vs_white": 1.81,
+          "wcag_vs_dark950": 10.75,
+          "deuteranopia_hex": "#B9BCC5"
+        },
+        "400": {
+          "hex": "#39B7A9",
+          "oklch": "oklch(0.708 0.1098 184.7)",
+          "wcag_vs_white": 2.46,
+          "wcag_vs_dark950": 7.88,
+          "deuteranopia_hex": "#9C9FAA"
+        },
+        "500": {
+          "hex": "#0E998D",
+          "oklch": "oklch(0.615 0.1064 184.7)",
+          "wcag_vs_white": 3.52,
+          "wcag_vs_dark950": 5.51,
+          "deuteranopia_hex": "#80838E"
+        },
+        "600": {
+          "hex": "#097B71",
+          "oklch": "oklch(0.525 0.0908 184.7)",
+          "wcag_vs_white": 5.14,
+          "wcag_vs_dark950": 3.78,
+          "deuteranopia_hex": "#666972"
+        },
+        "700": {
+          "hex": "#055F57",
+          "oklch": "oklch(0.438 0.0758 184.7)",
+          "wcag_vs_white": 7.55,
+          "wcag_vs_dark950": 2.57,
+          "deuteranopia_hex": "#4F5158"
+        },
+        "800": {
+          "hex": "#03453F",
+          "oklch": "oklch(0.352 0.0609 184.7)",
+          "wcag_vs_white": 10.9,
+          "wcag_vs_dark950": 1.78,
+          "deuteranopia_hex": "#383A40"
+        },
+        "900": {
+          "hex": "#012D29",
+          "oklch": "oklch(0.268 0.0464 184.7)",
+          "wcag_vs_white": 14.91,
+          "wcag_vs_dark950": 1.3,
+          "deuteranopia_hex": "#242529"
+        },
+        "950": {
+          "hex": "#001714",
+          "oklch": "oklch(0.185 0.0321 184.7)",
+          "wcag_vs_white": 18.54,
+          "wcag_vs_dark950": 1.05,
+          "deuteranopia_hex": "#111214"
+        }
+      },
+      "family_id": "teal"
+    },
+    {
+      "seed": "#059669",
+      "hue_deg": 163.23,
+      "recommended_light_accent": "#097E58",
+      "recommended_dark_accent": "#38BB89",
+      "stops": {
+        "50": {
+          "hex": "#E7FCF1",
+          "oklch": "oklch(0.972 0.0264 163.2)",
+          "wcag_vs_white": 1.07,
+          "wcag_vs_dark950": 18.13,
+          "deuteranopia_hex": "#F7F6F2"
+        },
+        "100": {
+          "hex": "#CCF5E0",
+          "oklch": "oklch(0.935 0.0498 163.2)",
+          "wcag_vs_white": 1.19,
+          "wcag_vs_dark950": 16.38,
+          "deuteranopia_hex": "#ECE9E1"
+        },
+        "200": {
+          "hex": "#A4E7C7",
+          "oklch": "oklch(0.875 0.0820 163.2)",
+          "wcag_vs_white": 1.42,
+          "wcag_vs_dark950": 13.72,
+          "deuteranopia_hex": "#D9D5C9"
+        },
+        "300": {
+          "hex": "#71D4A8",
+          "oklch": "oklch(0.798 0.1143 163.2)",
+          "wcag_vs_white": 1.8,
+          "wcag_vs_dark950": 10.81,
+          "deuteranopia_hex": "#C2BDAB"
+        },
+        "400": {
+          "hex": "#38BB89",
+          "oklch": "oklch(0.708 0.1348 163.2)",
+          "wcag_vs_white": 2.43,
+          "wcag_vs_dark950": 7.99,
+          "deuteranopia_hex": "#A7A18C"
+        },
+        "500": {
+          "hex": "#0E9C6E",
+          "oklch": "oklch(0.615 0.1298 163.2)",
+          "wcag_vs_white": 3.5,
+          "wcag_vs_dark950": 5.55,
+          "deuteranopia_hex": "#8A8471"
+        },
+        "600": {
+          "hex": "#097E58",
+          "oklch": "oklch(0.525 0.1108 163.2)",
+          "wcag_vs_white": 5.08,
+          "wcag_vs_dark950": 3.83,
+          "deuteranopia_hex": "#6F6B5B"
+        },
+        "700": {
+          "hex": "#056143",
+          "oklch": "oklch(0.438 0.0925 163.2)",
+          "wcag_vs_white": 7.51,
+          "wcag_vs_dark950": 2.59,
+          "deuteranopia_hex": "#555245"
+        },
+        "800": {
+          "hex": "#034730",
+          "oklch": "oklch(0.352 0.0743 163.2)",
+          "wcag_vs_white": 10.78,
+          "wcag_vs_dark950": 1.8,
+          "deuteranopia_hex": "#3E3B32"
+        },
+        "900": {
+          "hex": "#012E1E",
+          "oklch": "oklch(0.268 0.0566 163.2)",
+          "wcag_vs_white": 14.88,
+          "wcag_vs_dark950": 1.31,
+          "deuteranopia_hex": "#27261F"
+        },
+        "950": {
+          "hex": "#00180E",
+          "oklch": "oklch(0.185 0.0391 163.2)",
+          "wcag_vs_white": 18.47,
+          "wcag_vs_dark950": 1.05,
+          "deuteranopia_hex": "#14130F"
+        }
+      },
+      "family_id": "emerald"
+    },
+    {
+      "seed": "#D97706",
+      "hue_deg": 58.32,
+      "recommended_light_accent": "#9D5507",
+      "recommended_dark_accent": "#EB820F",
+      "stops": {
+        "50": {
+          "hex": "#FFF3EB",
+          "oklch": "oklch(0.972 0.0165 58.3)",
+          "wcag_vs_white": 1.09,
+          "wcag_vs_dark950": 17.83,
+          "deuteranopia_hex": "#F9F6EB"
+        },
+        "100": {
+          "hex": "#FFE4D0",
+          "oklch": "oklch(0.935 0.0394 58.3)",
+          "wcag_vs_white": 1.22,
+          "wcag_vs_dark950": 15.97,
+          "deuteranopia_hex": "#F2EBD0"
+        },
+        "200": {
+          "hex": "#FECAA2",
+          "oklch": "oklch(0.875 0.0792 58.3)",
+          "wcag_vs_white": 1.48,
+          "wcag_vs_dark950": 13.12,
+          "deuteranopia_hex": "#E6D9A2"
+        },
+        "300": {
+          "hex": "#FEA65E",
+          "oklch": "oklch(0.798 0.1364 58.3)",
+          "wcag_vs_white": 1.94,
+          "wcag_vs_dark950": 10.02,
+          "deuteranopia_hex": "#D5C25E"
+        },
+        "400": {
+          "hex": "#EB820F",
+          "oklch": "oklch(0.708 0.1655 58.3)",
+          "wcag_vs_white": 2.72,
+          "wcag_vs_dark950": 7.15,
+          "deuteranopia_hex": "#BBA60E"
+        },
+        "500": {
+          "hex": "#C36B0B",
+          "oklch": "oklch(0.615 0.1438 58.3)",
+          "wcag_vs_white": 3.87,
+          "wcag_vs_dark950": 5.02,
+          "deuteranopia_hex": "#9B890A"
+        },
+        "600": {
+          "hex": "#9D5507",
+          "oklch": "oklch(0.525 0.1227 58.3)",
+          "wcag_vs_white": 5.62,
+          "wcag_vs_dark950": 3.46,
+          "deuteranopia_hex": "#7C6E07"
+        },
+        "700": {
+          "hex": "#7A4104",
+          "oklch": "oklch(0.438 0.1024 58.3)",
+          "wcag_vs_white": 8.12,
+          "wcag_vs_dark950": 2.39,
+          "deuteranopia_hex": "#605504"
+        },
+        "800": {
+          "hex": "#5A2E02",
+          "oklch": "oklch(0.352 0.0823 58.3)",
+          "wcag_vs_white": 11.5,
+          "wcag_vs_dark950": 1.69,
+          "deuteranopia_hex": "#463D02"
+        },
+        "900": {
+          "hex": "#3C1D01",
+          "oklch": "oklch(0.268 0.0627 58.3)",
+          "wcag_vs_white": 15.35,
+          "wcag_vs_dark950": 1.27,
+          "deuteranopia_hex": "#2E2801"
+        },
+        "950": {
+          "hex": "#200D00",
+          "oklch": "oklch(0.185 0.0433 58.3)",
+          "wcag_vs_white": 18.77,
+          "wcag_vs_dark950": 1.04,
+          "deuteranopia_hex": "#171400"
+        }
+      },
+      "family_id": "amber"
+    },
+    {
+      "seed": "#DC2626",
+      "hue_deg": 27.33,
+      "recommended_light_accent": "#C70B16",
+      "recommended_dark_accent": "#FD6C5F",
+      "stops": {
+        "50": {
+          "hex": "#FFF3F1",
+          "oklch": "oklch(0.972 0.0134 27.3)",
+          "wcag_vs_white": 1.09,
+          "wcag_vs_dark950": 17.9,
+          "deuteranopia_hex": "#F8F6F1"
+        },
+        "100": {
+          "hex": "#FFE2DE",
+          "oklch": "oklch(0.935 0.0322 27.3)",
+          "wcag_vs_white": 1.22,
+          "wcag_vs_dark950": 15.9,
+          "deuteranopia_hex": "#EEEADE"
+        },
+        "200": {
+          "hex": "#FEC6BF",
+          "oklch": "oklch(0.875 0.0652 27.3)",
+          "wcag_vs_white": 1.5,
+          "wcag_vs_dark950": 12.99,
+          "deuteranopia_hex": "#DED7BE"
+        },
+        "300": {
+          "hex": "#FEA095",
+          "oklch": "oklch(0.798 0.1136 27.3)",
+          "wcag_vs_white": 1.97,
+          "wcag_vs_dark950": 9.88,
+          "deuteranopia_hex": "#CBC094"
+        },
+        "400": {
+          "hex": "#FD6C5F",
+          "oklch": "oklch(0.708 0.1806 27.3)",
+          "wcag_vs_white": 2.8,
+          "wcag_vs_dark950": 6.93,
+          "deuteranopia_hex": "#B5A65B"
+        },
+        "500": {
+          "hex": "#F41821",
+          "oklch": "oklch(0.615 0.2425 27.3)",
+          "wcag_vs_white": 4.2,
+          "wcag_vs_dark950": 4.63,
+          "deuteranopia_hex": "#9D8C0E"
+        },
+        "600": {
+          "hex": "#C70B16",
+          "oklch": "oklch(0.525 0.2099 27.3)",
+          "wcag_vs_white": 6.02,
+          "wcag_vs_dark950": 3.23,
+          "deuteranopia_hex": "#7F7004"
+        },
+        "700": {
+          "hex": "#9C070F",
+          "oklch": "oklch(0.438 0.1751 27.3)",
+          "wcag_vs_white": 8.57,
+          "wcag_vs_dark950": 2.27,
+          "deuteranopia_hex": "#625703"
+        },
+        "800": {
+          "hex": "#730308",
+          "oklch": "oklch(0.352 0.1407 27.3)",
+          "wcag_vs_white": 12.03,
+          "wcag_vs_dark950": 1.62,
+          "deuteranopia_hex": "#473E01"
+        },
+        "900": {
+          "hex": "#4E0104",
+          "oklch": "oklch(0.268 0.1072 27.3)",
+          "wcag_vs_white": 15.79,
+          "wcag_vs_dark950": 1.23,
+          "deuteranopia_hex": "#2F2801"
+        },
+        "950": {
+          "hex": "#2C0001",
+          "oklch": "oklch(0.185 0.0741 27.3)",
+          "wcag_vs_white": 18.96,
+          "wcag_vs_dark950": 1.02,
+          "deuteranopia_hex": "#181400"
+        }
+      },
+      "family_id": "crimson"
+    },
+    {
+      "seed": "#7C3AED",
+      "hue_deg": 293.01,
+      "recommended_light_accent": "#7A24F2",
+      "recommended_dark_accent": "#A68AFD",
+      "stops": {
+        "50": {
+          "hex": "#F6F4FF",
+          "oklch": "oklch(0.972 0.0142 293.0)",
+          "wcag_vs_white": 1.09,
+          "wcag_vs_dark950": 17.86,
+          "deuteranopia_hex": "#F2F5FF"
+        },
+        "100": {
+          "hex": "#EAE6FF",
+          "oklch": "oklch(0.935 0.0334 293.0)",
+          "wcag_vs_white": 1.22,
+          "wcag_vs_dark950": 15.97,
+          "deuteranopia_hex": "#E1E8FE"
+        },
+        "200": {
+          "hex": "#D7CEFE",
+          "oklch": "oklch(0.875 0.0659 293.0)",
+          "wcag_vs_white": 1.48,
+          "wcag_vs_dark950": 13.09,
+          "deuteranopia_hex": "#C4D3FD"
+        },
+        "300": {
+          "hex": "#C0B0FE",
+          "oklch": "oklch(0.798 0.1099 293.0)",
+          "wcag_vs_white": 1.93,
+          "wcag_vs_dark950": 10.07,
+          "deuteranopia_hex": "#9EB9FC"
+        },
+        "400": {
+          "hex": "#A68AFD",
+          "oklch": "oklch(0.708 0.1650 293.0)",
+          "wcag_vs_white": 2.74,
+          "wcag_vs_dark950": 7.1,
+          "deuteranopia_hex": "#679AFA"
+        },
+        "500": {
+          "hex": "#8F5DFD",
+          "oklch": "oklch(0.615 0.2260 293.0)",
+          "wcag_vs_white": 4.08,
+          "wcag_vs_dark950": 4.77,
+          "deuteranopia_hex": "#007BFA"
+        },
+        "600": {
+          "hex": "#7A24F2",
+          "oklch": "oklch(0.525 0.2688 293.0)",
+          "wcag_vs_white": 6.25,
+          "wcag_vs_dark950": 3.11,
+          "deuteranopia_hex": "#005DEE"
+        },
+        "700": {
+          "hex": "#6009C5",
+          "oklch": "oklch(0.438 0.2385 293.0)",
+          "wcag_vs_white": 8.96,
+          "wcag_vs_dark950": 2.17,
+          "deuteranopia_hex": "#0046C2"
+        },
+        "800": {
+          "hex": "#460593",
+          "oklch": "oklch(0.352 0.1917 293.0)",
+          "wcag_vs_white": 12.33,
+          "wcag_vs_dark950": 1.58,
+          "deuteranopia_hex": "#003291"
+        },
+        "900": {
+          "hex": "#2D0264",
+          "oklch": "oklch(0.268 0.1460 293.0)",
+          "wcag_vs_white": 16.1,
+          "wcag_vs_dark950": 1.21,
+          "deuteranopia_hex": "#001F62"
+        },
+        "950": {
+          "hex": "#17013A",
+          "oklch": "oklch(0.185 0.1008 293.0)",
+          "wcag_vs_white": 19.06,
+          "wcag_vs_dark950": 1.02,
+          "deuteranopia_hex": "#000F39"
+        }
+      },
+      "family_id": "violet"
+    },
+    {
+      "seed": "#E11D48",
+      "hue_deg": 17.58,
+      "recommended_light_accent": "#C50B3B",
+      "recommended_dark_accent": "#FD6876",
+      "stops": {
+        "50": {
+          "hex": "#FFF2F2",
+          "oklch": "oklch(0.972 0.0134 17.6)",
+          "wcag_vs_white": 1.09,
+          "wcag_vs_dark950": 17.8,
+          "deuteranopia_hex": "#F7F6F2"
+        },
+        "100": {
+          "hex": "#FFE1E2",
+          "oklch": "oklch(0.935 0.0322 17.6)",
+          "wcag_vs_white": 1.23,
+          "wcag_vs_dark950": 15.84,
+          "deuteranopia_hex": "#ECEAE2"
+        },
+        "200": {
+          "hex": "#FEC5C6",
+          "oklch": "oklch(0.875 0.0654 17.6)",
+          "wcag_vs_white": 1.5,
+          "wcag_vs_dark950": 12.97,
+          "deuteranopia_hex": "#DCD7C5"
+        },
+        "300": {
+          "hex": "#FE9EA2",
+          "oklch": "oklch(0.798 0.1140 17.6)",
+          "wcag_vs_white": 1.98,
+          "wcag_vs_dark950": 9.83,
+          "deuteranopia_hex": "#C8C0A0"
+        },
+        "400": {
+          "hex": "#FD6876",
+          "oklch": "oklch(0.708 0.1819 17.6)",
+          "wcag_vs_white": 2.83,
+          "wcag_vs_dark950": 6.86,
+          "deuteranopia_hex": "#B1A573"
+        },
+        "500": {
+          "hex": "#F3104B",
+          "oklch": "oklch(0.615 0.2414 17.6)",
+          "wcag_vs_white": 4.21,
+          "wcag_vs_dark950": 4.61,
+          "deuteranopia_hex": "#998B44"
+        },
+        "600": {
+          "hex": "#C50B3B",
+          "oklch": "oklch(0.525 0.2061 17.6)",
+          "wcag_vs_white": 6.03,
+          "wcag_vs_dark950": 3.22,
+          "deuteranopia_hex": "#7B7035"
+        },
+        "700": {
+          "hex": "#9A062C",
+          "oklch": "oklch(0.438 0.1719 17.6)",
+          "wcag_vs_white": 8.62,
+          "wcag_vs_dark950": 2.25,
+          "deuteranopia_hex": "#5F5627"
+        },
+        "800": {
+          "hex": "#72031E",
+          "oklch": "oklch(0.352 0.1382 17.6)",
+          "wcag_vs_white": 12.02,
+          "wcag_vs_dark950": 1.62,
+          "deuteranopia_hex": "#453E1A"
+        },
+        "900": {
+          "hex": "#4D0112",
+          "oklch": "oklch(0.268 0.1052 17.6)",
+          "wcag_vs_white": 15.81,
+          "wcag_vs_dark950": 1.23,
+          "deuteranopia_hex": "#2D2810"
+        },
+        "950": {
+          "hex": "#2B0006",
+          "oklch": "oklch(0.185 0.0727 17.6)",
+          "wcag_vs_white": 19.0,
+          "wcag_vs_dark950": 1.02,
+          "deuteranopia_hex": "#171405"
+        }
+      },
+      "family_id": "rose"
+    }
+  ]
+}

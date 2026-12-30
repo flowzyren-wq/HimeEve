@@ -1,0 +1,1862 @@
+{
+  "schema_version": "2.0.0",
+  "scale_count": 16,
+  "scales": [
+    {
+      "id": "FLUID-320-1280-minor-second-dense",
+      "viewport_range_px": [
+        320,
+        1280
+      ],
+      "desktop_ratio": 1.125,
+      "mobile_damped_ratio": 1.085,
+      "recommended_surface": "Operate (High-density tables & IDEs)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.8494rem",
+          "min_px": 13.59,
+          "max_px": 13.59,
+          "rendered_px_by_viewport": {
+            "320px": 13.6,
+            "390px": 13.6,
+            "768px": 13.6,
+            "1024px": 13.6,
+            "1440px": 13.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.9219rem",
+          "min_px": 14.75,
+          "max_px": 14.75,
+          "rendered_px_by_viewport": {
+            "320px": 14.8,
+            "390px": 14.8,
+            "768px": 14.8,
+            "1024px": 14.8,
+            "1440px": 14.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.085rem, 1.0717rem + 0.0667vw, 1.125rem)",
+          "min_px": 17.36,
+          "max_px": 18.0,
+          "rendered_px_by_viewport": {
+            "320px": 17.4,
+            "390px": 17.4,
+            "768px": 17.7,
+            "1024px": 17.8,
+            "1440px": 18.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.1775rem, 1.1481rem + 0.1469vw, 1.2656rem)",
+          "min_px": 18.84,
+          "max_px": 20.25,
+          "rendered_px_by_viewport": {
+            "320px": 18.8,
+            "390px": 18.9,
+            "768px": 19.5,
+            "1024px": 19.9,
+            "1440px": 20.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.2775rem, 1.2288rem + 0.2437vw, 1.4238rem)",
+          "min_px": 20.44,
+          "max_px": 22.78,
+          "rendered_px_by_viewport": {
+            "320px": 20.4,
+            "390px": 20.6,
+            "768px": 21.5,
+            "1024px": 22.2,
+            "1440px": 22.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.3856rem, 1.3135rem + 0.3604vw, 1.6019rem)",
+          "min_px": 22.17,
+          "max_px": 25.63,
+          "rendered_px_by_viewport": {
+            "320px": 22.2,
+            "390px": 22.4,
+            "768px": 23.8,
+            "1024px": 24.7,
+            "1440px": 25.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(1.5037rem, 1.4044rem + 0.4969vw, 1.8019rem)",
+          "min_px": 24.06,
+          "max_px": 28.83,
+          "rendered_px_by_viewport": {
+            "320px": 24.1,
+            "390px": 24.4,
+            "768px": 26.3,
+            "1024px": 27.6,
+            "1440px": 28.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-320-1280-minor-third-balanced",
+      "viewport_range_px": [
+        320,
+        1280
+      ],
+      "desktop_ratio": 1.2,
+      "mobile_damped_ratio": 1.136,
+      "recommended_surface": "Operate / Read (Standard SaaS & Docs)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.775rem",
+          "min_px": 12.4,
+          "max_px": 12.4,
+          "rendered_px_by_viewport": {
+            "320px": 12.4,
+            "390px": 12.4,
+            "768px": 12.4,
+            "1024px": 12.4,
+            "1440px": 12.4
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.88rem",
+          "min_px": 14.08,
+          "max_px": 14.08,
+          "rendered_px_by_viewport": {
+            "320px": 14.1,
+            "390px": 14.1,
+            "768px": 14.1,
+            "1024px": 14.1,
+            "1440px": 14.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.1362rem, 1.115rem + 0.1062vw, 1.2rem)",
+          "min_px": 18.18,
+          "max_px": 19.2,
+          "rendered_px_by_viewport": {
+            "320px": 18.2,
+            "390px": 18.3,
+            "768px": 18.7,
+            "1024px": 18.9,
+            "1440px": 19.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.2906rem, 1.2408rem + 0.249vw, 1.44rem)",
+          "min_px": 20.65,
+          "max_px": 23.04,
+          "rendered_px_by_viewport": {
+            "320px": 20.6,
+            "390px": 20.8,
+            "768px": 21.8,
+            "1024px": 22.4,
+            "1440px": 23.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.4663rem, 1.379rem + 0.4365vw, 1.7281rem)",
+          "min_px": 23.46,
+          "max_px": 27.65,
+          "rendered_px_by_viewport": {
+            "320px": 23.5,
+            "390px": 23.8,
+            "768px": 25.4,
+            "1024px": 26.5,
+            "1440px": 27.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.6656rem, 1.5296rem + 0.6802vw, 2.0737rem)",
+          "min_px": 26.65,
+          "max_px": 33.18,
+          "rendered_px_by_viewport": {
+            "320px": 26.6,
+            "390px": 27.1,
+            "768px": 29.7,
+            "1024px": 31.4,
+            "1440px": 33.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(1.8919rem, 1.6931rem + 0.9938vw, 2.4881rem)",
+          "min_px": 30.27,
+          "max_px": 39.81,
+          "rendered_px_by_viewport": {
+            "320px": 30.3,
+            "390px": 31.0,
+            "768px": 34.7,
+            "1024px": 37.3,
+            "1440px": 39.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-320-1280-major-third-editorial",
+      "viewport_range_px": [
+        320,
+        1280
+      ],
+      "desktop_ratio": 1.25,
+      "mobile_damped_ratio": 1.17,
+      "recommended_surface": "Read / Persuade (Editorial & Product Marketing)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.75rem",
+          "min_px": 12.0,
+          "max_px": 12.0,
+          "rendered_px_by_viewport": {
+            "320px": 12.0,
+            "390px": 12.0,
+            "768px": 12.0,
+            "1024px": 12.0,
+            "1440px": 12.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.855rem",
+          "min_px": 13.68,
+          "max_px": 13.68,
+          "rendered_px_by_viewport": {
+            "320px": 13.7,
+            "390px": 13.7,
+            "768px": 13.7,
+            "1024px": 13.7,
+            "1440px": 13.7
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.17rem, 1.1433rem + 0.1333vw, 1.25rem)",
+          "min_px": 18.72,
+          "max_px": 20.0,
+          "rendered_px_by_viewport": {
+            "320px": 18.7,
+            "390px": 18.8,
+            "768px": 19.3,
+            "1024px": 19.7,
+            "1440px": 20.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.3687rem, 1.3042rem + 0.3229vw, 1.5625rem)",
+          "min_px": 21.9,
+          "max_px": 25.0,
+          "rendered_px_by_viewport": {
+            "320px": 21.9,
+            "390px": 22.1,
+            "768px": 23.3,
+            "1024px": 24.2,
+            "1440px": 25.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.6019rem, 1.4848rem + 0.5854vw, 1.9531rem)",
+          "min_px": 25.63,
+          "max_px": 31.25,
+          "rendered_px_by_viewport": {
+            "320px": 25.6,
+            "390px": 26.0,
+            "768px": 28.3,
+            "1024px": 29.8,
+            "1440px": 31.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.8738rem, 1.6846rem + 0.9458vw, 2.4413rem)",
+          "min_px": 29.98,
+          "max_px": 39.06,
+          "rendered_px_by_viewport": {
+            "320px": 30.0,
+            "390px": 30.6,
+            "768px": 34.2,
+            "1024px": 36.6,
+            "1440px": 39.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(2.1925rem, 1.906rem + 1.4323vw, 3.0519rem)",
+          "min_px": 35.08,
+          "max_px": 48.83,
+          "rendered_px_by_viewport": {
+            "320px": 35.1,
+            "390px": 36.1,
+            "768px": 41.5,
+            "1024px": 45.2,
+            "1440px": 48.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-320-1280-perfect-fourth-expressive",
+      "viewport_range_px": [
+        320,
+        1280
+      ],
+      "desktop_ratio": 1.333,
+      "mobile_damped_ratio": 1.226,
+      "recommended_surface": "Persuade / Experience (Launch & Showcase)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.75rem",
+          "min_px": 12.0,
+          "max_px": 12.0,
+          "rendered_px_by_viewport": {
+            "320px": 12.0,
+            "390px": 12.0,
+            "768px": 12.0,
+            "1024px": 12.0,
+            "1440px": 12.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.8156rem",
+          "min_px": 13.05,
+          "max_px": 13.05,
+          "rendered_px_by_viewport": {
+            "320px": 13.1,
+            "390px": 13.1,
+            "768px": 13.1,
+            "1024px": 13.1,
+            "1440px": 13.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.2263rem, 1.1906rem + 0.1781vw, 1.3331rem)",
+          "min_px": 19.62,
+          "max_px": 21.33,
+          "rendered_px_by_viewport": {
+            "320px": 19.6,
+            "390px": 19.7,
+            "768px": 20.4,
+            "1024px": 20.9,
+            "1440px": 21.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.5044rem, 1.4135rem + 0.4542vw, 1.7769rem)",
+          "min_px": 24.07,
+          "max_px": 28.43,
+          "rendered_px_by_viewport": {
+            "320px": 24.1,
+            "390px": 24.4,
+            "768px": 26.1,
+            "1024px": 27.3,
+            "1440px": 28.4
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.845rem, 1.6704rem + 0.8729vw, 2.3687rem)",
+          "min_px": 29.52,
+          "max_px": 37.9,
+          "rendered_px_by_viewport": {
+            "320px": 29.5,
+            "390px": 30.1,
+            "768px": 33.4,
+            "1024px": 35.7,
+            "1440px": 37.9
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(2.2625rem, 1.9642rem + 1.4917vw, 3.1575rem)",
+          "min_px": 36.2,
+          "max_px": 50.52,
+          "rendered_px_by_viewport": {
+            "320px": 36.2,
+            "390px": 37.2,
+            "768px": 42.9,
+            "1024px": 46.7,
+            "1440px": 50.5
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(2.775rem, 2.2971rem + 2.3896vw, 4.2088rem)",
+          "min_px": 44.4,
+          "max_px": 67.34,
+          "rendered_px_by_viewport": {
+            "320px": 44.4,
+            "390px": 46.1,
+            "768px": 55.1,
+            "1024px": 61.2,
+            "1440px": 67.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-320-1440-minor-second-dense",
+      "viewport_range_px": [
+        320,
+        1440
+      ],
+      "desktop_ratio": 1.125,
+      "mobile_damped_ratio": 1.085,
+      "recommended_surface": "Operate (High-density tables & IDEs)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.8494rem",
+          "min_px": 13.59,
+          "max_px": 13.59,
+          "rendered_px_by_viewport": {
+            "320px": 13.6,
+            "390px": 13.6,
+            "768px": 13.6,
+            "1024px": 13.6,
+            "1440px": 13.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.9219rem",
+          "min_px": 14.75,
+          "max_px": 14.75,
+          "rendered_px_by_viewport": {
+            "320px": 14.8,
+            "390px": 14.8,
+            "768px": 14.8,
+            "1024px": 14.8,
+            "1440px": 14.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.085rem, 1.0736rem + 0.0571vw, 1.125rem)",
+          "min_px": 17.36,
+          "max_px": 18.0,
+          "rendered_px_by_viewport": {
+            "320px": 17.4,
+            "390px": 17.4,
+            "768px": 17.6,
+            "1024px": 17.8,
+            "1440px": 18.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.1775rem, 1.1523rem + 0.1259vw, 1.2656rem)",
+          "min_px": 18.84,
+          "max_px": 20.25,
+          "rendered_px_by_viewport": {
+            "320px": 18.8,
+            "390px": 18.9,
+            "768px": 19.4,
+            "1024px": 19.7,
+            "1440px": 20.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.2775rem, 1.2357rem + 0.2089vw, 1.4238rem)",
+          "min_px": 20.44,
+          "max_px": 22.78,
+          "rendered_px_by_viewport": {
+            "320px": 20.4,
+            "390px": 20.6,
+            "768px": 21.4,
+            "1024px": 21.9,
+            "1440px": 22.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.3856rem, 1.3238rem + 0.3089vw, 1.6019rem)",
+          "min_px": 22.17,
+          "max_px": 25.63,
+          "rendered_px_by_viewport": {
+            "320px": 22.2,
+            "390px": 22.4,
+            "768px": 23.6,
+            "1024px": 24.3,
+            "1440px": 25.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(1.5037rem, 1.4186rem + 0.4259vw, 1.8019rem)",
+          "min_px": 24.06,
+          "max_px": 28.83,
+          "rendered_px_by_viewport": {
+            "320px": 24.1,
+            "390px": 24.4,
+            "768px": 26.0,
+            "1024px": 27.1,
+            "1440px": 28.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-320-1440-minor-third-balanced",
+      "viewport_range_px": [
+        320,
+        1440
+      ],
+      "desktop_ratio": 1.2,
+      "mobile_damped_ratio": 1.136,
+      "recommended_surface": "Operate / Read (Standard SaaS & Docs)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.775rem",
+          "min_px": 12.4,
+          "max_px": 12.4,
+          "rendered_px_by_viewport": {
+            "320px": 12.4,
+            "390px": 12.4,
+            "768px": 12.4,
+            "1024px": 12.4,
+            "1440px": 12.4
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.88rem",
+          "min_px": 14.08,
+          "max_px": 14.08,
+          "rendered_px_by_viewport": {
+            "320px": 14.1,
+            "390px": 14.1,
+            "768px": 14.1,
+            "1024px": 14.1,
+            "1440px": 14.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.1362rem, 1.118rem + 0.0911vw, 1.2rem)",
+          "min_px": 18.18,
+          "max_px": 19.2,
+          "rendered_px_by_viewport": {
+            "320px": 18.2,
+            "390px": 18.2,
+            "768px": 18.6,
+            "1024px": 18.8,
+            "1440px": 19.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.2906rem, 1.2479rem + 0.2134vw, 1.44rem)",
+          "min_px": 20.65,
+          "max_px": 23.04,
+          "rendered_px_by_viewport": {
+            "320px": 20.6,
+            "390px": 20.8,
+            "768px": 21.6,
+            "1024px": 22.2,
+            "1440px": 23.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.4663rem, 1.3914rem + 0.3741vw, 1.7281rem)",
+          "min_px": 23.46,
+          "max_px": 27.65,
+          "rendered_px_by_viewport": {
+            "320px": 23.5,
+            "390px": 23.7,
+            "768px": 25.1,
+            "1024px": 26.1,
+            "1440px": 27.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.6656rem, 1.549rem + 0.583vw, 2.0737rem)",
+          "min_px": 26.65,
+          "max_px": 33.18,
+          "rendered_px_by_viewport": {
+            "320px": 26.6,
+            "390px": 27.1,
+            "768px": 29.3,
+            "1024px": 30.8,
+            "1440px": 33.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(1.8919rem, 1.7215rem + 0.8518vw, 2.4881rem)",
+          "min_px": 30.27,
+          "max_px": 39.81,
+          "rendered_px_by_viewport": {
+            "320px": 30.3,
+            "390px": 30.9,
+            "768px": 34.1,
+            "1024px": 36.3,
+            "1440px": 39.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-320-1440-major-third-editorial",
+      "viewport_range_px": [
+        320,
+        1440
+      ],
+      "desktop_ratio": 1.25,
+      "mobile_damped_ratio": 1.17,
+      "recommended_surface": "Read / Persuade (Editorial & Product Marketing)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.75rem",
+          "min_px": 12.0,
+          "max_px": 12.0,
+          "rendered_px_by_viewport": {
+            "320px": 12.0,
+            "390px": 12.0,
+            "768px": 12.0,
+            "1024px": 12.0,
+            "1440px": 12.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.855rem",
+          "min_px": 13.68,
+          "max_px": 13.68,
+          "rendered_px_by_viewport": {
+            "320px": 13.7,
+            "390px": 13.7,
+            "768px": 13.7,
+            "1024px": 13.7,
+            "1440px": 13.7
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.17rem, 1.1471rem + 0.1143vw, 1.25rem)",
+          "min_px": 18.72,
+          "max_px": 20.0,
+          "rendered_px_by_viewport": {
+            "320px": 18.7,
+            "390px": 18.8,
+            "768px": 19.2,
+            "1024px": 19.5,
+            "1440px": 20.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.3687rem, 1.3134rem + 0.2768vw, 1.5625rem)",
+          "min_px": 21.9,
+          "max_px": 25.0,
+          "rendered_px_by_viewport": {
+            "320px": 21.9,
+            "390px": 22.1,
+            "768px": 23.1,
+            "1024px": 23.8,
+            "1440px": 25.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.6019rem, 1.5015rem + 0.5018vw, 1.9531rem)",
+          "min_px": 25.63,
+          "max_px": 31.25,
+          "rendered_px_by_viewport": {
+            "320px": 25.6,
+            "390px": 26.0,
+            "768px": 27.9,
+            "1024px": 29.2,
+            "1440px": 31.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.8738rem, 1.7116rem + 0.8107vw, 2.4413rem)",
+          "min_px": 29.98,
+          "max_px": 39.06,
+          "rendered_px_by_viewport": {
+            "320px": 30.0,
+            "390px": 30.5,
+            "768px": 33.6,
+            "1024px": 35.7,
+            "1440px": 39.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(2.1925rem, 1.947rem + 1.2277vw, 3.0519rem)",
+          "min_px": 35.08,
+          "max_px": 48.83,
+          "rendered_px_by_viewport": {
+            "320px": 35.1,
+            "390px": 35.9,
+            "768px": 40.6,
+            "1024px": 43.7,
+            "1440px": 48.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-320-1440-perfect-fourth-expressive",
+      "viewport_range_px": [
+        320,
+        1440
+      ],
+      "desktop_ratio": 1.333,
+      "mobile_damped_ratio": 1.226,
+      "recommended_surface": "Persuade / Experience (Launch & Showcase)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.75rem",
+          "min_px": 12.0,
+          "max_px": 12.0,
+          "rendered_px_by_viewport": {
+            "320px": 12.0,
+            "390px": 12.0,
+            "768px": 12.0,
+            "1024px": 12.0,
+            "1440px": 12.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.8156rem",
+          "min_px": 13.05,
+          "max_px": 13.05,
+          "rendered_px_by_viewport": {
+            "320px": 13.1,
+            "390px": 13.1,
+            "768px": 13.1,
+            "1024px": 13.1,
+            "1440px": 13.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.2263rem, 1.1957rem + 0.1527vw, 1.3331rem)",
+          "min_px": 19.62,
+          "max_px": 21.33,
+          "rendered_px_by_viewport": {
+            "320px": 19.6,
+            "390px": 19.7,
+            "768px": 20.3,
+            "1024px": 20.7,
+            "1440px": 21.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.5044rem, 1.4265rem + 0.3893vw, 1.7769rem)",
+          "min_px": 24.07,
+          "max_px": 28.43,
+          "rendered_px_by_viewport": {
+            "320px": 24.1,
+            "390px": 24.3,
+            "768px": 25.8,
+            "1024px": 26.8,
+            "1440px": 28.4
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.845rem, 1.6954rem + 0.7482vw, 2.3687rem)",
+          "min_px": 29.52,
+          "max_px": 37.9,
+          "rendered_px_by_viewport": {
+            "320px": 29.5,
+            "390px": 30.0,
+            "768px": 32.9,
+            "1024px": 34.8,
+            "1440px": 37.9
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(2.2625rem, 2.0068rem + 1.2786vw, 3.1575rem)",
+          "min_px": 36.2,
+          "max_px": 50.52,
+          "rendered_px_by_viewport": {
+            "320px": 36.2,
+            "390px": 37.1,
+            "768px": 41.9,
+            "1024px": 45.2,
+            "1440px": 50.5
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(2.775rem, 2.3654rem + 2.0482vw, 4.2088rem)",
+          "min_px": 44.4,
+          "max_px": 67.34,
+          "rendered_px_by_viewport": {
+            "320px": 44.4,
+            "390px": 45.8,
+            "768px": 53.6,
+            "1024px": 58.8,
+            "1440px": 67.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-375-1440-minor-second-dense",
+      "viewport_range_px": [
+        375,
+        1440
+      ],
+      "desktop_ratio": 1.125,
+      "mobile_damped_ratio": 1.085,
+      "recommended_surface": "Operate (High-density tables & IDEs)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.8494rem",
+          "min_px": 13.59,
+          "max_px": 13.59,
+          "rendered_px_by_viewport": {
+            "320px": 13.6,
+            "390px": 13.6,
+            "768px": 13.6,
+            "1024px": 13.6,
+            "1440px": 13.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.9219rem",
+          "min_px": 14.75,
+          "max_px": 14.75,
+          "rendered_px_by_viewport": {
+            "320px": 14.8,
+            "390px": 14.8,
+            "768px": 14.8,
+            "1024px": 14.8,
+            "1440px": 14.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.085rem, 1.0709rem + 0.0601vw, 1.125rem)",
+          "min_px": 17.36,
+          "max_px": 18.0,
+          "rendered_px_by_viewport": {
+            "320px": 17.4,
+            "390px": 17.4,
+            "768px": 17.6,
+            "1024px": 17.8,
+            "1440px": 18.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.1775rem, 1.1465rem + 0.1324vw, 1.2656rem)",
+          "min_px": 18.84,
+          "max_px": 20.25,
+          "rendered_px_by_viewport": {
+            "320px": 18.8,
+            "390px": 18.9,
+            "768px": 19.4,
+            "1024px": 19.7,
+            "1440px": 20.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.2775rem, 1.226rem + 0.2197vw, 1.4238rem)",
+          "min_px": 20.44,
+          "max_px": 22.78,
+          "rendered_px_by_viewport": {
+            "320px": 20.4,
+            "390px": 20.5,
+            "768px": 21.3,
+            "1024px": 21.9,
+            "1440px": 22.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.3856rem, 1.3095rem + 0.3249vw, 1.6019rem)",
+          "min_px": 22.17,
+          "max_px": 25.63,
+          "rendered_px_by_viewport": {
+            "320px": 22.2,
+            "390px": 22.2,
+            "768px": 23.4,
+            "1024px": 24.3,
+            "1440px": 25.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(1.5037rem, 1.3988rem + 0.4479vw, 1.8019rem)",
+          "min_px": 24.06,
+          "max_px": 28.83,
+          "rendered_px_by_viewport": {
+            "320px": 24.1,
+            "390px": 24.1,
+            "768px": 25.8,
+            "1024px": 27.0,
+            "1440px": 28.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-375-1440-minor-third-balanced",
+      "viewport_range_px": [
+        375,
+        1440
+      ],
+      "desktop_ratio": 1.2,
+      "mobile_damped_ratio": 1.136,
+      "recommended_surface": "Operate / Read (Standard SaaS & Docs)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.775rem",
+          "min_px": 12.4,
+          "max_px": 12.4,
+          "rendered_px_by_viewport": {
+            "320px": 12.4,
+            "390px": 12.4,
+            "768px": 12.4,
+            "1024px": 12.4,
+            "1440px": 12.4
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.88rem",
+          "min_px": 14.08,
+          "max_px": 14.08,
+          "rendered_px_by_viewport": {
+            "320px": 14.1,
+            "390px": 14.1,
+            "768px": 14.1,
+            "1024px": 14.1,
+            "1440px": 14.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.1362rem, 1.1138rem + 0.0958vw, 1.2rem)",
+          "min_px": 18.18,
+          "max_px": 19.2,
+          "rendered_px_by_viewport": {
+            "320px": 18.2,
+            "390px": 18.2,
+            "768px": 18.6,
+            "1024px": 18.8,
+            "1440px": 19.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.2906rem, 1.238rem + 0.2244vw, 1.44rem)",
+          "min_px": 20.65,
+          "max_px": 23.04,
+          "rendered_px_by_viewport": {
+            "320px": 20.6,
+            "390px": 20.7,
+            "768px": 21.5,
+            "1024px": 22.1,
+            "1440px": 23.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.4663rem, 1.374rem + 0.3934vw, 1.7281rem)",
+          "min_px": 23.46,
+          "max_px": 27.65,
+          "rendered_px_by_viewport": {
+            "320px": 23.5,
+            "390px": 23.5,
+            "768px": 25.0,
+            "1024px": 26.0,
+            "1440px": 27.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.6656rem, 1.5219rem + 0.6131vw, 2.0737rem)",
+          "min_px": 26.65,
+          "max_px": 33.18,
+          "rendered_px_by_viewport": {
+            "320px": 26.6,
+            "390px": 26.7,
+            "768px": 29.1,
+            "1024px": 30.6,
+            "1440px": 33.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(1.8919rem, 1.6819rem + 0.8958vw, 2.4881rem)",
+          "min_px": 30.27,
+          "max_px": 39.81,
+          "rendered_px_by_viewport": {
+            "320px": 30.3,
+            "390px": 30.4,
+            "768px": 33.8,
+            "1024px": 36.1,
+            "1440px": 39.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-375-1440-major-third-editorial",
+      "viewport_range_px": [
+        375,
+        1440
+      ],
+      "desktop_ratio": 1.25,
+      "mobile_damped_ratio": 1.17,
+      "recommended_surface": "Read / Persuade (Editorial & Product Marketing)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.75rem",
+          "min_px": 12.0,
+          "max_px": 12.0,
+          "rendered_px_by_viewport": {
+            "320px": 12.0,
+            "390px": 12.0,
+            "768px": 12.0,
+            "1024px": 12.0,
+            "1440px": 12.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.855rem",
+          "min_px": 13.68,
+          "max_px": 13.68,
+          "rendered_px_by_viewport": {
+            "320px": 13.7,
+            "390px": 13.7,
+            "768px": 13.7,
+            "1024px": 13.7,
+            "1440px": 13.7
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.17rem, 1.1418rem + 0.1202vw, 1.25rem)",
+          "min_px": 18.72,
+          "max_px": 20.0,
+          "rendered_px_by_viewport": {
+            "320px": 18.7,
+            "390px": 18.7,
+            "768px": 19.2,
+            "1024px": 19.5,
+            "1440px": 20.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.3687rem, 1.3005rem + 0.2911vw, 1.5625rem)",
+          "min_px": 21.9,
+          "max_px": 25.0,
+          "rendered_px_by_viewport": {
+            "320px": 21.9,
+            "390px": 21.9,
+            "768px": 23.0,
+            "1024px": 23.8,
+            "1440px": 25.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.6019rem, 1.4782rem + 0.5277vw, 1.9531rem)",
+          "min_px": 25.63,
+          "max_px": 31.25,
+          "rendered_px_by_viewport": {
+            "320px": 25.6,
+            "390px": 25.7,
+            "768px": 27.7,
+            "1024px": 29.1,
+            "1440px": 31.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.8738rem, 1.6739rem + 0.8526vw, 2.4413rem)",
+          "min_px": 29.98,
+          "max_px": 39.06,
+          "rendered_px_by_viewport": {
+            "320px": 30.0,
+            "390px": 30.1,
+            "768px": 33.3,
+            "1024px": 35.5,
+            "1440px": 39.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(2.1925rem, 1.8899rem + 1.2911vw, 3.0519rem)",
+          "min_px": 35.08,
+          "max_px": 48.83,
+          "rendered_px_by_viewport": {
+            "320px": 35.1,
+            "390px": 35.3,
+            "768px": 40.2,
+            "1024px": 43.5,
+            "1440px": 48.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-375-1440-perfect-fourth-expressive",
+      "viewport_range_px": [
+        375,
+        1440
+      ],
+      "desktop_ratio": 1.333,
+      "mobile_damped_ratio": 1.226,
+      "recommended_surface": "Persuade / Experience (Launch & Showcase)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.75rem",
+          "min_px": 12.0,
+          "max_px": 12.0,
+          "rendered_px_by_viewport": {
+            "320px": 12.0,
+            "390px": 12.0,
+            "768px": 12.0,
+            "1024px": 12.0,
+            "1440px": 12.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.8156rem",
+          "min_px": 13.05,
+          "max_px": 13.05,
+          "rendered_px_by_viewport": {
+            "320px": 13.1,
+            "390px": 13.1,
+            "768px": 13.1,
+            "1024px": 13.1,
+            "1440px": 13.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.2263rem, 1.1886rem + 0.1606vw, 1.3331rem)",
+          "min_px": 19.62,
+          "max_px": 21.33,
+          "rendered_px_by_viewport": {
+            "320px": 19.6,
+            "390px": 19.6,
+            "768px": 20.3,
+            "1024px": 20.7,
+            "1440px": 21.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.5044rem, 1.4084rem + 0.4094vw, 1.7769rem)",
+          "min_px": 24.07,
+          "max_px": 28.43,
+          "rendered_px_by_viewport": {
+            "320px": 24.1,
+            "390px": 24.1,
+            "768px": 25.7,
+            "1024px": 26.7,
+            "1440px": 28.4
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.845rem, 1.6606rem + 0.7869vw, 2.3687rem)",
+          "min_px": 29.52,
+          "max_px": 37.9,
+          "rendered_px_by_viewport": {
+            "320px": 29.5,
+            "390px": 29.6,
+            "768px": 32.6,
+            "1024px": 34.6,
+            "1440px": 37.9
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(2.2625rem, 1.9474rem + 1.3446vw, 3.1575rem)",
+          "min_px": 36.2,
+          "max_px": 50.52,
+          "rendered_px_by_viewport": {
+            "320px": 36.2,
+            "390px": 36.4,
+            "768px": 41.5,
+            "1024px": 44.9,
+            "1440px": 50.5
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(2.775rem, 2.2702rem + 2.154vw, 4.2088rem)",
+          "min_px": 44.4,
+          "max_px": 67.34,
+          "rendered_px_by_viewport": {
+            "320px": 44.4,
+            "390px": 44.7,
+            "768px": 52.9,
+            "1024px": 58.4,
+            "1440px": 67.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-390-1536-minor-second-dense",
+      "viewport_range_px": [
+        390,
+        1536
+      ],
+      "desktop_ratio": 1.125,
+      "mobile_damped_ratio": 1.085,
+      "recommended_surface": "Operate (High-density tables & IDEs)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.8494rem",
+          "min_px": 13.59,
+          "max_px": 13.59,
+          "rendered_px_by_viewport": {
+            "320px": 13.6,
+            "390px": 13.6,
+            "768px": 13.6,
+            "1024px": 13.6,
+            "1440px": 13.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.9219rem",
+          "min_px": 14.75,
+          "max_px": 14.75,
+          "rendered_px_by_viewport": {
+            "320px": 14.8,
+            "390px": 14.8,
+            "768px": 14.8,
+            "1024px": 14.8,
+            "1440px": 14.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.085rem, 1.0714rem + 0.0558vw, 1.125rem)",
+          "min_px": 17.36,
+          "max_px": 18.0,
+          "rendered_px_by_viewport": {
+            "320px": 17.4,
+            "390px": 17.4,
+            "768px": 17.6,
+            "1024px": 17.7,
+            "1440px": 17.9
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.1775rem, 1.1475rem + 0.123vw, 1.2656rem)",
+          "min_px": 18.84,
+          "max_px": 20.25,
+          "rendered_px_by_viewport": {
+            "320px": 18.8,
+            "390px": 18.8,
+            "768px": 19.3,
+            "1024px": 19.6,
+            "1440px": 20.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.2775rem, 1.2277rem + 0.2042vw, 1.4238rem)",
+          "min_px": 20.44,
+          "max_px": 22.78,
+          "rendered_px_by_viewport": {
+            "320px": 20.4,
+            "390px": 20.4,
+            "768px": 21.2,
+            "1024px": 21.7,
+            "1440px": 22.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.3856rem, 1.312rem + 0.3019vw, 1.6019rem)",
+          "min_px": 22.17,
+          "max_px": 25.63,
+          "rendered_px_by_viewport": {
+            "320px": 22.2,
+            "390px": 22.2,
+            "768px": 23.3,
+            "1024px": 24.1,
+            "1440px": 25.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(1.5037rem, 1.4023rem + 0.4162vw, 1.8019rem)",
+          "min_px": 24.06,
+          "max_px": 28.83,
+          "rendered_px_by_viewport": {
+            "320px": 24.1,
+            "390px": 24.1,
+            "768px": 25.6,
+            "1024px": 26.7,
+            "1440px": 28.4
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-390-1536-minor-third-balanced",
+      "viewport_range_px": [
+        390,
+        1536
+      ],
+      "desktop_ratio": 1.2,
+      "mobile_damped_ratio": 1.136,
+      "recommended_surface": "Operate / Read (Standard SaaS & Docs)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.775rem",
+          "min_px": 12.4,
+          "max_px": 12.4,
+          "rendered_px_by_viewport": {
+            "320px": 12.4,
+            "390px": 12.4,
+            "768px": 12.4,
+            "1024px": 12.4,
+            "1440px": 12.4
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.88rem",
+          "min_px": 14.08,
+          "max_px": 14.08,
+          "rendered_px_by_viewport": {
+            "320px": 14.1,
+            "390px": 14.1,
+            "768px": 14.1,
+            "1024px": 14.1,
+            "1440px": 14.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.1362rem, 1.1146rem + 0.089vw, 1.2rem)",
+          "min_px": 18.18,
+          "max_px": 19.2,
+          "rendered_px_by_viewport": {
+            "320px": 18.2,
+            "390px": 18.2,
+            "768px": 18.5,
+            "1024px": 18.7,
+            "1440px": 19.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.2906rem, 1.2398rem + 0.2086vw, 1.44rem)",
+          "min_px": 20.65,
+          "max_px": 23.04,
+          "rendered_px_by_viewport": {
+            "320px": 20.6,
+            "390px": 20.6,
+            "768px": 21.4,
+            "1024px": 22.0,
+            "1440px": 22.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.4663rem, 1.3771rem + 0.3656vw, 1.7281rem)",
+          "min_px": 23.46,
+          "max_px": 27.65,
+          "rendered_px_by_viewport": {
+            "320px": 23.5,
+            "390px": 23.5,
+            "768px": 24.8,
+            "1024px": 25.8,
+            "1440px": 27.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.6656rem, 1.5267rem + 0.5698vw, 2.0737rem)",
+          "min_px": 26.65,
+          "max_px": 33.18,
+          "rendered_px_by_viewport": {
+            "320px": 26.6,
+            "390px": 26.6,
+            "768px": 28.8,
+            "1024px": 30.3,
+            "1440px": 32.6
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(1.8919rem, 1.689rem + 0.8325vw, 2.4881rem)",
+          "min_px": 30.27,
+          "max_px": 39.81,
+          "rendered_px_by_viewport": {
+            "320px": 30.3,
+            "390px": 30.3,
+            "768px": 33.4,
+            "1024px": 35.5,
+            "1440px": 39.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-390-1536-major-third-editorial",
+      "viewport_range_px": [
+        390,
+        1536
+      ],
+      "desktop_ratio": 1.25,
+      "mobile_damped_ratio": 1.17,
+      "recommended_surface": "Read / Persuade (Editorial & Product Marketing)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.75rem",
+          "min_px": 12.0,
+          "max_px": 12.0,
+          "rendered_px_by_viewport": {
+            "320px": 12.0,
+            "390px": 12.0,
+            "768px": 12.0,
+            "1024px": 12.0,
+            "1440px": 12.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.855rem",
+          "min_px": 13.68,
+          "max_px": 13.68,
+          "rendered_px_by_viewport": {
+            "320px": 13.7,
+            "390px": 13.7,
+            "768px": 13.7,
+            "1024px": 13.7,
+            "1440px": 13.7
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.17rem, 1.1428rem + 0.1117vw, 1.25rem)",
+          "min_px": 18.72,
+          "max_px": 20.0,
+          "rendered_px_by_viewport": {
+            "320px": 18.7,
+            "390px": 18.7,
+            "768px": 19.1,
+            "1024px": 19.4,
+            "1440px": 19.9
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.3687rem, 1.3028rem + 0.2705vw, 1.5625rem)",
+          "min_px": 21.9,
+          "max_px": 25.0,
+          "rendered_px_by_viewport": {
+            "320px": 21.9,
+            "390px": 21.9,
+            "768px": 22.9,
+            "1024px": 23.6,
+            "1440px": 24.7
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.6019rem, 1.4823rem + 0.4904vw, 1.9531rem)",
+          "min_px": 25.63,
+          "max_px": 31.25,
+          "rendered_px_by_viewport": {
+            "320px": 25.6,
+            "390px": 25.6,
+            "768px": 27.5,
+            "1024px": 28.7,
+            "1440px": 30.8
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(1.8738rem, 1.6806rem + 0.7923vw, 2.4413rem)",
+          "min_px": 29.98,
+          "max_px": 39.06,
+          "rendered_px_by_viewport": {
+            "320px": 30.0,
+            "390px": 30.0,
+            "768px": 33.0,
+            "1024px": 35.0,
+            "1440px": 38.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(2.1925rem, 1.9rem + 1.1998vw, 3.0519rem)",
+          "min_px": 35.08,
+          "max_px": 48.83,
+          "rendered_px_by_viewport": {
+            "320px": 35.1,
+            "390px": 35.1,
+            "768px": 39.6,
+            "1024px": 42.7,
+            "1440px": 47.7
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    },
+    {
+      "id": "FLUID-390-1536-perfect-fourth-expressive",
+      "viewport_range_px": [
+        390,
+        1536
+      ],
+      "desktop_ratio": 1.333,
+      "mobile_damped_ratio": 1.226,
+      "recommended_surface": "Persuade / Experience (Launch & Showcase)",
+      "steps": {
+        "text-xs": {
+          "css_clamp": "0.75rem",
+          "min_px": 12.0,
+          "max_px": 12.0,
+          "rendered_px_by_viewport": {
+            "320px": 12.0,
+            "390px": 12.0,
+            "768px": 12.0,
+            "1024px": 12.0,
+            "1440px": 12.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-sm": {
+          "css_clamp": "0.8156rem",
+          "min_px": 13.05,
+          "max_px": 13.05,
+          "rendered_px_by_viewport": {
+            "320px": 13.1,
+            "390px": 13.1,
+            "768px": 13.1,
+            "1024px": 13.1,
+            "1440px": 13.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-base": {
+          "css_clamp": "1.0rem",
+          "min_px": 16.0,
+          "max_px": 16.0,
+          "rendered_px_by_viewport": {
+            "320px": 16.0,
+            "390px": 16.0,
+            "768px": 16.0,
+            "1024px": 16.0,
+            "1440px": 16.0
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-lg": {
+          "css_clamp": "clamp(1.2263rem, 1.1899rem + 0.1492vw, 1.3331rem)",
+          "min_px": 19.62,
+          "max_px": 21.33,
+          "rendered_px_by_viewport": {
+            "320px": 19.6,
+            "390px": 19.6,
+            "768px": 20.2,
+            "1024px": 20.6,
+            "1440px": 21.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-xl": {
+          "css_clamp": "clamp(1.5044rem, 1.4116rem + 0.3805vw, 1.7769rem)",
+          "min_px": 24.07,
+          "max_px": 28.43,
+          "rendered_px_by_viewport": {
+            "320px": 24.1,
+            "390px": 24.1,
+            "768px": 25.5,
+            "1024px": 26.5,
+            "1440px": 28.1
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-2xl": {
+          "css_clamp": "clamp(1.845rem, 1.6668rem + 0.7312vw, 2.3687rem)",
+          "min_px": 29.52,
+          "max_px": 37.9,
+          "rendered_px_by_viewport": {
+            "320px": 29.5,
+            "390px": 29.5,
+            "768px": 32.3,
+            "1024px": 34.2,
+            "1440px": 37.2
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-3xl": {
+          "css_clamp": "clamp(2.2625rem, 1.9579rem + 1.2496vw, 3.1575rem)",
+          "min_px": 36.2,
+          "max_px": 50.52,
+          "rendered_px_by_viewport": {
+            "320px": 36.2,
+            "390px": 36.2,
+            "768px": 40.9,
+            "1024px": 44.1,
+            "1440px": 49.3
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        },
+        "text-4xl": {
+          "css_clamp": "clamp(2.775rem, 2.2871rem + 2.0017vw, 4.2088rem)",
+          "min_px": 44.4,
+          "max_px": 67.34,
+          "rendered_px_by_viewport": {
+            "320px": 44.4,
+            "390px": 44.4,
+            "768px": 52.0,
+            "1024px": 57.1,
+            "1440px": 65.4
+          },
+          "wcag_1_4_4_zoom_responsive": true
+        }
+      }
+    }
+  ]
+}

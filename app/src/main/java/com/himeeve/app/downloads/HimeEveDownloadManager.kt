@@ -9,13 +9,14 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.PlaceholderDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.offline.DefaultDownloadIndex
 import androidx.media3.exoplayer.offline.DefaultDownloaderFactory
 import androidx.media3.exoplayer.offline.Download
@@ -31,6 +32,7 @@ import com.himeeve.app.models.DownloadItem
 import com.himeeve.app.models.DownloadStatus
 import com.himeeve.app.models.PublicExportState
 import com.himeeve.app.models.Source
+import com.himeeve.app.network.HimeEveHttpClient
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -52,6 +54,21 @@ object HimeEveDownloadManager {
     @Volatile private var mediaDownloadManager: DownloadManager? = null
 
     private val downloadExecutor by lazy { Executors.newFixedThreadPool(3) }
+
+    /**
+     * Tuned LoadControl for fast Time-To-First-Frame (500ms initial buffer) while keeping
+     * healthy forward buffering (12s-45s) and back-buffer (15s) for smooth seeking.
+     */
+    fun createFastLoadControl(): DefaultLoadControl = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(
+            /* minBufferMs = */ 12_000,
+            /* maxBufferMs = */ 45_000,
+            /* bufferForPlaybackMs = */ 500,
+            /* bufferForPlaybackAfterRebufferMs = */ 1_500
+        )
+        .setPrioritizeTimeOverSizeThresholds(true)
+        .setBackBuffer(15_000, true)
+        .build()
 
     @Synchronized
     private fun getDatabaseProvider(context: Context): StandaloneDatabaseProvider {
@@ -78,14 +95,10 @@ object HimeEveDownloadManager {
     fun playbackDataSourceFactory(context: Context, forceOffline: Boolean): androidx.media3.datasource.DataSource.Factory {
         val appContext = context.applicationContext
 
-        // DefaultDataSource routes local file:// and content:// URIs correctly (used by
-        // user-imported subtitle files). Its base source handles only network/other schemes.
-        // In offline mode the placeholder deliberately fails cache misses instead of silently
-        // enabling network access, while local subtitle files continue to work.
         val baseFactory: androidx.media3.datasource.DataSource.Factory = if (forceOffline) {
             PlaceholderDataSource.FACTORY
         } else {
-            hostAwareHttpFactory("HimeEve/1.4 (https://github.com/flowzyren-wq/HimeEve)", 30_000)
+            hostAwareHttpFactory(HimeEveHttpClient.APP_USER_AGENT)
         }
         val upstreamFactory = DefaultDataSource.Factory(appContext, baseFactory)
 
@@ -110,11 +123,8 @@ object HimeEveDownloadManager {
         val baseFactory: androidx.media3.datasource.DataSource.Factory = if (forceOffline) {
             PlaceholderDataSource.FACTORY
         } else {
-            DefaultHttpDataSource.Factory()
-                .setUserAgent("HimeEve/1.4 (https://github.com/flowzyren-wq/HimeEve)")
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(20_000)
-                .setReadTimeoutMs(30_000)
+            OkHttpDataSource.Factory(HimeEveHttpClient.playerClient)
+                .setUserAgent(HimeEveHttpClient.APP_USER_AGENT)
                 .setDefaultRequestProperties(
                     buildMap {
                         if (cookieHeader.isNotBlank()) put("Cookie", cookieHeader)
@@ -130,12 +140,9 @@ object HimeEveDownloadManager {
             .setUpstreamDataSourceFactory(upstreamFactory)
     }
 
-    private fun hostAwareHttpFactory(userAgent: String, readTimeoutMs: Int): androidx.media3.datasource.DataSource.Factory {
-        val rawHttpFactory = DefaultHttpDataSource.Factory()
+    private fun hostAwareHttpFactory(userAgent: String): androidx.media3.datasource.DataSource.Factory {
+        val rawHttpFactory = OkHttpDataSource.Factory(HimeEveHttpClient.playerClient)
             .setUserAgent(userAgent)
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(20_000)
-            .setReadTimeoutMs(readTimeoutMs)
         return ResolvingDataSource.Factory(rawHttpFactory) { spec ->
             val host = spec.uri.host?.lowercase().orEmpty()
             val referer = when {
@@ -158,7 +165,7 @@ object HimeEveDownloadManager {
     fun getDownloadManager(context: Context): DownloadManager {
         mediaDownloadManager?.let { return it }
         val appContext = context.applicationContext
-        val upstreamFactory = hostAwareHttpFactory("HimeEve/1.0", 60_000)
+        val upstreamFactory = hostAwareHttpFactory(HimeEveHttpClient.APP_USER_AGENT)
         val downloadCacheFactory = CacheDataSource.Factory()
             .setCache(getCache(appContext))
             .setUpstreamDataSourceFactory(upstreamFactory)
@@ -333,11 +340,8 @@ object HimeEveDownloadManager {
             val cacheDataSource = CacheDataSource.Factory()
                 .setCache(getCache(context))
                 .setUpstreamDataSourceFactory(
-                    DefaultHttpDataSource.Factory()
-                        .setUserAgent("HimeEve/1.0")
-                        .setAllowCrossProtocolRedirects(true)
-                        .setConnectTimeoutMs(20_000)
-                        .setReadTimeoutMs(60_000)
+                    OkHttpDataSource.Factory(HimeEveHttpClient.playerClient)
+                        .setUserAgent(HimeEveHttpClient.APP_USER_AGENT)
                 )
                 .setCacheWriteDataSinkFactory(null)
                 .createDataSource()

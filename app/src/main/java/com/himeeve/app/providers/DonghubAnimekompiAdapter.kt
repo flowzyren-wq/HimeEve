@@ -43,6 +43,7 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
     private val itemKeyCache = ConcurrentHashMap<Int, String>()
     private val epKeyCache = ConcurrentHashMap<Int, String>()
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+    private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -56,14 +57,14 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
     suspend fun fetchHome(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         if (page > 1) return@withContext emptyList()
         val dhDirectDef = async {
-            withTimeoutOrNull(8_000L) {
-                runCatching { fetchDonghiveDirectHome(page).take(8) }.getOrDefault(emptyList())
+            withTimeoutOrNull(4_500L) {
+                runCatching { fetchDonghiveDirectHome(page).take(6) }.getOrDefault(emptyList())
             }.orEmpty()
         }
         val akHomeDef = async {
             if (page == 0) {
-                withTimeoutOrNull(8_000L) {
-                    runCatching { fetchAnimekompiHome().take(8) }.getOrDefault(emptyList())
+                withTimeoutOrNull(4_500L) {
+                    runCatching { fetchAnimekompiHome().take(6) }.getOrDefault(emptyList())
                 }.orEmpty()
             } else emptyList()
         }
@@ -76,26 +77,31 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
+        val cacheKey = clean.lowercase()
+        searchCache.get(cacheKey)?.let { return@withContext it }
+
         val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
 
         val dhDirectDef = async {
-            withTimeoutOrNull(8_000L) {
+            withTimeoutOrNull(4_500L) {
                 runCatching { searchDonghiveDirect(clean) }.getOrDefault(emptyList())
             }.orEmpty()
         }
         val akSearchDef = async {
-            withTimeoutOrNull(8_000L) {
+            withTimeoutOrNull(4_500L) {
                 runCatching { searchAnimekompi(enc) }.getOrDefault(emptyList())
             }.orEmpty()
         }
-        val candidates = (dhDirectDef.await().take(6) + akSearchDef.await().take(5)).distinctBy { it.id }
-        filterPlayable(candidates)
+        val candidates = (dhDirectDef.await().take(4) + akSearchDef.await().take(4)).distinctBy { it.id }.take(6)
+        val verified = filterPlayable(candidates)
+        if (verified.isNotEmpty()) searchCache.put(cacheKey, verified)
+        verified
     }
 
     private suspend fun filterPlayable(candidates: List<Movie>): List<Movie> = coroutineScope {
         candidates.map { item ->
             async {
-                val resolved = withTimeoutOrNull(8_000L) {
+                val resolved = withTimeoutOrNull(4_500L) {
                     runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
                 }.orEmpty()
                 if (resolved.isNotEmpty()) {
@@ -211,24 +217,26 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
                 val poster = Regex("""og:image"\s+content="([^"]+)"""", RegexOption.IGNORE_CASE)
                     .find(html)?.groupValues?.getOrNull(1).orEmpty()
                 val epLinks = Regex("""href="(https://donghive\.vip/[^"]*episode[^"]*)"[^>]*>""", RegexOption.IGNORE_CASE)
-                    .findAll(html).map { it.groupValues[1] }.distinct().take(18).toList()
+                    .findAll(html).map { it.groupValues[1] }.distinct().take(30).toList()
                 val targetUrls = if (epLinks.isNotEmpty()) epLinks else listOf(pageUrl)
                 val rawEps = targetUrls.mapIndexed { idx, epUrl ->
                     val epId = ID_MIN + 500_000 + (abs("dh_ep:$epUrl".hashCode()) % 450_000)
                     epKeyCache[epId] = "dh_ep:$epUrl"
                     Episode(id = epId, title = "Episode ${idx + 1}", image = poster, sources = emptyList())
                 }
-                val enriched = coroutineScope {
-                    rawEps.take(8).map { ep -> async { ep.copy(sources = resolveEpisode(ep.id)) } }.awaitAll()
-                }.filter { it.sources.isNotEmpty() }
-                if (enriched.isEmpty()) emptyList() else listOf(Season(1, "Episode (Donghub Sub Indo)", enriched))
+                if (rawEps.isEmpty()) return@runCatching emptyList()
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
+                val updated = rawEps.mapIndexed { idx, ep ->
+                    if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+                }
+                listOf(Season(1, "Episode (Donghub Sub Indo)", updated))
             }.getOrDefault(emptyList())
         }
 
         if (key.startsWith("ak:")) {
             val slug = key.removePrefix("ak:")
             return@withContext runCatching {
-                val raw = executeRequest("$SANKA_BASE/animekompi/detail/$slug")
+                val raw = executeRequestFast("$SANKA_BASE/animekompi/detail/$slug")
                 val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
                 val poster = data.optString("image", data.optString("poster", "")).trim()
                 val eps = data.optJSONArray("episodes") ?: data.optJSONArray("episodeList") ?: JSONArray()
@@ -247,10 +255,12 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
                         )
                     )
                 }
-                val enriched = coroutineScope {
-                    rawEps.take(10).map { ep -> async { ep.copy(sources = resolveEpisode(ep.id)) } }.awaitAll()
-                }.filter { it.sources.isNotEmpty() }
-                if (enriched.isEmpty()) emptyList() else listOf(Season(1, "Episode (Animekompi Sub Indo)", enriched))
+                if (rawEps.isEmpty()) return@runCatching emptyList()
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
+                val updated = rawEps.mapIndexed { idx, ep ->
+                    if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+                }
+                listOf(Season(1, "Episode (Animekompi Sub Indo)", updated))
             }.getOrDefault(emptyList())
         }
         emptyList()
@@ -274,7 +284,7 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
             key.startsWith("ak:") -> {
                 val slug = key.removePrefix("ak:")
                 runCatching {
-                    val raw = executeRequest("$SANKA_BASE/animekompi/detail/$slug")
+                    val raw = executeRequestFast("$SANKA_BASE/animekompi/detail/$slug")
                     val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
                     val eps = data.optJSONArray("episodes") ?: data.optJSONArray("episodeList") ?: return@runCatching emptyList()
                     val epSlug = eps.optJSONObject(0)?.optString("slug", "")?.trim().orEmpty()
@@ -299,48 +309,64 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
         return found
     }
 
-    private fun resolveDonghivePage(pageUrl: String): List<Source> = runCatching {
+    private suspend fun resolveDonghivePage(pageUrl: String): List<Source> = runCatching {
         val html = executeDirectGet(pageUrl)
-        val out = mutableListOf<Source>()
+        val okIds = Regex("""ok\.ru/videoembed/(\d+)""", RegexOption.IGNORE_CASE)
+            .findAll(html).map { it.groupValues[1] }.distinct().take(2).toList()
+        val dmIds = Regex("""dailymotion\.com/(?:embed/video/|player/[^"'\s]+\?video=)([a-z0-9]+)""", RegexOption.IGNORE_CASE)
+            .findAll(html).map { it.groupValues[1] }.distinct().take(2).toList()
 
-        val okMatches = Regex("""ok\.ru/videoembed/(\d+)""", RegexOption.IGNORE_CASE).findAll(html)
-        for (m in okMatches) {
-            out.addAll(resolveOkRuEmbed("https://ok.ru/videoembed/${m.groupValues[1]}"))
-            if (out.isNotEmpty()) break
-        }
-        if (out.isEmpty()) {
-            val dmMatches = Regex("""dailymotion\.com/(?:embed/video/|player/[^"'\s]+\?video=)([a-z0-9]+)""", RegexOption.IGNORE_CASE)
-                .findAll(html)
-            for (m in dmMatches) {
-                resolveDailymotionHls(m.groupValues[1])?.let { out.add(it) }
-                if (out.isNotEmpty()) break
+        withTimeoutOrNull(3_500L) {
+            coroutineScope {
+                val okJobs = okIds.map { id ->
+                    async { runCatching { resolveOkRuEmbed("https://ok.ru/videoembed/$id") }.getOrDefault(emptyList()) }
+                }
+                val dmJobs = dmIds.map { id ->
+                    async { listOfNotNull(runCatching { resolveDailymotionHls(id) }.getOrNull()) }
+                }
+                (okJobs + dmJobs).awaitAll().flatten()
+                    .distinctBy { it.url }
+                    .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                    .mapIndexed { idx, s -> s.copy(id = idx + 1) }
             }
-        }
-        out.distinctBy { it.url }.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+        }.orEmpty()
     }.getOrDefault(emptyList())
 
     private suspend fun resolveAnimekompiEpisode(epSlug: String): List<Source> = runCatching {
-        val raw = executeRequest("$SANKA_BASE/animekompi/episode/$epSlug")
+        val raw = executeRequestFast("$SANKA_BASE/animekompi/episode/$epSlug")
         val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
         val mirrors = data.optJSONArray("mirrors") ?: JSONArray()
-        val out = mutableListOf<Source>()
-        for (i in 0 until mirrors.length()) {
-            val m = mirrors.optJSONObject(i) ?: continue
-            val u = m.optString("url", "").trim()
-            val okId = Regex("""[?&]ok=(\d+)""").find(u)?.groupValues?.getOrNull(1)
-                ?: Regex("""ok\.ru/videoembed/(\d+)""").find(u)?.groupValues?.getOrNull(1)
-            if (!okId.isNullOrBlank()) {
-                out.addAll(resolveOkRuEmbed("https://ok.ru/videoembed/$okId"))
+        val mirrorUrls = buildList {
+            for (i in 0 until mirrors.length()) {
+                val u = mirrors.optJSONObject(i)?.optString("url", "")?.trim().orEmpty()
+                if (u.isNotBlank()) add(u)
             }
-            val dmId = Regex("""dailymotion\.com/(?:embed/video/|player/[^"'\s]+\?video=)([a-z0-9]+)""", RegexOption.IGNORE_CASE)
-                .find(u)?.groupValues?.getOrNull(1)
-                ?: Regex("""[?&]url=(k[a-zA-Z0-9]+)""").find(u)?.groupValues?.getOrNull(1)
-            if (!dmId.isNullOrBlank() && out.isEmpty()) {
-                resolveDailymotionHls(dmId)?.let { out.add(it) }
+        }.take(4)
+
+        withTimeoutOrNull(3_500L) {
+            coroutineScope {
+                mirrorUrls.map { u ->
+                    async {
+                        val out = mutableListOf<Source>()
+                        val okId = Regex("""[?&]ok=(\d+)""").find(u)?.groupValues?.getOrNull(1)
+                            ?: Regex("""ok\.ru/videoembed/(\d+)""").find(u)?.groupValues?.getOrNull(1)
+                        if (!okId.isNullOrBlank()) {
+                            out.addAll(resolveOkRuEmbed("https://ok.ru/videoembed/$okId"))
+                        }
+                        val dmId = Regex("""dailymotion\.com/(?:embed/video/|player/[^"'\s]+\?video=)([a-z0-9]+)""", RegexOption.IGNORE_CASE)
+                            .find(u)?.groupValues?.getOrNull(1)
+                            ?: Regex("""[?&]url=(k[a-zA-Z0-9]+)""").find(u)?.groupValues?.getOrNull(1)
+                        if (!dmId.isNullOrBlank() && out.isEmpty()) {
+                            resolveDailymotionHls(dmId)?.let { out.add(it) }
+                        }
+                        out
+                    }
+                }.awaitAll().flatten()
+                    .distinctBy { it.url }
+                    .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                    .mapIndexed { idx, s -> s.copy(id = idx + 1) }
             }
-            if (out.isNotEmpty()) break
-        }
-        out.distinctBy { it.url }.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+        }.orEmpty()
     }.getOrDefault(emptyList())
 
     private fun resolveDailymotionHls(videoId: String): Source? = runCatching {
@@ -348,7 +374,7 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
             .url("https://www.dailymotion.com/player/metadata/video/$videoId")
             .header("User-Agent", "Mozilla/5.0")
             .build()
-        client.newCall(req).execute().use { res ->
+        fastClient.newCall(req).execute().use { res ->
             if (!res.isSuccessful) return@runCatching null
             val json = JSONObject(res.body?.string().orEmpty())
             val hls = json.optJSONObject("qualities")?.optJSONArray("auto")?.optJSONObject(0)?.optString("url").orEmpty()
@@ -361,7 +387,7 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
             .url(embedUrl)
             .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36")
             .build()
-        val html = client.newCall(req).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
+        val html = fastClient.newCall(req).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
             .replace("\\u0026", "&").replace("\\u003d", "=").replace("\\/", "/").replace("&amp;", "&")
         val out = mutableListOf<Source>()
         Regex("""https://[^"'\s\\]*vkuser\.net/\?[^"'\s\\]+type=3[^"'\s\\]*""").find(html)?.value?.let {
@@ -378,7 +404,7 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
             .url(url)
             .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36")
             .build()
-        client.newCall(req).execute().use { res ->
+        fastClient.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw RuntimeException("HTTP ${res.code}")
             return res.body?.string().orEmpty()
         }

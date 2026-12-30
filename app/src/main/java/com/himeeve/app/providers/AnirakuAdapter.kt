@@ -39,6 +39,7 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
     private val slugCache = ConcurrentHashMap<Int, String>() // "otaku:<slug>" or "gg:<path>"
     private val epSlugCache = ConcurrentHashMap<Int, String>()
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+    private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -53,9 +54,9 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         val p = page + 1
         val otakuDef = async {
             runCatching {
-                val ongoing = parseOtakuList(executeRequest("$OTAKU_BASE/ongoing-anime?page=$p")).take(8)
-                val complete = parseOtakuList(executeRequest("$OTAKU_BASE/complete-anime?page=$p")).take(8)
-                ongoing + complete
+                val ongoingDef = async { parseOtakuList(executeRequestFast("$OTAKU_BASE/ongoing-anime?page=$p")).take(8) }
+                val completeDef = async { parseOtakuList(executeRequestFast("$OTAKU_BASE/complete-anime?page=$p")).take(8) }
+                ongoingDef.await() + completeDef.await()
             }.getOrDefault(emptyList())
         }
         val eggDef = async {
@@ -69,38 +70,50 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
+        val cacheKey = clean.lowercase()
+        searchCache.get(cacheKey)?.let { return@withContext it }
+
         val otakuQueries = buildSearchAliases(clean)
         val ggSlugs = buildAnimeGGDirectSlugs(clean)
 
         val otakuDef = async {
-            withTimeoutOrNull(10_000L) {
-                otakuQueries.flatMap { q ->
-                    val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-                    runCatching { parseOtakuList(executeRequest("$OTAKU_BASE/search/$enc")) }.getOrDefault(emptyList())
-                }.distinctBy { it.id }
+            withTimeoutOrNull(4_500L) {
+                coroutineScope {
+                    otakuQueries.map { q ->
+                        async {
+                            val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+                            runCatching { parseOtakuList(executeRequestFast("$OTAKU_BASE/search/$enc")) }.getOrDefault(emptyList())
+                        }
+                    }.awaitAll().flatten().distinctBy { it.id }
+                }
             }.orEmpty()
         }
         val ggSearchDef = async {
-            withTimeoutOrNull(10_000L) {
-                otakuQueries.take(2).flatMap { q ->
-                    runCatching { searchAnimeGG(q) }.getOrDefault(emptyList())
-                }.distinctBy { it.id }
+            withTimeoutOrNull(4_500L) {
+                coroutineScope {
+                    otakuQueries.take(2).map { q ->
+                        async { runCatching { searchAnimeGG(q) }.getOrDefault(emptyList()) }
+                    }.awaitAll().flatten().distinctBy { it.id }
+                }
             }.orEmpty()
         }
         val ggDirectDef = async {
-            withTimeoutOrNull(10_000L) {
-                ggSlugs.mapNotNull { slugPath ->
-                    runCatching { fetchAnimeGGSeriesByPath(slugPath) }.getOrNull()
+            withTimeoutOrNull(4_000L) {
+                coroutineScope {
+                    ggSlugs.map { slugPath ->
+                        async { runCatching { fetchAnimeGGSeriesByPath(slugPath) }.getOrNull() }
+                    }.awaitAll().filterNotNull()
                 }
             }.orEmpty()
         }
 
-        val candidates = (ggDirectDef.await() + otakuDef.await().take(6) + ggSearchDef.await().take(6))
+        val candidates = (ggDirectDef.await() + otakuDef.await().take(4) + ggSearchDef.await().take(4))
             .distinctBy { it.id }
-        coroutineScope {
+            .take(6)
+        val verified = coroutineScope {
             candidates.map { item ->
                 async {
-                    val resolved = withTimeoutOrNull(12_000L) {
+                    val resolved = withTimeoutOrNull(4_500L) {
                         runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (resolved.isNotEmpty()) {
@@ -109,6 +122,8 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
                 }
             }.awaitAll().filterNotNull()
         }
+        if (verified.isNotEmpty()) searchCache.put(cacheKey, verified)
+        verified
     }
 
     private fun buildSearchAliases(query: String): List<String> {
@@ -308,7 +323,7 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         if (key.startsWith("otaku:")) {
             val animeId = key.removePrefix("otaku:")
             return@withContext runCatching {
-                val raw = executeRequest("$OTAKU_BASE/anime/$animeId")
+                val raw = executeRequestFast("$OTAKU_BASE/anime/$animeId")
                 val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
                 val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
                 val poster = data.optString("poster", "").trim()
@@ -327,12 +342,12 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
                         )
                     )
                 }
-                val enriched = coroutineScope {
-                    rawEps.take(12).map { ep ->
-                        async { ep.copy(sources = resolveEpisode(ep.id)) }
-                    }.awaitAll()
-                }.filter { it.sources.isNotEmpty() }
-                if (enriched.isEmpty()) emptyList() else listOf(Season(1, "Episode (Aniraku Sub Indo)", enriched))
+                if (rawEps.isEmpty()) return@runCatching emptyList()
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
+                val updated = rawEps.mapIndexed { idx, ep ->
+                    if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+                }
+                listOf(Season(1, "Episode (Aniraku Sub Indo)", updated))
             }.getOrDefault(emptyList())
         }
 
@@ -357,14 +372,14 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
                             sources = emptyList()
                         )
                     )
-                    if (rawEps.size >= 24) break
+                    if (rawEps.size >= 40) break
                 }
-                val enriched = coroutineScope {
-                    rawEps.take(10).map { ep ->
-                        async { ep.copy(sources = resolveEpisode(ep.id)) }
-                    }.awaitAll()
-                }.filter { it.sources.isNotEmpty() }
-                if (enriched.isEmpty()) emptyList() else listOf(Season(1, "Episodes (Aniraku AnimeGG)", enriched))
+                if (rawEps.isEmpty()) return@runCatching emptyList()
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
+                val updated = rawEps.mapIndexed { idx, ep ->
+                    if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+                }
+                listOf(Season(1, "Episodes (Aniraku AnimeGG)", updated))
             }.getOrDefault(emptyList())
         }
         emptyList()
@@ -379,7 +394,7 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         if (key.startsWith("otaku:")) {
             val animeId = key.removePrefix("otaku:")
             return@withContext runCatching {
-                val raw = executeRequest("$OTAKU_BASE/anime/$animeId")
+                val raw = executeRequestFast("$OTAKU_BASE/anime/$animeId")
                 val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
                 val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
                 if (epArr.length() == 0) return@runCatching emptyList()
@@ -424,11 +439,11 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
     }
 
     private suspend fun resolveOtakudesuEpisode(epId: String): List<Source> = runCatching {
-        val raw = executeRequest("$OTAKU_BASE/episode/$epId")
+        val raw = executeRequestFast("$OTAKU_BASE/episode/$epId")
         val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
         val dlObj = data.optJSONObject("downloadUrl") ?: return@runCatching emptyList()
         val qualities = dlObj.optJSONArray("qualities") ?: return@runCatching emptyList()
-        val out = mutableListOf<Source>()
+        val candidates = mutableListOf<Pair<String, String>>()
         for (qIdx in 0 until qualities.length()) {
             val qObj = qualities.optJSONObject(qIdx) ?: continue
             val qLabel = qObj.optString("title", "720p").trim()
@@ -438,32 +453,43 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
                 val titleLower = uObj.optString("title", "").lowercase()
                 val rawHref = uObj.optString("url", "").trim()
                 if (!titleLower.contains("pdrain") && !titleLower.contains("pixeldrain")) continue
-                val direct = resolvePixeldrainApiUrl(rawHref) ?: continue
-                if (checkReachable(direct)) {
-                    out.add(Source(out.size + 1, "Aniraku Pixeldrain $qLabel", "mp4", direct))
-                }
+                if (rawHref.isNotBlank()) candidates.add(qLabel to rawHref)
             }
-            if (out.size >= 2) break
         }
-        out.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+        withTimeoutOrNull(3_500L) {
+            coroutineScope {
+                candidates.take(3).mapIndexed { idx, (qLabel, rawHref) ->
+                    async {
+                        val direct = resolvePixeldrainApiUrl(rawHref) ?: return@async null
+                        if (SeasonsRepository.isDirectPlayableVideoUrl(direct) && checkReachable(direct)) {
+                            Source(idx + 1, "Aniraku Pixeldrain $qLabel", "mp4", direct)
+                        } else null
+                    }
+                }.awaitAll().filterNotNull()
+            }
+        }.orEmpty()
     }.getOrDefault(emptyList())
 
-    private fun resolveAnimeGGEpisode(epPath: String): List<Source> = runCatching {
+    private suspend fun resolveAnimeGGEpisode(epPath: String): List<Source> = runCatching {
         val html = executeAnimeGGGet("$ANIMEGG_BASE$epPath")
         val embeds = Regex("""/embed/(\d+)""").findAll(html).map { "$ANIMEGG_BASE/embed/${it.groupValues[1]}" }.distinct().take(2).toList()
-        val out = mutableListOf<Source>()
-        for (emb in embeds) {
-            val embHtml = runCatching { executeAnimeGGGet(emb, referer = "$ANIMEGG_BASE$epPath") }.getOrNull() ?: continue
-            val plays = Regex("""/play/\d+/video\.mp4[^"'\s<>]*""").findAll(embHtml)
-                .map { "$ANIMEGG_BASE${it.value}" }
-                .toList()
-            val bestPlay = plays.lastOrNull() ?: continue
-            val finalUrl = resolveRedirectedMp4(bestPlay) ?: continue
-            if (SeasonsRepository.isDirectPlayableVideoUrl(finalUrl)) {
-                out.add(Source(out.size + 1, "Aniraku HD MP4", "mp4", finalUrl))
+        withTimeoutOrNull(3_500L) {
+            coroutineScope {
+                embeds.mapIndexed { idx, emb ->
+                    async {
+                        val embHtml = runCatching { executeAnimeGGGet(emb, referer = "$ANIMEGG_BASE$epPath") }.getOrNull() ?: return@async null
+                        val plays = Regex("""/play/\d+/video\.mp4[^"'\s<>]*""").findAll(embHtml)
+                            .map { "$ANIMEGG_BASE${it.value}" }
+                            .toList()
+                        val bestPlay = plays.lastOrNull() ?: return@async null
+                        val finalUrl = resolveRedirectedMp4(bestPlay) ?: return@async null
+                        if (SeasonsRepository.isDirectPlayableVideoUrl(finalUrl)) {
+                            Source(idx + 1, "Aniraku HD MP4", "mp4", finalUrl)
+                        } else null
+                    }
+                }.awaitAll().filterNotNull()
             }
-        }
-        out
+        }.orEmpty()
     }.getOrDefault(emptyList())
 
     private fun resolvePixeldrainApiUrl(rawHref: String): String? {
@@ -471,7 +497,7 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
             .find(rawHref)?.groupValues?.getOrNull(1)?.let { return "https://pixeldrain.com/api/file/$it" }
         val req = Request.Builder().url(rawHref).header("User-Agent", "Mozilla/5.0").build()
         return runCatching {
-            client.newCall(req).execute().use { res ->
+            fastClient.newCall(req).execute().use { res ->
                 val fin = res.request.url.toString()
                 Regex("""pixeldrain\.com/(?:u|api/file)/([a-zA-Z0-9]+)""", RegexOption.IGNORE_CASE)
                     .find(fin)?.groupValues?.getOrNull(1)?.let { "https://pixeldrain.com/api/file/$it" }
@@ -486,14 +512,14 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
             .header("Referer", "$ANIMEGG_BASE/")
             .header("Range", "bytes=0-1023")
             .build()
-        client.newCall(req).execute().use { res ->
+        fastClient.newCall(req).execute().use { res ->
             if (res.code == 200 || res.code == 206) res.request.url.toString() else null
         }
     }.getOrNull()
 
     private fun checkReachable(url: String): Boolean = runCatching {
         val req = Request.Builder().url(url).head().header("User-Agent", "Mozilla/5.0").build()
-        client.newCall(req).execute().use { res -> res.code in 200..299 }
+        fastClient.newCall(req).execute().use { res -> res.code in 200..299 }
     }.getOrDefault(false)
 
     private fun executeAnimeGGGet(url: String, referer: String = "$ANIMEGG_BASE/"): String {
@@ -502,7 +528,7 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
             .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36")
             .header("Referer", referer)
             .build()
-        client.newCall(req).execute().use { res ->
+        fastClient.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw RuntimeException("HTTP ${res.code}")
             return res.body?.string().orEmpty()
         }
