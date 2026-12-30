@@ -3,10 +3,11 @@ name: Build HimeEve APK
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-debug:
@@ -137,3 +138,21 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          RELEASE_APK="HimeEve-${TAG}-release-signed.apk"
+          cp "$APK_FILE" "$RELEASE_APK"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RELEASE_APK" --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" "$RELEASE_APK" \
+              --repo "${{ github.repository }}" \
+              --title "HimeEve ${TAG}" \
+              --notes "Build rilis resmi HimeEve ${TAG} (Signed APK, Native Google Sign-In, Auto-Landscape Player, Poster 2:3 & Provider Verified)."
+          fi
