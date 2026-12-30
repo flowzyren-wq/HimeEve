@@ -82,7 +82,14 @@ class MovieRepository : BaseRepository() {
             }
 
             items.filter { VidPrimeAdapter.ownsId(it.id) }.forEach { VidPrimeAdapter.remember(it) }
-            val deduped = ContentDeduplicator.deduplicate(items.filter { it.id > 0 && it.title.isNotBlank() && it.hasPlayableStream })
+            val deduped = ContentDeduplicator.deduplicate(
+                items.filter {
+                    it.id > 0 &&
+                        it.title.isNotBlank() &&
+                        it.hasPlayableStream &&
+                        com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description)
+                }
+            )
 
             when (filterType) {
                 FilterType.BY_YEAR -> deduped.sortedByDescending { it.year }

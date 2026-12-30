@@ -33,29 +33,31 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        runCatching {
-            CuratedCatalogAdapter.warmFromLocal(applicationContext)
-            IptvOrgAdapter.warmFromLocal(applicationContext)
-            ProviderRegistry.warmCache(applicationContext)
-        }
 
         setContent {
             var availableUpdate by remember { mutableStateOf<AppReleaseInfo?>(null) }
             var manifestSyncEpoch by remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
             LaunchedEffect(Unit) {
-                runCatching {
-                    CuratedCatalogAdapter.syncRemoteIfStale(applicationContext)
-                    IptvOrgAdapter.syncRemoteIfStale(applicationContext)
-                    val synced = ProviderRegistry.autoSyncIfStale(applicationContext)
-                    ProviderRegistry.warmCache(applicationContext)
-                    if ((synced.getOrNull() ?: 0) > 0) {
-                        manifestSyncEpoch++
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        CuratedCatalogAdapter.warmFromLocal(applicationContext)
+                        IptvOrgAdapter.warmFromLocal(applicationContext)
+                        ProviderRegistry.warmCache(applicationContext)
+                    }
+                    runCatching {
+                        CuratedCatalogAdapter.syncRemoteIfStale(applicationContext)
+                        IptvOrgAdapter.syncRemoteIfStale(applicationContext)
+                        val synced = ProviderRegistry.autoSyncIfStale(applicationContext)
+                        ProviderRegistry.warmCache(applicationContext)
+                        if ((synced.getOrNull() ?: 0) > 0) {
+                            manifestSyncEpoch++
+                        }
                     }
                 }
                 val currentVersion = runCatching {
                     packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-                }.getOrDefault("1.0.0")
+                }.getOrDefault("1.7.2")
                 val info = AppUpdateChecker.checkLatest(currentVersion)
                 if (info?.isNewer == true) {
                     availableUpdate = info
