@@ -1,0 +1,76 @@
+package com.himeeve.app.utils
+
+import com.himeeve.app.models.Movie
+import com.himeeve.app.repository.SeasonsRepository
+
+/**
+ * Strict domain filter preventing non-streaming junk (AI/tech reviews, tutorials,
+ * gaming gameplay, podcasts, music albums, NASA clips, reaction videos) from entering
+ * HimeEve's Anime, Film, and Tokusatsu catalog or search results.
+ */
+object StreamingContentFilter {
+
+    private val BLOCKED_TITLE_REGEX = Regex(
+        pattern = listOf(
+            "kimi\\s*ai",
+            "kimi\\s*k\\d",
+            "k3\\.1\\s*pro",
+            "chatgpt",
+            "openai",
+            "claude\\s*(ai|3|4|sonnet|opus)",
+            "gemini\\s*(pro|ultra|flash|ai)",
+            "\\bllm\\b",
+            "benchmark",
+            "smartwatch",
+            "ring\\s*air",
+            "unboxing",
+            "toy\\s*review",
+            "henshin\\s*belt",
+            "\\bdx\\b",
+            "nintendo\\s*64",
+            "game\\s*boy",
+            "gameplay",
+            "walkthrough",
+            "roblox",
+            "minecraft",
+            "pen\\s*&\\s*paper",
+            "\\bfanfic\\b",
+            "full\\s*album",
+            "\\bsoundtrack\\b",
+            "\\bamv\\b",
+            "\\bost\\b",
+            "l'analyse",
+            "evolution\\s+of",
+            "countdown\\s+timer",
+            "blender\\s+and\\s+unreal",
+            "character\\s+creation\\s+workflow",
+            "\\btutorial\\b",
+            "\\bpodcast\\b",
+            "\\bwebinar\\b",
+            "\\breaction\\b",
+            "\\bvlog\\b",
+            "\\bshorts\\b",
+            "\\btiktok\\b",
+            "alur\\s+cerita",
+            "\\bnasa\\b",
+            "voyager:\\s*",
+            "\\bspacex\\b",
+            "\\barchive\\.org\\b"
+        ).joinToString("|"),
+        option = RegexOption.IGNORE_CASE
+    )
+
+    fun isValidStreamingEntry(title: String, description: String = ""): Boolean {
+        val cleanTitle = title.trim()
+        if (cleanTitle.length < 2) return false
+        if (BLOCKED_TITLE_REGEX.containsMatchIn(cleanTitle)) return false
+        if (description.isNotBlank() && description.contains("archive.org", ignoreCase = true)) return false
+        return true
+    }
+
+    fun isValidStreamingMovie(movie: Movie): Boolean {
+        if (!isValidStreamingEntry(movie.title, movie.description)) return false
+        if (!movie.hasPlayableStream) return false
+        return movie.sources.orEmpty().any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+    }
+}

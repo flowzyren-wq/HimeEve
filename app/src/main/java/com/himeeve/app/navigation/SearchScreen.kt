@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -102,7 +103,10 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
     val filteredResults = remember(state.searchResults, selectedType, selectedGenreId, state.genres) {
         val selectedGenreTitle = state.genres.firstOrNull { it.id == selectedGenreId }?.title.orEmpty().lowercase()
         state.searchResults
-            .filter { it.hasPlayableStream }
+            .filter {
+                it.hasPlayableStream &&
+                    com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description)
+            }
             .filter { poster ->
                 val matchesType = when (selectedType) {
                     "Movies" -> poster.isMovie()
@@ -364,11 +368,11 @@ private fun SearchPosterCard(poster: Poster, isInWatchlist: Boolean, onClick: ()
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth().height(225.dp).background(HimeEveSurfaceSoft)
+                modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(HimeEveSurfaceSoft)
             ) {
                 com.himeeve.app.ui.components.HimeEvePoster(
                     title = poster.title,
-                    posterUrl = poster.image.ifEmpty { poster.cover },
+                    posterUrl = poster.image,
                     year = poster.year,
                     category = poster.genres.firstOrNull()?.title.orEmpty(),
                     type = poster.type,

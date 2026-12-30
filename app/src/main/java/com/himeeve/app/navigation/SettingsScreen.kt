@@ -85,7 +85,9 @@ fun SettingsScreen(
     var autoNext by remember { mutableStateOf(AppSettingsManager.isAutoNextEnabled(context)) }
     var preferredQuality by remember { mutableStateOf(AppSettingsManager.getPreferredQuality(context)) }
     var showQualityDialog by remember { mutableStateOf(false) }
-    val providerCount = remember { ProviderRegistry.loadAll(context).count { !it.disabled } }
+    val providerCount = remember {
+        runCatching { ProviderRegistry.loadAll(context).count { !it.disabled } }.getOrDefault(0)
+    }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
             .getOrDefault("1.7.1")
@@ -163,6 +165,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable {
                             runCatching { context.cacheDir.deleteRecursively() }
+                            runCatching { ProviderRegistry.resetHealth(context) }
                             movieViewModel.retryCatalog()
                             Toast.makeText(context, "Cache dibersihkan & katalog dimuat ulang", Toast.LENGTH_SHORT).show()
                         }.padding(horizontal = 16.dp, vertical = 14.dp),

@@ -645,7 +645,7 @@ fun LoginScreen(navController: NavHostController) {
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Secondary Google pill button (Firebase OAuthProvider)
+                    // Secondary Google pill button (Native Android Credential Manager Picker)
                     OutlinedButton(
                         enabled = !isLoading && !isSendingOtp,
                         onClick = {

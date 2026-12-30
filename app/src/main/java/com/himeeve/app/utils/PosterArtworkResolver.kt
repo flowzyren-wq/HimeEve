@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -38,13 +40,13 @@ object PosterArtworkResolver {
     private val missCache = ConcurrentHashMap<String, Boolean>()
 
     private val LOW_QUALITY_THUMB_REGEX = Regex(
-        pattern = "(archive\\.org/services/img|__ia_thumb|\\.webm\\.jpg|\\.ogv\\.jpg|startup_screen|_thumb\\.jpg\\?.*video|tile\\.loc\\.gov/storage-services/.*\\.gif$)",
+        pattern = "(archive\\.org/services/img|__ia_thumb|\\.webm\\.jpg|\\.ogv\\.jpg|startup_screen|_thumb\\.jpg\\?.*video|tile\\.loc\\.gov/storage-services/.*\\.gif$|dmcdn\\.net/|/lazy-static/thumbnails/|/static/thumbnails/|animegg-logo)",
         option = RegexOption.IGNORE_CASE
     )
 
     /**
      * Returns true when a URL is known to be a raw video-frame screenshot, animated GIF,
-     * or auto-generated placeholder thumbnail rather than a portrait movie/anime poster.
+     * site logo, or auto-generated placeholder thumbnail rather than an official portrait poster.
      */
     fun isLowQualityVideoThumbnail(url: String?): Boolean {
         if (url.isNullOrBlank()) return true
@@ -64,8 +66,9 @@ object PosterArtworkResolver {
     }
 
     /**
-     * Attempts to resolve an official portrait poster matching [title] and [year] strictly.
-     * Order: Kitsu (for anime) -> TVmaze (for series/tokusatsu) -> Cinemeta (movies) -> Wikipedia summary.
+     * Attempts to resolve an official vertical portrait poster matching [title] and [year] strictly.
+     * Order: AniList -> Jikan (MAL) -> Kitsu (anime), TVMaze -> AniList -> Jikan (tokusatsu/series),
+     * Cinemeta -> AniList -> Jikan -> Wikipedia (films).
      */
     suspend fun resolveOfficialPoster(
         title: String,
@@ -73,18 +76,37 @@ object PosterArtworkResolver {
         category: String = "",
         type: String = "movie"
     ): ResolvedArtwork? = withContext(Dispatchers.IO) {
-        val cleanTitle = cleanSearchTitle(title)
-        if (cleanTitle.length < 2) return@withContext null
-        val key = cacheKey(cleanTitle, year)
+        val variants = extractTitleVariants(title)
+        if (variants.isEmpty()) return@withContext null
+        val key = cacheKey(variants.first(), year)
         cache[key]?.let { return@withContext it }
         if (missCache.containsKey(key)) return@withContext null
 
         val cat = category.lowercase()
-        val resolved: ResolvedArtwork? =
-            (if (cat.contains("anime") || cat.contains("animasi")) resolveFromKitsu(cleanTitle, year) ?: resolveFromJikan(cleanTitle, year) else null)
-                ?: (if (type == "serie" || cat.contains("tokusatsu")) resolveFromTvMaze(cleanTitle, year) else null)
-                ?: resolveFromCinemeta(cleanTitle, year)
-                ?: resolveFromWikipedia(cleanTitle)
+        var resolved: ResolvedArtwork? = null
+        for (variant in variants) {
+            resolved = when {
+                cat.contains("anime") || cat.contains("animasi") ->
+                    resolveFromAniList(variant, year)
+                        ?: resolveFromJikan(variant, year)
+                        ?: resolveFromKitsu(variant, year)
+                        ?: resolveFromCinemeta(variant, year)
+                cat.contains("tokusatsu") || type == "serie" ->
+                    resolveFromTvMaze(variant, year)
+                        ?: resolveFromCinemeta(variant, year)
+                        ?: resolveFromAniList(variant, year)
+                        ?: resolveFromJikan(variant, year)
+                else ->
+                    resolveFromCinemeta(variant, year)
+                        ?: resolveFromAniList(variant, year)
+                        ?: resolveFromJikan(variant, year)
+                        ?: resolveFromTvMaze(variant, year)
+            }
+            if (resolved != null) break
+        }
+        if (resolved == null) {
+            resolved = resolveFromWikipedia(variants.first())
+        }
 
         if (resolved != null && !isLowQualityVideoThumbnail(resolved.posterUrl)) {
             cache[key] = resolved
@@ -95,12 +117,34 @@ object PosterArtworkResolver {
         }
     }
 
+    fun extractTitleVariants(raw: String): List<String> {
+        val variants = LinkedHashSet<String>()
+        val parenMatches = Regex("\\(([^)]+)\\)").findAll(raw).map { it.groupValues[1] }.toList()
+        val mainClean = cleanSearchTitle(raw)
+        if (mainClean.length >= 2) variants.add(mainClean)
+        for (inside in parenMatches) {
+            if (inside.trim().matches(Regex("(18|19|20)\\d{2}"))) continue
+            for (part in inside.split("/", "|")) {
+                val c = cleanSearchTitle(part)
+                if (c.length >= 2) variants.add(c)
+            }
+        }
+        if (raw.contains("/")) {
+            for (part in raw.split("/")) {
+                val c = cleanSearchTitle(part)
+                if (c.length >= 2) variants.add(c)
+            }
+        }
+        return variants.toList()
+    }
+
     fun cleanSearchTitle(raw: String): String {
         return raw
             .replace(Regex("\\(\\s*(18|19|20)\\d{2}\\s*\\)"), "")
+            .replace(Regex("\\([^)]*(?:Your Name|Sub Indo|Subtitle|Full Movie|Dub|HD)[^)]*\\)", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\[.*?\\]"), "")
-            .replace(Regex("\\b(HD|4K|1080p|720p|Public Domain|Restored|Full Movie|Remastered|OVA|Live|Episode\\s*\\d+)\\b", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("[-_|]+"), " ")
+            .replace(Regex("\\b(HD|4K|1080p|720p|480p|Public Domain|Restored|Full Movie|fullmovie|Sub Indo|Subtitle Indonesia|Remastered|OVA|Live|Episode\\s*\\d+|Ep\\.?\\s*\\d+|Tập\\s*\\d+[-–]\\d+)\\b", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("[-_|~]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
     }
@@ -108,12 +152,57 @@ object PosterArtworkResolver {
     private fun titlesMatch(want: String, candidate: String): Boolean {
         if (want.isBlank() || candidate.isBlank()) return false
         if (want == candidate) return true
+        if (want.length >= 5 && (candidate.contains(want) || want.contains(candidate))) return true
         val wantTokens = want.split(" ").filter { it.length >= 2 }.toSet()
         val candTokens = candidate.split(" ").filter { it.length >= 2 }.toSet()
         if (wantTokens.isEmpty() || candTokens.isEmpty()) return false
         val overlap = wantTokens.intersect(candTokens).size.toDouble() / minOf(wantTokens.size, candTokens.size)
         return overlap >= 0.70
     }
+
+    private fun resolveFromAniList(title: String, year: Int): ResolvedArtwork? = runCatching {
+        val query = """
+            query (${'$'}search: String) {
+              Page(page: 1, perPage: 5) {
+                media(search: ${'$'}search, type: ANIME, sort: SEARCH_MATCH) {
+                  title { romaji english native }
+                  coverImage { extraLarge large }
+                  bannerImage
+                  seasonYear
+                  averageScore
+                }
+              }
+            }
+        """.trimIndent()
+        val payload = JSONObject().apply {
+            put("query", query)
+            put("variables", JSONObject().put("search", title))
+        }.toString()
+        val raw = postJson("https://graphql.anilist.co", payload) ?: return null
+        val list = JSONObject(raw)
+            .optJSONObject("data")
+            ?.optJSONObject("Page")
+            ?.optJSONArray("media") ?: return null
+        val want = normalize(title)
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            val tObj = item.optJSONObject("title")
+            val r = normalize(tObj?.optString("romaji").orEmpty())
+            val e = normalize(tObj?.optString("english").orEmpty())
+            if (!titlesMatch(want, r) && !titlesMatch(want, e)) continue
+            val y = item.optInt("seasonYear", 0)
+            if (year > 0 && y > 0 && abs(y - year) > 3) continue
+            val coverObj = item.optJSONObject("coverImage")
+            val img = coverObj?.optString("extraLarge").orEmpty()
+                .ifBlank { coverObj?.optString("large").orEmpty() }
+            if (img.startsWith("https://") && !isLowQualityVideoThumbnail(img)) {
+                val bg = item.optString("bannerImage").takeIf { it.startsWith("https://") }.orEmpty()
+                val score = item.optInt("averageScore", 0) / 10.0
+                return ResolvedArtwork(posterUrl = img, backgroundUrl = bg, imdbRating = score)
+            }
+        }
+        null
+    }.getOrNull()
 
     private fun resolveFromJikan(title: String, year: Int): ResolvedArtwork? = runCatching {
         val enc = encode(title)
@@ -172,7 +261,7 @@ object PosterArtworkResolver {
             val show = arr.optJSONObject(i)?.optJSONObject("show") ?: continue
             val name = normalize(show.optString("name"))
             val y = parseYear(show.optString("premiered"))
-            if (name != want) continue
+            if (!titlesMatch(want, name)) continue
             if (year > 0 && y > 0 && abs(y - year) > 3) continue
             val img = show.optJSONObject("image")?.let { im ->
                 im.optString("original").ifBlank { im.optString("medium") }
@@ -193,7 +282,7 @@ object PosterArtworkResolver {
             val m = metas.optJSONObject(i) ?: continue
             val name = normalize(m.optString("name"))
             val y = parseYear(m.optString("releaseInfo"))
-            if (name != want) continue
+            if (!titlesMatch(want, name)) continue
             if (year > 0 && y > 0 && abs(y - year) > 2) continue
             val rawPoster = m.optString("poster").replace("/small/", "/medium/")
             val bg = m.optString("background")
@@ -224,6 +313,19 @@ object PosterArtworkResolver {
     private fun getJson(url: String): String? {
         val req = Request.Builder()
             .url(url)
+            .header("User-Agent", UA)
+            .header("Accept", "application/json")
+            .build()
+        return client.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) null else res.body?.string()
+        }
+    }
+
+    private fun postJson(url: String, jsonBody: String): String? {
+        val body = jsonBody.toRequestBody("application/json; charset=utf-8".toMediaType())
+        val req = Request.Builder()
+            .url(url)
+            .post(body)
             .header("User-Agent", UA)
             .header("Accept", "application/json")
             .build()

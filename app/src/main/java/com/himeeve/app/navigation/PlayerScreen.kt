@@ -214,8 +214,18 @@ fun PlayerScreen(
         }).distinctBy { it.url }
     }
 
-    var activeSource by remember(availableSources) {
-        mutableStateOf(availableSources.firstOrNull { it.url == fallbackUrl } ?: availableSources.firstOrNull())
+    val preferredQuality = remember(context) {
+        runCatching { AppSettingsManager.getPreferredQuality(context) }.getOrDefault("Auto")
+    }
+    var activeSource by remember(availableSources, preferredQuality) {
+        val preferredMatch = if (!preferredQuality.equals("Auto", ignoreCase = true)) {
+            availableSources.firstOrNull { it.quality.contains(preferredQuality, ignoreCase = true) }
+        } else null
+        mutableStateOf(
+            preferredMatch
+                ?: availableSources.firstOrNull { it.url == fallbackUrl }
+                ?: availableSources.firstOrNull()
+        )
     }
     var isPlaying by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
@@ -224,7 +234,7 @@ fun PlayerScreen(
     var isSeeking by remember { mutableStateOf(false) }
     var duration by remember { mutableLongStateOf(0L) }
     var showControls by remember { mutableStateOf(true) }
-    var isFullScreen by remember { mutableStateOf(false) }
+    var isFullScreen by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var retryNonce by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
@@ -459,6 +469,8 @@ fun PlayerScreen(
         val previousSystemBarsBehavior = controller?.systemBarsBehavior
         val previousCutoutMode = window?.attributes?.layoutInDisplayCutoutMode
 
+        // Automatically lock/switch playback screen into landscape fullscreen ("Tonton Sekarang").
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window?.let { currentWindow ->
             currentWindow.attributes = currentWindow.attributes.apply {
@@ -482,19 +494,19 @@ fun PlayerScreen(
                 isAppearanceLightStatusBars = true
                 isAppearanceLightNavigationBars = true
             }
-            if (activity != null && previousOrientation != null) {
-                activity.requestedOrientation = previousOrientation
+            if (activity != null) {
+                activity.requestedOrientation = when (previousOrientation) {
+                    null,
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+                    ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    else -> previousOrientation
+                }
             }
         }
     }
 
-    BackHandler(enabled = isFullScreen || showSettings) {
-        if (showSettings) {
-            showSettings = false
-        } else {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            isFullScreen = false
-        }
+    BackHandler(enabled = showSettings) {
+        showSettings = false
     }
 
     fun persistHistorySnapshot(pos: Long, dur: Long, completed: Boolean, capturedAt: Long) {
@@ -1009,7 +1021,7 @@ fun PlayerScreen(
                         PlayerRoundButton(
                             onClick = {
                                 if (isFullScreen) {
-                                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                                     isFullScreen = false
                                 } else {
                                     activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

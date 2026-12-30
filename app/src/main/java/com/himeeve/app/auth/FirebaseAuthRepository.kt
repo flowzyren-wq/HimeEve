@@ -2,6 +2,17 @@ package com.himeeve.app.auth
 
 import android.app.Activity
 import android.content.Context
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
@@ -9,15 +20,18 @@ import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.OAuthProvider
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -37,12 +51,8 @@ data class HimeEveUser(
  * Mendukung:
  * - Email & password (login, registrasi dengan display name, reset password)
  * - Nomor HP (+62) dengan verifikasi OTP (PhoneAuthProvider)
- * - Google Sign-In melalui Firebase OAuthProvider ("google.com")
- * - Pemantauan sesi reaktif melalui AuthStateListener (Flow<HimeEveUser?>)
- *
- * Catatan konfigurasi: letakkan file `google-services.json` dari Firebase Console
- * ke dalam direktori `app/google-services.json` dan aktifkan provider Email/Password,
- * Phone, serta Google di Firebase Authentication.
+ * - Native Google Sign-In In-App menggunakan Android Credential Manager ("Pilih akun" modal)
+ * - Pembaruan nama tampilan & pemantauan sesi reaktif melalui AuthStateListener (Flow<HimeEveUser?>)
  */
 object FirebaseAuthRepository {
 
@@ -123,6 +133,28 @@ object FirebaseAuthRepository {
         }.recoverCatching { throw IllegalStateException(friendlyError(it), it) }
     }
 
+    suspend fun updateDisplayName(
+        context: Context,
+        newDisplayName: String
+    ): Result<HimeEveUser> {
+        val auth = authOrNull(context)
+            ?: return Result.failure(IllegalStateException(NOT_CONFIGURED_MSG))
+        val firebaseUser = auth.currentUser
+            ?: return Result.failure(IllegalStateException("Sesi login tidak ditemukan."))
+        val cleanName = newDisplayName.trim()
+        if (cleanName.length < 2) {
+            return Result.failure(IllegalArgumentException("Nama tampilan minimal 2 karakter."))
+        }
+        return runCatching {
+            val profileUpdate = UserProfileChangeRequest.Builder()
+                .setDisplayName(cleanName.take(60))
+                .build()
+            firebaseUser.updateProfile(profileUpdate).await()
+            firebaseUser.reload().await()
+            (auth.currentUser ?: firebaseUser).toHimeEveUser()
+        }.recoverCatching { throw IllegalStateException(friendlyError(it), it) }
+    }
+
     suspend fun sendPasswordReset(
         context: Context,
         email: String
@@ -195,26 +227,70 @@ object FirebaseAuthRepository {
         return signInWithPhoneCredential(context, credential)
     }
 
+    /**
+     * Native in-app Google Sign-In using Android Credential Manager ("Pilih akun" bottom sheet)
+     * without launching Chrome Custom Tabs.
+     */
     suspend fun signInWithGoogle(activity: Activity): Result<HimeEveUser> {
         val auth = authOrNull(activity)
             ?: return Result.failure(IllegalStateException(NOT_CONFIGURED_MSG))
+        val webClientId = resolveDefaultWebClientId(activity)
+            ?: return Result.failure(
+                IllegalStateException(
+                    "Konfigurasi default_web_client_id Google Sign-In belum ditemukan di google-services.json."
+                )
+            )
+
         return runCatching {
-            val pendingResult = auth.pendingAuthResult
-            val result = if (pendingResult != null) {
-                pendingResult.await()
-            } else {
-                val provider = OAuthProvider.newBuilder("google.com")
-                    .setScopes(listOf("email", "profile"))
+            val credentialManager = CredentialManager.create(activity)
+            val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId)
+                .build()
+            val primaryRequest = GetCredentialRequest.Builder()
+                .addCredentialOption(signInWithGoogleOption)
+                .build()
+
+            val response = try {
+                credentialManager.getCredential(request = primaryRequest, context = activity)
+            } catch (e: NoCredentialException) {
+                val googleIdOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setAutoSelectEnabled(false)
+                    .setServerClientId(webClientId)
                     .build()
-                auth.startActivityForSignInWithProvider(activity, provider).await()
+                val fallbackRequest = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleIdOption)
+                    .build()
+                credentialManager.getCredential(request = fallbackRequest, context = activity)
             }
+
+            val credential = response.credential
+            if (credential !is CustomCredential ||
+                credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+            ) {
+                error("Tipe kredensial Google tidak dikenali.")
+            }
+
+            val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+            val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
+            val result = auth.signInWithCredential(firebaseCredential).await()
             result.user?.toHimeEveUser()
                 ?: error("Gagal masuk dengan akun Google.")
         }.recoverCatching { throw IllegalStateException(friendlyError(it), it) }
     }
 
+    private fun resolveDefaultWebClientId(context: Context): String? {
+        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        if (resId == 0) return null
+        return runCatching { context.getString(resId).trim().takeIf { it.isNotBlank() } }.getOrNull()
+    }
+
     fun signOut(context: Context) {
         authOrNull(context)?.signOut()
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+            }
+        }
     }
 
     private fun FirebaseUser.toHimeEveUser(): HimeEveUser {
@@ -253,10 +329,16 @@ object FirebaseAuthRepository {
 
     private fun friendlyError(throwable: Throwable): String {
         return when (throwable) {
+            is GetCredentialCancellationException -> "Pemilihan akun Google dibatalkan."
+            is NoCredentialException -> "Tidak ada akun Google tersedia di perangkat atau Web Client ID / SHA-1 belum cocok."
+            is GoogleIdTokenParsingException -> "Gagal membaca token akun Google."
+            is GetCredentialException -> throwable.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+                ?: "Gagal membuka pemilih akun Google di aplikasi."
             is FirebaseAuthInvalidUserException -> "Akun tidak ditemukan atau sudah dinonaktifkan."
             is FirebaseAuthInvalidCredentialsException -> "Email, kata sandi, atau kode OTP tidak valid."
             is FirebaseAuthUserCollisionException -> "Email ini sudah terdaftar. Silakan masuk."
             is IllegalStateException -> throwable.message ?: "Autentikasi gagal."
+            is IllegalArgumentException -> throwable.message ?: "Input tidak valid."
             else -> throwable.localizedMessage?.takeIf { it.isNotBlank() }
                 ?: "Terjadi kesalahan saat menghubungi Firebase."
         }

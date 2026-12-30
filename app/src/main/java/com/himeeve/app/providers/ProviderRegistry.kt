@@ -75,7 +75,7 @@ object ProviderRegistry {
         "https://himeeve.kasha.my.id/health-report.json"
 
     private val gson = Gson()
-    private val listType = TypeToken.getParameterized(List::class.java, ProviderConfig::class.java).type
+    private val rawListType = TypeToken.getParameterized(List::class.java, RawProviderConfig::class.java).type
     private val boolMapType = TypeToken.getParameterized(
         MutableMap::class.java,
         String::class.java,
@@ -91,6 +91,66 @@ object ProviderRegistry {
         String::class.java,
         ProviderHealth::class.java
     ).type
+
+    /**
+     * Nullable DTO for Gson deserialization so omitted keys in remote manifest JSON
+     * never produce null values in Kotlin non-null [ProviderConfig] properties (which would
+     * otherwise throw NullPointerException on `.copy()` or UI access).
+     */
+    private data class RawProviderConfig(
+        @SerializedName("display_name") val displayName: String? = null,
+        @SerializedName("value") val value: String? = null,
+        @SerializedName("version") val version: String? = null,
+        @SerializedName("icon") val icon: String? = null,
+        @SerializedName("type") val type: String? = null,
+        @SerializedName("priority") val priority: Int? = null,
+        @SerializedName("source") val source: String? = null,
+        @SerializedName("baseUrl") val baseUrl: String? = null,
+        @SerializedName("disabled") val disabled: Boolean? = null,
+        @SerializedName("supportsSearch") val supportsSearch: Boolean? = null,
+        @SerializedName("supportsEpisodes") val supportsEpisodes: Boolean? = null,
+        @SerializedName("supportsStream") val supportsStream: Boolean? = null,
+        @SerializedName("role") val role: String? = null,
+        @SerializedName("sourceType") val sourceType: String? = null,
+        @SerializedName("query") val query: String? = null,
+        @SerializedName("origin") val origin: String? = null,
+        @SerializedName("channel") val channel: String? = null,
+        @SerializedName("notes") val notes: String? = null
+    ) {
+        fun toSafeConfig(): ProviderConfig? {
+            val safeValue = value?.trim().orEmpty()
+            val safeDisplay = displayName?.trim().orEmpty().ifBlank { safeValue }
+            if (safeValue.isBlank() && safeDisplay.isBlank()) return null
+            return ProviderConfig(
+                displayName = safeDisplay,
+                value = safeValue.ifBlank { safeDisplay },
+                version = version?.trim().orEmpty().ifBlank { "1.0.0" },
+                icon = icon?.trim().orEmpty(),
+                type = type?.trim().orEmpty().ifBlank { "global" },
+                priority = priority ?: 50,
+                source = source?.trim().orEmpty().ifBlank { "custom" },
+                baseUrl = baseUrl?.trim().orEmpty(),
+                disabled = disabled ?: false,
+                supportsSearch = supportsSearch ?: true,
+                supportsEpisodes = supportsEpisodes ?: true,
+                supportsStream = supportsStream ?: false,
+                role = role?.trim().orEmpty(),
+                sourceType = sourceType?.trim().orEmpty(),
+                query = query?.trim().orEmpty(),
+                origin = origin?.trim().orEmpty(),
+                channel = channel?.trim().orEmpty(),
+                notes = notes?.trim().orEmpty()
+            )
+        }
+    }
+
+    internal fun safeDecodeConfigList(rawJson: String?): List<ProviderConfig> {
+        if (rawJson.isNullOrBlank()) return emptyList()
+        val parsed = runCatching {
+            gson.fromJson<List<RawProviderConfig?>>(rawJson, rawListType)
+        }.getOrNull() ?: return emptyList()
+        return parsed.mapNotNull { it?.toSafeConfig() }
+    }
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
@@ -143,11 +203,16 @@ object ProviderRegistry {
 
     fun loadAll(context: Context): List<ProviderConfig> {
         val p = prefs(context)
-        val rawJson = p.getString(KEY_CUSTOM_MANIFEST, null)
-            ?: context.assets.open(ASSET_MANIFEST).bufferedReader().use { it.readText() }
-        val baseList: List<ProviderConfig> = runCatching {
-            gson.fromJson<List<ProviderConfig>>(rawJson, listType)
-        }.getOrDefault(emptyList())
+        val cachedJson = p.getString(KEY_CUSTOM_MANIFEST, null)
+        val cachedList = safeDecodeConfigList(cachedJson)
+        val baseList: List<ProviderConfig> = if (cachedList.isNotEmpty()) {
+            cachedList
+        } else {
+            val assetJson = runCatching {
+                context.assets.open(ASSET_MANIFEST).bufferedReader().use { it.readText() }
+            }.getOrNull()
+            safeDecodeConfigList(assetJson)
+        }
 
         val disabledMap = readDisabledOverrides(context)
         val priorityMap = readPriorityOverrides(context)
@@ -291,7 +356,7 @@ object ProviderRegistry {
                         throw IllegalStateException("HTTP ${response.code} fetching manifest")
                     }
                     val body = response.body?.string().orEmpty()
-                    val parsed: List<ProviderConfig> = gson.fromJson(body, listType)
+                    val parsed: List<ProviderConfig> = safeDecodeConfigList(body)
                     val safe = parsed.filterNot {
                         it.sourceType == "archive_org" || it.baseUrl.contains("archive.org", ignoreCase = true)
                     }

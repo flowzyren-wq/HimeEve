@@ -87,7 +87,8 @@ object PeerTubeFederatedAdapter : BaseRepository(), ProviderAdapter {
             lower.contains("anime") || lower.contains("kimi no") || lower.contains("daikirai") -> "anime"
             else -> "film"
         }
-        fetchQuery(clean, category = cat, minDurationSec = 300, page = 0, count = 8)
+        val minSec = if (cat == "film") 1200 else 600
+        fetchQuery(clean, category = cat, minDurationSec = minSec, page = 0, count = 8)
     }
 
     private suspend fun fetchQuery(
@@ -115,6 +116,7 @@ object PeerTubeFederatedAdapter : BaseRepository(), ProviderAdapter {
             val apiUrl = "https://$host/api/v1/videos/$uuid"
             val title = v.optString("name", "").trim().ifBlank { continue }
             val desc = v.optString("description", "").trim()
+            if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(title, desc)) continue
             val hay = "$title $desc".lowercase()
             if (category.equals("tokusatsu", ignoreCase = true) && qTokens.size > 1 && !qTokens.all { hay.contains(it) }) {
                 continue
@@ -136,7 +138,7 @@ object PeerTubeFederatedAdapter : BaseRepository(), ProviderAdapter {
                         type = "movie",
                         title = title,
                         duration = if (durMin > 0) "$durMin min" else null,
-                        description = v.optString("description", "").trim(),
+                        description = desc,
                         genres = listOf(genre),
                         status = "PeerTube HD",
                         hasPlayableStream = true,
@@ -158,6 +160,9 @@ object PeerTubeFederatedAdapter : BaseRepository(), ProviderAdapter {
     private suspend fun resolveOriginVideo(host: String, apiUrl: String, baseMovie: Movie): Movie? = runCatching {
         val raw = executeRequest(apiUrl)
         val vj = JSONObject(raw)
+        val resolvedTitle = vj.optString("name", baseMovie.title).ifBlank { baseMovie.title }
+        val desc = vj.optString("description", baseMovie.description).trim()
+        if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(resolvedTitle, desc)) return@runCatching null
         val streams = mutableListOf<Source>()
         val playlists = vj.optJSONArray("streamingPlaylists")
         if (playlists != null) {
@@ -192,11 +197,21 @@ object PeerTubeFederatedAdapter : BaseRepository(), ProviderAdapter {
         if (streams.isEmpty()) return@runCatching null
         sourcesCache[baseMovie.id] = streams
         val thumbPath = vj.optString("thumbnailPath", vj.optString("previewPath", "")).trim()
-        val img = if (thumbPath.startsWith("/")) "https://$host$thumbPath" else thumbPath
+        val rawThumb = if (thumbPath.startsWith("/")) "https://$host$thumbPath" else thumbPath
+        val catLabel = baseMovie.genres.firstOrNull()?.title.orEmpty()
+        val official = if (com.himeeve.app.utils.PosterArtworkResolver.isLowQualityVideoThumbnail(rawThumb)) {
+            com.himeeve.app.utils.PosterArtworkResolver.resolveOfficialPoster(
+                title = resolvedTitle,
+                category = catLabel,
+                type = baseMovie.type
+            )
+        } else null
+        val poster = official?.posterUrl?.takeIf { it.isNotBlank() } ?: rawThumb
         baseMovie.copy(
-            description = vj.optString("description", baseMovie.description).trim(),
-            image = img,
-            cover = img,
+            title = resolvedTitle,
+            description = desc,
+            image = poster,
+            cover = rawThumb.ifBlank { poster },
             sources = streams,
             hasPlayableStream = true,
             streamHealth = "active"

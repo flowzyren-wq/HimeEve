@@ -91,10 +91,12 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         if (clean.length < 2) return@withContext emptyList()
         val guessedCat = when {
             isTokusatsu(clean) -> "tokusatsu"
-            clean.contains("anime", ignoreCase = true) || clean.contains("sub indo", ignoreCase = true) -> "anime"
+            clean.contains("anime", ignoreCase = true) || clean.contains("sub indo", ignoreCase = true) ||
+                clean.contains("kimi no", ignoreCase = true) || clean.contains("daikirai", ignoreCase = true) -> "anime"
             else -> "film"
         }
-        fetchQuery(clean, category = guessedCat, minMinutes = 10, page = 0, limit = 10)
+        val minMin = if (guessedCat == "film") 25 else 12
+        fetchQuery(clean, category = guessedCat, minMinutes = minMin, page = 0, limit = 8)
     }
 
     private suspend fun fetchQuery(
@@ -159,6 +161,9 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         val raw = executeRequest("https://www.dailymotion.com/player/metadata/video/$vid")
         val j = JSONObject(raw)
         if (j.optBoolean("protected_delivery", false) || j.has("error")) return@runCatching null
+        val resolvedTitle = j.optString("title", baseMovie.title).ifBlank { baseMovie.title }
+        val desc = j.optString("description", "").replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
+        if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(resolvedTitle, desc)) return@runCatching null
         val autoArr = j.optJSONObject("qualities")?.optJSONArray("auto") ?: return@runCatching null
         val out = mutableListOf<Source>()
         for (i in 0 until autoArr.length()) {
@@ -170,14 +175,23 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         if (out.isEmpty()) return@runCatching null
         sourcesCache[baseMovie.id] = out
         val posters = j.optJSONObject("posters")
-        val poster = baseMovie.image.ifBlank {
+        val rawThumb = baseMovie.image.ifBlank {
             posters?.optString("720", posters.optString("480", "")).orEmpty()
         }
-        val desc = j.optString("description", "").replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
+        val catLabel = baseMovie.genres.firstOrNull()?.title.orEmpty()
+        val official = if (com.himeeve.app.utils.PosterArtworkResolver.isLowQualityVideoThumbnail(rawThumb)) {
+            com.himeeve.app.utils.PosterArtworkResolver.resolveOfficialPoster(
+                title = resolvedTitle,
+                category = catLabel,
+                type = baseMovie.type
+            )
+        } else null
+        val poster = official?.posterUrl?.takeIf { it.isNotBlank() } ?: rawThumb
         baseMovie.copy(
+            title = resolvedTitle,
             description = desc.ifBlank { baseMovie.description },
             image = poster,
-            cover = poster,
+            cover = rawThumb.ifBlank { poster },
             sources = out,
             hasPlayableStream = true,
             streamHealth = "active"
@@ -192,11 +206,9 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
     }
 
     private fun isNoisyTitle(text: String): Boolean {
+        if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(text)) return true
         val t = text.lowercase()
-        return listOf(
-            "unboxing", "toy review", "reaction", "roblox", "minecraft", "gameplay",
-            "trailer", "teaser", "soundtrack", "amv", "relaxing vibe", "ost "
-        ).any { t.contains(it) }
+        return listOf("trailer", "teaser", "relaxing vibe").any { t.contains(it) }
     }
 
     private fun isTokusatsu(text: String): Boolean {

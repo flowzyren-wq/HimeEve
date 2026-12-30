@@ -63,6 +63,8 @@ object BackendCatalogAdapter : BaseRepository(), ProviderAdapter {
             val streamUrl = obj.optString("streamUrl", "").trim()
             if (!SeasonsRepository.isDirectPlayableVideoUrl(streamUrl)) continue
             val title = obj.optString("title", obj.optString("name", "")).trim().ifBlank { continue }
+            val descText = obj.optString("description", "").trim()
+            if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(title, descText)) continue
             val itemCat = obj.optString("category", "film").lowercase()
             val providerVal = obj.optString("provider", "himeeve")
             val numericId = ID_MIN + (abs("$providerVal:$title:$streamUrl".hashCode()) % 900_000)

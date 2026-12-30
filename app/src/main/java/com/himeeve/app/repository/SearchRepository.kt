@@ -18,7 +18,9 @@ class SearchRepository : BaseRepository() {
         try {
             val trimmed = query.trim()
             if (trimmed.length < 2) return@withContext SearchResult(emptyList())
-            val posters = ProviderManager.searchAll(trimmed).map { it.toPoster() }
+            val posters = ProviderManager.searchAll(trimmed)
+                .filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
+                .map { it.toPoster() }
             SearchResult(posters = posters)
         } catch (cancelled: CancellationException) {
             throw cancelled

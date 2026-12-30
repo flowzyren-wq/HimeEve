@@ -214,7 +214,7 @@ object ProviderManager {
                 locDef.await() +
                 wikiDef.await() +
                 iptvDef.await()
-            ).filter { it.hasPlayableStream }
+            ).filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
 
         ContentDeduplicator.deduplicate(combined)
     }

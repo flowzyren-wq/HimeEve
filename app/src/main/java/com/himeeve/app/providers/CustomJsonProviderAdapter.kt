@@ -64,6 +64,8 @@ object CustomJsonProviderAdapter : BaseRepository(), ProviderAdapter {
                     val streamUrl = obj.optString("streamUrl", "").trim()
                     if (!SeasonsRepository.isDirectPlayableVideoUrl(streamUrl)) continue
                     val title = obj.optString("title", obj.optString("name", "")).trim().ifBlank { continue }
+                    val descText = obj.optString("description", "").trim()
+                    if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(title, descText)) continue
                     val itemCat = obj.optString("category", config.type).lowercase()
                     if (category.isNotBlank() && category != "all" && !itemCat.equals(category, ignoreCase = true)) continue
                     val numericId = ID_MIN + (abs("${config.value}:$title:$streamUrl".hashCode()) % 900_000)

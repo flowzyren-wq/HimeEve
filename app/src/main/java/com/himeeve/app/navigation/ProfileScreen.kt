@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import com.himeeve.app.ui.components.AppText as Text
@@ -117,6 +118,9 @@ fun ProfileScreen(
     var showFullHistoryDialog by remember { mutableStateOf(false) }
     var connectionsDialogTitle by remember { mutableStateOf<String?>(null) }
     var connectionsList by remember { mutableStateOf<List<SocialProfileSummary>>(emptyList()) }
+    var showAccountDialog by remember { mutableStateOf(false) }
+    var editedDisplayName by remember { mutableStateOf("") }
+    var isSavingProfile by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         movieViewModel.loadWatchHistory(context)
@@ -180,7 +184,13 @@ fun ProfileScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .clickable {
-                    if (user == null) navController.navigate("Login screen")
+                    val active = user
+                    if (active == null) {
+                        navController.navigate("Login screen")
+                    } else {
+                        editedDisplayName = profileSummary?.displayName ?: active.displayName
+                        showAccountDialog = true
+                    }
                 }
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -464,6 +474,95 @@ fun ProfileScreen(
             confirmButton = { TextButton(onClick = { connectionsDialogTitle = null }) { Text("Tutup", color = HimeEveAccent) } },
             containerColor = HimeEveSurface
         )
+    }
+
+    if (showAccountDialog) {
+        val currentUser = user
+        if (currentUser != null) {
+            AlertDialog(
+                onDismissRequest = { if (!isSavingProfile) showAccountDialog = false },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            modifier = Modifier.size(42.dp).clip(CircleShape).background(HimeEveAccent),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                (editedDisplayName.ifBlank { currentUser.displayName }).take(1).uppercase(),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp
+                            )
+                        }
+                        Column {
+                            Text("Detail & Edit Profil", color = HimeEveInk, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text(
+                                "Login via ${currentUser.method.replaceFirstChar { it.uppercase() }}",
+                                color = HimeEveMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Akun: ${currentUser.identifier}", color = HimeEveMuted, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = editedDisplayName,
+                            onValueChange = { if (it.length <= 40) editedDisplayName = it },
+                            label = { Text("Nama Tampilan") },
+                            singleLine = true,
+                            enabled = !isSavingProfile,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !isSavingProfile && editedDisplayName.trim().length >= 2,
+                        onClick = {
+                            isSavingProfile = true
+                            scope.launch {
+                                val res = FirebaseAuthRepository.updateDisplayName(context, editedDisplayName)
+                                res.onSuccess { updated ->
+                                    FirestoreSyncRepository.upsertUserProfile(context.applicationContext, updated)
+                                    profileSummary = SocialRepository.loadProfileSummary(context.applicationContext, updated)
+                                    Toast.makeText(context, "Profil diperbarui", Toast.LENGTH_SHORT).show()
+                                    showAccountDialog = false
+                                }.onFailure { err ->
+                                    Toast.makeText(context, err.message ?: "Gagal menyimpan profil", Toast.LENGTH_SHORT).show()
+                                }
+                                isSavingProfile = false
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent)
+                    ) {
+                        Text(if (isSavingProfile) "Menyimpan..." else "Simpan", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(
+                            enabled = !isSavingProfile,
+                            onClick = {
+                                FirebaseAuthRepository.signOut(context)
+                                showAccountDialog = false
+                                Toast.makeText(context, "Berhasil keluar", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text("Keluar", color = Color(0xFFD93025))
+                        }
+                        TextButton(
+                            enabled = !isSavingProfile,
+                            onClick = { showAccountDialog = false }
+                        ) {
+                            Text("Tutup", color = HimeEveMuted)
+                        }
+                    }
+                },
+                containerColor = HimeEveSurface
+            )
+        }
     }
 }
 
