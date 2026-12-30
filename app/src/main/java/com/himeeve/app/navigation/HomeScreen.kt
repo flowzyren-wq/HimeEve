@@ -234,9 +234,9 @@ fun homescreen(
     }
 
     androidx.activity.compose.BackHandler(enabled = true) {
-        if (state.selectedGenreId != 0 || state.filterType != FilterType.DEFAULT || state.contentType != ContentType.ALL) {
+        if (state.selectedGenreId != 0 || state.filterType != FilterType.DEFAULT || state.contentType != ContentType.MOVIES) {
             movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 0)
-            movieViewModel.onContentTypeChanged(ContentType.ALL)
+            movieViewModel.onContentTypeChanged(ContentType.MOVIES)
         } else {
             val now = android.os.SystemClock.elapsedRealtime()
             if (now - lastBackPressedAtMs < 2_000L) {

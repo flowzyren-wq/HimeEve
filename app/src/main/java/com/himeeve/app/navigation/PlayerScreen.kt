@@ -1347,9 +1347,9 @@ fun PlayerScreen(
                 meterHudType == 1 && meterHudPercent < 34 -> Icons.Rounded.BrightnessLow
                 meterHudType == 1 && meterHudPercent < 70 -> Icons.Rounded.BrightnessMedium
                 meterHudType == 1 -> Icons.Rounded.BrightnessHigh
-                meterHudPercent == 0 -> Icons.AutoMirrored.Rounded.VolumeOff
-                meterHudPercent <= 50 -> Icons.AutoMirrored.Rounded.VolumeDown
-                else -> Icons.AutoMirrored.Rounded.VolumeUp
+                meterHudPercent == 0 -> Icons.Rounded.VolumeOff
+                meterHudPercent <= 50 -> Icons.Rounded.VolumeDown
+                else -> Icons.Rounded.VolumeUp
             }
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -1376,7 +1376,7 @@ fun PlayerScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxHeight()
+                                .height(5.dp)
                                 .fillMaxWidth((meterHudPercent / 100f).coerceIn(0f, 1f))
                                 .clip(RoundedCornerShape(50))
                                 .background(HimeEveAccent)
@@ -1389,7 +1389,7 @@ fun PlayerScreen(
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                        modifier = Modifier.widthIn(min = 38.dp)
+                        modifier = Modifier.width(40.dp)
                     )
                 }
             }
