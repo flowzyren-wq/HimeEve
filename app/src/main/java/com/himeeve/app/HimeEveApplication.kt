@@ -1,6 +1,8 @@
 package com.himeeve.app
 
 import android.app.Application
+import android.app.UiModeManager
+import android.os.Build
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
@@ -14,6 +16,16 @@ import java.util.concurrent.TimeUnit
  * and browser-compatible headers so portrait posters scroll smoothly and cache offline.
  */
 class HimeEveApplication : Application(), ImageLoaderFactory {
+
+    override fun onCreate() {
+        super.onCreate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                getSystemService(UiModeManager::class.java)
+                    ?.setApplicationNightMode(UiModeManager.MODE_NIGHT_NO)
+            }
+        }
+    }
 
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)

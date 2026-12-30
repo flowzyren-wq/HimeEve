@@ -9,17 +9,17 @@ private val HimeEveLightColorScheme = lightColorScheme(
     primary = Color(0xFFFE6F01),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFF0E3),
-    onPrimaryContainer = Color(0xFF15171A),
+    onPrimaryContainer = Color(0xFF141416),
     secondary = Color(0xFFF02D2C),
     onSecondary = Color.White,
     tertiary = Color(0xFFFEB800),
-    background = Color(0xFFF5F6F8),
-    onBackground = Color(0xFF15171A),
+    background = Color(0xFFF8F9FA),
+    onBackground = Color(0xFF141416),
     surface = Color.White,
-    onSurface = Color(0xFF15171A),
-    surfaceVariant = Color(0xFFF0F2F5),
-    onSurfaceVariant = Color(0xFF717782),
-    outline = Color(0xFFE1E4EA)
+    onSurface = Color(0xFF141416),
+    surfaceVariant = Color(0xFFF2F3F5),
+    onSurfaceVariant = Color(0xFF6B7280),
+    outline = Color(0xFFEBECEF)
 )
 
 @Composable

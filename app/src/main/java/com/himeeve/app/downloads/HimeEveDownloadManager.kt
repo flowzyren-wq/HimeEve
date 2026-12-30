@@ -61,10 +61,10 @@ object HimeEveDownloadManager {
      */
     fun createFastLoadControl(): DefaultLoadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
-            /* minBufferMs = */ 12_000,
-            /* maxBufferMs = */ 45_000,
-            /* bufferForPlaybackMs = */ 500,
-            /* bufferForPlaybackAfterRebufferMs = */ 1_500
+            /* minBufferMs = */ 10_000,
+            /* maxBufferMs = */ 35_000,
+            /* bufferForPlaybackMs = */ 1_000,
+            /* bufferForPlaybackAfterRebufferMs = */ 2_000
         )
         .setPrioritizeTimeOverSizeThresholds(true)
         .setBackBuffer(15_000, true)

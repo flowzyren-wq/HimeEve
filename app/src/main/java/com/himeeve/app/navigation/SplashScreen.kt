@@ -47,8 +47,8 @@ fun SplashScreen(navController: NavHostController) {
     val alpha = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        alpha.animateTo(1f, animationSpec = tween(260))
-        delay(220)
+        alpha.animateTo(1f, animationSpec = tween(240))
+        delay(180)
         val hasSeenBanner = context.getSharedPreferences(HIMEEVE_PREFERENCES, Context.MODE_PRIVATE)
             .getBoolean(HAS_SEEN_BANNER, false)
         navController.navigate(if (hasSeenBanner) "Home screen" else "Banner Screen") {
@@ -58,13 +58,15 @@ fun SplashScreen(navController: NavHostController) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(HimeEveBackground),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Color.White),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MascotFloatAnimation(modifier = Modifier.size(260.dp), drawableRes = R.drawable.mascot_hime_splash)
+        MascotFloatAnimation(modifier = Modifier.size(160.dp), drawableRes = R.drawable.himeeve_logo)
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
             text = "HimeEve",
             modifier = Modifier.alpha(alpha.value),

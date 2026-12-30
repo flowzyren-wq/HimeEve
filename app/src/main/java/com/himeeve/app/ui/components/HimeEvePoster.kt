@@ -100,7 +100,11 @@ fun HimeEvePoster(
             constraints.maxHeight.coerceAtMost(1280)
         } else 630
 
-        if (resolvedUrl.isBlank() || !imageLoaded) {
+        val shimmerBrush = rememberHimeEveShimmerBrush()
+
+        if (resolvedUrl.isNotBlank() && !imageLoaded && !loadFailed) {
+            Box(modifier = Modifier.fillMaxSize().background(shimmerBrush))
+        } else if (resolvedUrl.isBlank() || loadFailed) {
             EditorialPosterFallback(
                 title = title,
                 year = year,
@@ -127,12 +131,13 @@ fun HimeEvePoster(
                 contentDescription = title,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
-                onSuccess = { imageLoaded = true },
+                onSuccess = {
+                    imageLoaded = true
+                    loadFailed = false
+                },
                 onError = {
                     imageLoaded = false
-                    if (resolvedUrl == cleanInitial && !loadFailed) {
-                        loadFailed = true
-                    }
+                    loadFailed = true
                 }
             )
         }

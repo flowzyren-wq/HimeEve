@@ -30,8 +30,8 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun rememberHimeEveShimmerBrush(): Brush {
-    val base = MaterialTheme.colorScheme.surfaceVariant
-    val highlight = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    val base = androidx.compose.ui.graphics.Color(0xFFEFEFEF)
+    val highlight = androidx.compose.ui.graphics.Color(0xFFF8F8F8)
     val transition = rememberInfiniteTransition(label = "himeeve-shimmer")
     val xOffset by transition.animateFloat(
         initialValue = 0f,

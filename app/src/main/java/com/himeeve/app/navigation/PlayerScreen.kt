@@ -780,6 +780,11 @@ fun PlayerScreen(
                     return
                 }
                 failedSourceUrls = updatedFailed
+                val deadId = historyMeta?.optInt("id", 0)?.takeIf { it > 0 }
+                    ?: latestEpisodeTracking?.seriesId?.takeIf { it > 0 }
+                if (deadId != null) {
+                    com.himeeve.app.providers.ProviderManager.markUnavailable(deadId)
+                }
                 playbackError = buildString {
                     append("Gagal memutar video: ")
                     append(error.errorCodeName)

@@ -255,9 +255,24 @@ fun homescreen(
 
                     items(quickCats, key = { it.first }) { (gid, label) ->
                         FilterChip(
-                            selected = state.selectedGenreId == gid,
-                            onClick = { movieViewModel.onGenreSelected(gid) },
-                            label = { Text(label, fontWeight = if (state.selectedGenreId == gid) FontWeight.SemiBold else FontWeight.Normal) },
+                            selected = state.selectedGenreId == gid && state.filterType != FilterType.BY_IMDB,
+                            onClick = { movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, gid) },
+                            label = { Text(label, fontWeight = if (state.selectedGenreId == gid && state.filterType != FilterType.BY_IMDB) FontWeight.SemiBold else FontWeight.Normal) },
+                            colors = himeEveFilterChipColors()
+                        )
+                    }
+
+                    item(key = "popular_chip") {
+                        val popSelected = state.filterType == FilterType.BY_IMDB
+                        FilterChip(
+                            selected = popSelected,
+                            onClick = {
+                                movieViewModel.onCatalogFiltersChanged(
+                                    if (popSelected) FilterType.DEFAULT else FilterType.BY_IMDB,
+                                    state.selectedGenreId
+                                )
+                            },
+                            label = { Text("Populer", fontWeight = if (popSelected) FontWeight.SemiBold else FontWeight.Normal) },
                             colors = himeEveFilterChipColors()
                         )
                     }
@@ -896,9 +911,9 @@ private fun FeaturedMovieCard(
 ) {
     Card(
         modifier = Modifier.fillMaxSize().clickable(onClick = onOpen),
-        shape = RoundedCornerShape(25.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFEAECEF)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Box(Modifier.fillMaxSize().background(Color(0xFF171A20))) {
             // Soft full-bleed backdrop (uses landscape cover or portrait poster softly tinted)
@@ -927,7 +942,7 @@ private fun FeaturedMovieCard(
                     .padding(end = 18.dp, top = 46.dp, bottom = 26.dp)
                     .width(126.dp)
                     .height(189.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 shadowElevation = 10.dp,
                 color = Color(0xFF22262E)
             ) {
@@ -944,9 +959,9 @@ private fun FeaturedMovieCard(
             Surface(
                 modifier = Modifier.align(Alignment.TopStart).padding(15.dp),
                 color = HimeEveAccent,
-                shape = RoundedCornerShape(9.dp)
+                shape = RoundedCornerShape(8.dp)
             ) {
-                Text("HIMEEVE PICK", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                Text("HIMEEVE PICK", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
             }
             IconButton(
                 onClick = onWatchlist,
@@ -970,13 +985,13 @@ private fun FeaturedMovieCard(
                 Text(movie.description.ifBlank { "Tontonan pilihan terverifikasi di HimeEve." }, color = Color.White.copy(alpha = 0.84f), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Button(
                     onClick = onOpen,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF202226)),
+                    colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 15.dp, vertical = 8.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text("Tonton", fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Tonton", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1105,7 +1120,13 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
     Column(
         modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = interactionSource, indication = null, onClick = onOpen)
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)).background(HimeEveSurfaceSoft)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(HimeEveSurfaceSoft)
+        ) {
             com.himeeve.app.ui.components.HimeEvePoster(
                 title = movie.title,
                 posterUrl = movie.image.ifEmpty { movie.cover },
@@ -1117,30 +1138,43 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
             )
             IconButton(
                 onClick = onWatchlist,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f))
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.44f))
             ) {
-                Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Watchlist" else "Simpan ke Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(17.dp))
+                Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Watchlist" else "Simpan ke Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(16.dp))
             }
             Surface(
-                modifier = Modifier.align(Alignment.TopStart).padding(7.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
                 color = if (movie.hasPlayableStream) HimeEveAccent else Color(0xFF334155).copy(alpha = 0.88f),
-                shape = RoundedCornerShape(7.dp)
+                shape = RoundedCornerShape(6.dp)
             ) {
+                val badgeLabel = when {
+                    movie.status?.contains("Sub Indo", ignoreCase = true) == true -> "Sub Indo"
+                    movie.hasPlayableStream -> "HD"
+                    else -> "INFO"
+                }
                 Text(
-                    if (movie.hasPlayableStream) "SIAP TONTON" else "INFO",
+                    badgeLabel,
                     color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
             if (movie.type == "serie") {
-                Surface(modifier = Modifier.align(Alignment.BottomStart).padding(7.dp), color = Color.Black.copy(alpha = 0.60f), shape = RoundedCornerShape(7.dp)) {
-                    Text("SERIAL", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                Surface(modifier = Modifier.align(Alignment.BottomStart).padding(6.dp), color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(6.dp)) {
+                    Text("SERIAL", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
             }
         }
-        Text(movie.title, style = MaterialTheme.typography.titleSmall, color = HimeEveInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
+        Text(
+            movie.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = HimeEveInk,
+            maxLines = 2,
+            lineHeight = 17.sp,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp)
+        )
         Row(modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             if (movie.imdb > 0.0) {
                 Icon(Icons.Rounded.Star, contentDescription = "IMDb rating", tint = HimeEveRating, modifier = Modifier.size(12.dp))

@@ -62,11 +62,26 @@ object HimeEveHttpClient {
         .readTimeout(6, TimeUnit.SECONDS)
         .callTimeout(8, TimeUnit.SECONDS)
         .addInterceptor { chain ->
-            val req = chain.request().newBuilder()
+            val original = chain.request()
+            val host = original.url.host.lowercase()
+            val referer = when {
+                host.contains("nimegami") || host.contains("berkasdrive") -> "https://nimegami.id/"
+                host.contains("samehadaku") -> "https://samehadaku.email/"
+                host.contains("animegg") || host.contains("vidcache") -> "https://www.animegg.org/"
+                host.contains("okcdn") || host.contains("ok.ru") || host.contains("vkuser") -> "https://ok.ru/"
+                host.contains("dmcdn") || host.contains("dailymotion") -> "https://www.dailymotion.com/"
+                host.contains("donghub") || host.contains("donghive") || host.contains("anichin") -> "https://anichin.cafe/"
+                host.contains("winbu") -> "https://winbu.org/"
+                host.contains("otakudesu") -> "https://otakudesu.cloud/"
+                else -> null
+            }
+            val builder = original.newBuilder()
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
-                .build()
-            chain.proceed(req)
+            if (referer != null && original.header("Referer") == null) {
+                builder.header("Referer", referer)
+            }
+            chain.proceed(builder.build())
         }
         .build()
 

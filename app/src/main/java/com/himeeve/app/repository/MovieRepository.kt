@@ -72,6 +72,7 @@ class MovieRepository : BaseRepository() {
                 it.id > 0 &&
                     it.title.isNotBlank() &&
                     it.hasPlayableStream &&
+                    !ProviderManager.isMarkedUnavailable(it.id) &&
                     com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description)
             }
             .distinctBy { "${it.type}_${it.id}" }
@@ -132,6 +133,7 @@ class MovieRepository : BaseRepository() {
                     it.id > 0 &&
                         it.title.isNotBlank() &&
                         it.hasPlayableStream &&
+                        !ProviderManager.isMarkedUnavailable(it.id) &&
                         com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description)
                 }
             )

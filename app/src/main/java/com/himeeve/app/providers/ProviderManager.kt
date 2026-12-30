@@ -36,6 +36,27 @@ object ProviderManager {
 
     private val openVideo = OpenVideoRepository()
 
+    private val resolvedSourcesCache =
+        com.himeeve.app.network.HimeEveHttpClient.TtlCache<Int, List<Source>>(
+            maxEntries = 160,
+            ttlMs = 20L * 60 * 1000L
+        )
+    private val unavailableIdsCache =
+        com.himeeve.app.network.HimeEveHttpClient.TtlCache<Int, Boolean>(
+            maxEntries = 200,
+            ttlMs = 30L * 60 * 1000L
+        )
+
+    fun markUnavailable(numericId: Int) {
+        if (numericId > 0) {
+            resolvedSourcesCache.get(numericId)?.let { /* keep or evict */ }
+            unavailableIdsCache.put(numericId, true)
+        }
+    }
+
+    fun isMarkedUnavailable(numericId: Int): Boolean =
+        numericId > 0 && (unavailableIdsCache.get(numericId) == true)
+
     private val registeredAdapters: List<ProviderAdapter> = listOf(
         CuratedCatalogAdapter,
         LocScreeningRoomAdapter,
@@ -60,12 +81,22 @@ object ProviderManager {
             OpenVideoRepository.isOpenVideoId(numericId)
 
     suspend fun resolveSources(numericId: Int): List<Source> {
+        if (isMarkedUnavailable(numericId)) return emptyList()
+        resolvedSourcesCache.get(numericId)?.takeIf { it.isNotEmpty() }?.let { return it }
+
         registeredAdapters.firstOrNull { it.ownsId(numericId) }?.let { adapter ->
             val found = adapter.resolveSources(numericId)
-            if (found.isNotEmpty()) return found
+            if (found.isNotEmpty()) {
+                resolvedSourcesCache.put(numericId, found)
+                return found
+            }
         }
         if (OpenVideoRepository.isOpenVideoId(numericId)) {
-            return openVideo.resolvePlayableSources(numericId)
+            val found = openVideo.resolvePlayableSources(numericId)
+            if (found.isNotEmpty()) {
+                resolvedSourcesCache.put(numericId, found)
+                return found
+            }
         }
         return emptyList()
     }
@@ -187,7 +218,8 @@ object ProviderManager {
                     val found = withTimeoutOrNull(timeoutMs) {
                         runCatching { block() }.getOrDefault(emptyList())
                     }.orEmpty().filter {
-                        com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it)
+                        !isMarkedUnavailable(it.id) &&
+                            com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it)
                     }
                     if (found.isNotEmpty()) {
                         mutex.withLock { accumulated.addAll(found) }
