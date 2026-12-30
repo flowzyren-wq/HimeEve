@@ -96,6 +96,7 @@ import com.himeeve.app.models.ContentType
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
+import androidx.compose.ui.platform.testTag
 import com.himeeve.app.models.isAllowedCatalogueItem
 import com.himeeve.app.models.isStrictNewRelease
 import com.himeeve.app.ui.theme.HimeEveAccent
@@ -1594,7 +1595,8 @@ private fun QuickAccessStrip(
                 shape = RoundedCornerShape(14.dp),
                 color = HimeEveSurface,
                 shadowElevation = 1.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine)
+                border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine),
+                modifier = Modifier.testTag("quick_access_${item.label}")
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

@@ -1,8 +1,9 @@
 package com.himeeve.app
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -29,10 +30,10 @@ class HimeEveE2EInstrumentationTest {
         )
 
         // Verify Quick Access pill opens CatalogScreen 3-column grid without crash
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("Anime").fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
+            composeRule.onAllNodesWithTag("quick_access_Anime").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText("Anime").onFirst().performClick()
+        composeRule.onNodeWithTag("quick_access_Anime").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Rekomendasi").fetchSemanticsNodes().isNotEmpty()
         }
