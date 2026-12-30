@@ -430,11 +430,12 @@ private fun CollectionEmptyState(onCreate: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Surface(shape = CircleShape, color = HimeEveAccentSoft, modifier = Modifier.size(66.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.CollectionsBookmark, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(29.dp))
-            }
-        }
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.mascot_fox_sleeping),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier.size(128.dp)
+        )
         Text("Mulai dengan Koleksi", color = HimeEveInk, style = MaterialTheme.typography.titleLarge)
         Text("Buat daftar khusus untuk maraton anime, film favorit, atau tontonan akhir pekan.", color = HimeEveMuted, style = MaterialTheme.typography.bodyMedium)
         Button(onClick = onCreate, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)) {

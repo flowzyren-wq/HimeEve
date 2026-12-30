@@ -275,10 +275,22 @@ fun PlayerScreen(
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var gestureHudText by remember { mutableStateOf<String?>(null) }
     var gestureHudNonce by remember { mutableIntStateOf(0) }
+    var meterHudType by remember { mutableIntStateOf(0) } // 0=none, 1=brightness, 2=volume
+    var meterHudPercent by remember { mutableIntStateOf(0) }
+    var meterHudVisible by remember { mutableStateOf(false) }
+    var meterHudDragging by remember { mutableStateOf(false) }
+    var meterHudHideNonce by remember { mutableIntStateOf(0) }
     var doubleTapSeekSide by remember { mutableIntStateOf(0) } // -1 = left, 1 = right
     var doubleTapSeekSec by remember { mutableIntStateOf(0) }
     var doubleTapSeekNonce by remember { mutableIntStateOf(0) }
     var autoFallbackNotice by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(meterHudVisible, meterHudDragging, meterHudHideNonce) {
+        if (meterHudVisible && !meterHudDragging) {
+            kotlinx.coroutines.delay(800)
+            meterHudVisible = false
+        }
+    }
 
     LaunchedEffect(doubleTapSeekNonce) {
         if (doubleTapSeekNonce > 0) {
@@ -1162,9 +1174,17 @@ fun PlayerScreen(
                             exoPlayer.seekTo(dragSeekMs)
                             currentPosition = dragSeekMs
                         }
+                        if (meterHudDragging) {
+                            meterHudDragging = false
+                            meterHudHideNonce++
+                        }
                         gestureKind = 0
                     },
                     onDragCancel = {
+                        if (meterHudDragging) {
+                            meterHudDragging = false
+                            meterHudHideNonce++
+                        }
                         gestureKind = 0
                     },
                     onDrag = { change, dragAmount ->
@@ -1195,15 +1215,21 @@ fun PlayerScreen(
                                 activity?.window?.let { w ->
                                     w.attributes = w.attributes.apply { screenBrightness = nextB }
                                 }
-                                showHud("Kecerahan ${(nextB * 100).roundToInt()}%")
+                                meterHudType = 1
+                                meterHudPercent = (nextB * 100).roundToInt().coerceIn(0, 100)
+                                meterHudDragging = true
+                                meterHudVisible = true
                             }
                             3 -> {
                                 val delta = -accumY / (containerHeightPx * 0.7f)
                                 val nextVol = (startVolume + (delta * maxVolume).roundToInt()).coerceIn(0, maxVolume)
                                 audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0)
                                 isMuted = nextVol == 0
-                                val pct = ((nextVol.toFloat() / maxVolume.toFloat()) * 100f).roundToInt()
-                                showHud("Volume $pct%")
+                                val pct = ((nextVol.toFloat() / maxVolume.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
+                                meterHudType = 2
+                                meterHudPercent = pct
+                                meterHudDragging = true
+                                meterHudVisible = true
                             }
                         }
                     }
@@ -1303,6 +1329,67 @@ fun PlayerScreen(
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = meterHudVisible && meterHudType != 0,
+            enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(90)) +
+                androidx.compose.animation.scaleIn(initialScale = 0.96f),
+            exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(220)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 24.dp)
+        ) {
+            val hudIcon = when {
+                meterHudType == 1 && meterHudPercent < 34 -> Icons.Rounded.BrightnessLow
+                meterHudType == 1 && meterHudPercent < 70 -> Icons.Rounded.BrightnessMedium
+                meterHudType == 1 -> Icons.Rounded.BrightnessHigh
+                meterHudPercent == 0 -> Icons.AutoMirrored.Rounded.VolumeOff
+                meterHudPercent <= 50 -> Icons.AutoMirrored.Rounded.VolumeDown
+                else -> Icons.AutoMirrored.Rounded.VolumeUp
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xCC141416),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x26FFFFFF))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = hudIcon,
+                        contentDescription = if (meterHudType == 1) "Kecerahan" else "Volume",
+                        tint = HimeEveAccent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(120.dp)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x33FFFFFF))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth((meterHudPercent / 100f).coerceIn(0f, 1f))
+                                .clip(RoundedCornerShape(50))
+                                .background(HimeEveAccent)
+                        )
+                    }
+                    Text(
+                        text = "${meterHudPercent}%",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.widthIn(min = 38.dp)
                     )
                 }
             }

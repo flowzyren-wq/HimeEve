@@ -18,18 +18,14 @@ class HimeEveE2EInstrumentationTest {
 
     @Test
     fun coldStartToHomeAndNavigationSmokeTest() {
+        // v1.8.2: 1x Android 12+ SplashScreen -> langsung masuk Home tanpa multi-splash/banner hop
         composeRule.waitUntil(timeoutMillis = 15_000L) {
-            composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Mulai menjelajah").fetchSemanticsNodes().isNotEmpty()
-        }
-
-        if (composeRule.onAllNodesWithText("Mulai menjelajah").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Mulai menjelajah").performClick()
-        }
-
-        composeRule.waitUntil(timeoutMillis = 10_000L) {
             composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
         }
+        org.junit.Assert.assertTrue(
+            "Cold start must go directly to Home without showing Banner Screen",
+            composeRule.onAllNodesWithText("Mulai menjelajah").fetchSemanticsNodes().isEmpty()
+        )
 
         // Navigate to Search tab
         composeRule.onNodeWithText("Cari").performClick()

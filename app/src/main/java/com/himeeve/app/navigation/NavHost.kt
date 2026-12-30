@@ -124,7 +124,7 @@ fun navigation(manifestSyncEpoch: Int = 0) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = "Splash",
+            startDestination = "Home screen",
             enterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,

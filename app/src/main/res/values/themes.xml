@@ -17,4 +17,9 @@
         <item name="android:statusBarColor">#FFFFFF</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
+    <style name="Theme.HimeEve.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#FFFFFF</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/himeeve_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.HimeEve</item>
+    </style>
 </resources>

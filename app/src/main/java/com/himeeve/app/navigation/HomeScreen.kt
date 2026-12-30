@@ -227,6 +227,31 @@ fun homescreen(
             .take(3)
     }
 
+    var lastBackPressedAtMs by remember { mutableStateOf(0L) }
+    var isPullRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(state.isLoading) {
+        if (!state.isLoading) isPullRefreshing = false
+    }
+
+    androidx.activity.compose.BackHandler(enabled = true) {
+        if (state.selectedGenreId != 0 || state.filterType != FilterType.DEFAULT || state.contentType != ContentType.ALL) {
+            movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 0)
+            movieViewModel.onContentTypeChanged(ContentType.ALL)
+        } else {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastBackPressedAtMs < 2_000L) {
+                (context as? android.app.Activity)?.finish()
+            } else {
+                lastBackPressedAtMs = now
+                android.widget.Toast.makeText(
+                    context,
+                    "Tekan sekali lagi untuk keluar",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     Scaffold(
         containerColor = HimeEveBackground,
         topBar = {
@@ -237,11 +262,30 @@ fun homescreen(
             )
         }
     ) { innerPadding ->
+        val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = isPullRefreshing,
+            onRefresh = {
+                isPullRefreshing = true
+                movieViewModel.retryCatalog()
+            },
+            state = pullRefreshState,
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            indicator = {
+                androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                    state = pullRefreshState,
+                    isRefreshing = isPullRefreshing,
+                    containerColor = Color.White,
+                    color = HimeEveAccent,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            }
+        ) {
         AnimatedContent(
             targetState = Triple(state.contentType, state.selectedGenreId, state.filterType),
             transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
             label = "home-category-crossfade",
-            modifier = Modifier.fillMaxSize().padding(innerPadding)
+            modifier = Modifier.fillMaxSize()
         ) { _ ->
             val tabListState = rememberLazyListState()
             LazyColumn(
@@ -658,6 +702,7 @@ fun homescreen(
                     )
                 }
             }
+        }
         }
         }
     }
@@ -1360,9 +1405,12 @@ private fun EmptyCatalog(title: String, description: String, actionLabel: String
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(color = HimeEveAccentSoft, shape = CircleShape, modifier = Modifier.size(68.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Movie, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(29.dp)) }
-        }
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.mascot_hime_splash),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier.size(118.dp)
+        )
         Text(title, style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
         Text(description, style = MaterialTheme.typography.bodyMedium, color = HimeEveMuted)
         Button(onClick = onAction, colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = MaterialTheme.colorScheme.onPrimary), shape = RoundedCornerShape(13.dp)) {

@@ -293,6 +293,12 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.mascot_hime_splash),
+                                contentDescription = null,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                modifier = Modifier.size(116.dp)
+                            )
                             Text(
                                 if (state.searchError != null) "Gagal mencari judul" else "Judul tidak ditemukan",
                                 style = MaterialTheme.typography.titleLarge,

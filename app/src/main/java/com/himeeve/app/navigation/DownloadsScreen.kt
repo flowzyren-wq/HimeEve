@@ -235,12 +235,12 @@ private fun DownloadLoadError(message: String, onRetry: () -> Unit) {
 private fun EmptyDownloadsState() {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                modifier = Modifier.size(82.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.FolderOff, contentDescription = null, modifier = Modifier.size(38.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.mascot_fox_sleeping),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.size(128.dp)
+            )
             Text("Belum ada unduhan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(
                 "Buka film atau series, pilih kualitas lalu ketuk Unduh. Daftar tontonan offline akan muncul di sini.",

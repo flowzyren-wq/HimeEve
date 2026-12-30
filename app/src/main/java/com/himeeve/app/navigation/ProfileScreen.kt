@@ -205,10 +205,10 @@ fun ProfileScreen(
                     border = BorderStroke(1.dp, HimeEveLine)
                 ) {
                     AsyncImage(
-                        model = R.drawable.himeeve_logo,
+                        model = R.drawable.mascot_hime_splash,
                         contentDescription = "HimeEve",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.padding(12.dp)
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().padding(4.dp).clip(CircleShape)
                     )
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -292,12 +292,24 @@ fun ProfileScreen(
                 }
 
                 if (state.watchHistory.isEmpty()) {
-                    Text(
-                        "Belum ada tontonan tercatat. Judul yang kamu putar akan muncul di sini.",
-                        fontSize = 12.sp,
-                        color = HimeEveMuted,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(id = R.drawable.mascot_fox_sleeping),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Text(
+                            "Belum ada tontonan tercatat. Judul yang kamu putar akan muncul di sini.",
+                            fontSize = 12.sp,
+                            color = HimeEveMuted,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 } else {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 14.dp),
