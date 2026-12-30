@@ -89,10 +89,11 @@ object StreamingContentFilter {
         if (BLOCKED_TITLE_REGEX.containsMatchIn(cleanTitle)) return false
         if (description.isNotBlank() && (
                 description.contains("archive.org", ignoreCase = true) ||
-                    description.contains("blender studio", ignoreCase = true) ||
+                    description.contains("blender", ignoreCase = true) ||
                     description.contains("godot", ignoreCase = true)
                 )
         ) return false
+        if (cleanTitle.equals("Spring", ignoreCase = true) && description.isBlank()) return false
         return true
     }
 

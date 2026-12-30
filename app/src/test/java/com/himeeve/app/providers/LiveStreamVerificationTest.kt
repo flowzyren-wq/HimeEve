@@ -253,6 +253,7 @@ class LiveStreamVerificationTest {
         assertTrue("DanDaDan stream must probe HTTP 200/206 playable, got HTTP=$dddHttp", dddHttp in listOf(200, 206))
 
         // 2. Class no Daikirai (Aniraku/Otakudesu + Samehadaku fallback) -> Poster + HTTP 200/206 Stream
+        kotlinx.coroutines.delay(1_500L)
         val cndCandidates = (AnirakuAdapter.search("Class no Daikirai") + SamehadakuAdapter.search("Class no Daikirai"))
             .filter { it.image.isNotBlank() }
         assertTrue("Class no Daikirai must be found with a valid poster", cndCandidates.isNotEmpty())

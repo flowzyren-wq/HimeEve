@@ -36,6 +36,19 @@ open class BaseRepository {
     ): String = withContext(Dispatchers.IO) {
         val request = requestBuilder(primaryUrl)
         fastClient.newCall(request).execute().use { response ->
+            if (response.code == 429) {
+                val retryAfterMs = (response.header("Retry-After")?.toLongOrNull()?.times(1000L) ?: 950L)
+                    .coerceIn(400L, 1_500L)
+                response.close()
+                kotlinx.coroutines.delay(retryAfterMs)
+                fastClient.newCall(requestBuilder(primaryUrl)).execute().use { retryRes ->
+                    if (!retryRes.isSuccessful) {
+                        throw Exception("HTTP ${retryRes.code} for $primaryUrl")
+                    }
+                    return@withContext retryRes.body?.string()
+                        ?: throw Exception("Empty response body from $primaryUrl")
+                }
+            }
             if (!response.isSuccessful) {
                 throw Exception("HTTP ${response.code} for $primaryUrl")
             }

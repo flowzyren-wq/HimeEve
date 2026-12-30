@@ -106,11 +106,15 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
                 }
             }
 
-            addFromArray(root.optJSONArray("recently"), markAsNew = true)
-            addFromArray(root.optJSONArray("latestEpisodes"), markAsNew = true)
-            addFromArray(root.optJSONArray("trending"), markAsNew = false)
-            addFromArray(root.optJSONArray("popular"), markAsNew = false)
+            addFromArray(root.optJSONObject("recently")?.optJSONArray("data"), markAsNew = true)
+            addFromArray(root.optJSONObject("latestEpisodes")?.optJSONArray("data"), markAsNew = true)
+            addFromArray(root.optJSONObject("trending")?.optJSONArray("data"), markAsNew = false)
+            addFromArray(root.optJSONObject("popular")?.optJSONArray("daily"), markAsNew = false)
+            addFromArray(root.optJSONObject("popular")?.optJSONArray("weekly"), markAsNew = false)
 
+            if (out.isEmpty()) {
+                return@runCatching fetchAllSeries(0)
+            }
             if (out.isNotEmpty()) {
                 homeCache.put("latest", out)
             }
