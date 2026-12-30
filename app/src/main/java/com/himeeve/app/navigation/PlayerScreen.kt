@@ -1747,7 +1747,6 @@ fun PlayerScreen(
                 }
             }
         }
-        }
     }
 
     if (!isInPictureInPictureMode && showEpisodeDrawer && seriesEpisodes.isNotEmpty()) {
