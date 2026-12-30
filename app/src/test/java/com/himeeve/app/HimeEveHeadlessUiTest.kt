@@ -5,9 +5,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -29,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = HimeEveApplication::class)
+@Config(sdk = [34], application = HimeEveApplication::class, qualifiers = "w411dp-h915dp-xhdpi")
 class HimeEveHeadlessUiTest {
 
     @get:Rule
@@ -78,13 +80,13 @@ class HimeEveHeadlessUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("HIMEEVE").assertIsDisplayed()
-        composeRule.onNodeWithText("Anime").performClick()
+        composeRule.onAllNodesWithText("Anime").onFirst().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Film").performClick()
+        composeRule.onAllNodesWithText("Film").onFirst().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Tokusatsu").performClick()
+        composeRule.onAllNodesWithText("Tokusatsu").onFirst().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Populer").performClick()
+        composeRule.onAllNodesWithText("Semua").onFirst().performClick()
         composeRule.waitForIdle()
     }
 
@@ -108,7 +110,7 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithText("Kamen Rider").assertIsDisplayed()
 
         // Selecting a filter chip and triggering a query with no cached items shows empty/retry UI cleanly
-        composeRule.onNodeWithText("Tokusatsu").performClick()
+        composeRule.onAllNodesWithText("Tokusatsu").onFirst().performClick()
         vm.onSearchQueryChanged("zzzz_not_found_12345")
         composeRule.waitForIdle()
         val hasEmptyOrLoading = composeRule.onAllNodesWithText("Coba lagi").fetchSemanticsNodes().isNotEmpty() ||
@@ -158,6 +160,6 @@ class HimeEveHeadlessUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Masuk / Daftar").assertIsDisplayed()
-        composeRule.onNodeWithText("Pengaturan").assertIsDisplayed()
+        composeRule.onNodeWithText("Pengaturan").performScrollTo().assertIsDisplayed()
     }
 }
