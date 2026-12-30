@@ -145,10 +145,10 @@ object HimeEveHttpClient {
         if (prewarmed) return
         prewarmed = true
         val hosts = listOf(
-            "https://www.sankavollerei.com/",
             "https://api.jikan.moe/",
             "https://api.themoviedb.org/",
             "https://service-api.pluto.tv/",
+            "https://api.dailymotion.com/",
             "https://video.blender.org/"
         )
         hosts.forEach { url ->

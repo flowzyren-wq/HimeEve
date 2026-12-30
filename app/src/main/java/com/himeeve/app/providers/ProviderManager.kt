@@ -265,33 +265,35 @@ object ProviderManager {
             }
         }
 
-        withTimeoutOrNull(3_300L) {
-            coroutineScope {
-                tasks.filter { !isCircuitOpen(it.key) }.map { task ->
-                    launch {
-                        var timedOutOrFailed = false
-                        val found = withTimeoutOrNull(task.timeoutMs) {
-                            runCatching { task.block() }
-                                .onFailure { timedOutOrFailed = true }
-                                .getOrDefault(emptyList())
-                        }
-                        if (found == null || timedOutOrFailed) {
-                            recordProviderFailure(task.key)
-                        } else {
-                            recordProviderSuccess(task.key)
-                        }
-                        val valid = found.orEmpty().filter {
-                            !isMarkedUnavailable(it.id) &&
-                                com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it)
-                        }
-                        if (valid.isNotEmpty()) {
-                            mutex.withLock { accumulated.addAll(valid) }
-                            notifyChannel.trySend(Unit)
-                        }
+        val fanoutJob = launch {
+            tasks.filter { !isCircuitOpen(it.key) }.forEach { task ->
+                launch {
+                    var timedOutOrFailed = false
+                    val found = withTimeoutOrNull(task.timeoutMs) {
+                        runCatching { task.block() }
+                            .onFailure { timedOutOrFailed = true }
+                            .getOrDefault(emptyList())
                     }
-                }.forEach { it.join() }
+                    if (found == null || timedOutOrFailed) {
+                        recordProviderFailure(task.key)
+                    } else {
+                        recordProviderSuccess(task.key)
+                    }
+                    val valid = found.orEmpty().filter {
+                        !isMarkedUnavailable(it.id) &&
+                            com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it)
+                    }
+                    if (valid.isNotEmpty()) {
+                        mutex.withLock { accumulated.addAll(valid) }
+                        notifyChannel.trySend(Unit)
+                    }
+                }
             }
         }
+        withTimeoutOrNull(3_300L) {
+            fanoutJob.join()
+        }
+        fanoutJob.cancel()
 
         notifyChannel.close()
         emitterJob.join()
