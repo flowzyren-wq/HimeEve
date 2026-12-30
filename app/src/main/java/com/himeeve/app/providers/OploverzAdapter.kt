@@ -443,7 +443,7 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             description = meta.description,
             year = meta.releaseYear,
             imdb = meta.score,
-            rating = if (meta.score > 0.0) "★ ${meta.score}" else "",
+            rating = meta.score,
             image = resolvedPoster,
             cover = resolvedPoster,
             genres = meta.genres,

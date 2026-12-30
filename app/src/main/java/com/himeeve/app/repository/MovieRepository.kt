@@ -11,16 +11,14 @@ import com.himeeve.app.providers.DailymotionAdapter
 import com.himeeve.app.providers.DonghuaAdapter
 import com.himeeve.app.providers.DonghubAnimekompiAdapter
 import com.himeeve.app.providers.IptvOrgAdapter
-import com.himeeve.app.providers.LocScreeningRoomAdapter
 import com.himeeve.app.providers.NimegamiWinbuAdapter
-import com.himeeve.app.providers.PeerTubeFederatedAdapter
+import com.himeeve.app.providers.OploverzAdapter
 import com.himeeve.app.providers.PlutoVodAdapter
 import com.himeeve.app.providers.ProviderConfig
 import com.himeeve.app.providers.ProviderManager
 import com.himeeve.app.providers.ProviderRegistry
 import com.himeeve.app.providers.SamehadakuAdapter
 import com.himeeve.app.providers.VidPrimeAdapter
-import com.himeeve.app.providers.WikimediaCommonsAdapter
 import com.himeeve.app.utils.ContentDeduplicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
