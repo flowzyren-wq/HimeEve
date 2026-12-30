@@ -236,9 +236,9 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 when {
                     state.searchQuery.isBlank() -> {
                         Column(
-                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
+                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Surface(color = HimeEveAccentSoft, shape = CircleShape, modifier = Modifier.size(72.dp)) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -251,30 +251,70 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = HimeEveMuted
                             )
+                            Spacer(Modifier.height(4.dp))
+                            Text("Pencarian Populer", style = MaterialTheme.typography.labelLarge, color = HimeEveInk)
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf("Kimi no Na wa", "One Piece", "Kamen Rider", "Ultraman", "Naruto", "Godzilla").forEach { suggestion ->
+                                    Surface(
+                                        onClick = {
+                                            movieViewModel.onSearchQueryChanged(suggestion)
+                                            movieViewModel.submitSearch(suggestion)
+                                        },
+                                        shape = RoundedCornerShape(50),
+                                        color = HimeEveSurface,
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    ) {
+                                        Text(
+                                            suggestion,
+                                            color = HimeEveInk,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                     state.isSearchLoading && filteredResults.isEmpty() -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = HimeEveAccent,
-                            strokeWidth = 3.dp
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            com.himeeve.app.ui.components.ShimmerPosterRow(count = 3)
+                            com.himeeve.app.ui.components.ShimmerPosterRow(count = 3)
+                        }
                     }
                     filteredResults.isEmpty() -> {
                         Column(
                             modifier = Modifier.align(Alignment.Center).padding(28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("No titles found", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
                             Text(
-                                state.searchError ?: if (state.searchResults.isEmpty()) "Try a different title or spelling." else "Try removing one of your filters.",
+                                if (state.searchError != null) "Gagal mencari judul" else "Judul tidak ditemukan",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = HimeEveInk
+                            )
+                            Text(
+                                state.searchError ?: if (state.searchResults.isEmpty()) "Coba kata kunci atau ejaan lain." else "Coba hapus salah satu filter aktif.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = HimeEveMuted
                             )
-                            if (activeFilterCount > 0) {
-                                TextButton(onClick = { selectedType = "All"; selectedGenreId = 0 }) {
-                                    Text("Clear filters", color = HimeEveAccent)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (activeFilterCount > 0) {
+                                    TextButton(onClick = { selectedType = "Semua"; selectedGenreId = 0 }) {
+                                        Text("Hapus filter", color = HimeEveAccent)
+                                    }
+                                }
+                                Button(
+                                    onClick = { movieViewModel.submitSearch(state.searchQuery) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)
+                                ) {
+                                    Text("Coba lagi", fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
