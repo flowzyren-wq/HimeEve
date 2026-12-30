@@ -243,8 +243,9 @@ fun homescreen(
             label = "home-category-crossfade",
             modifier = Modifier.fillMaxSize().padding(innerPadding)
         ) { _ ->
+            val tabListState = rememberLazyListState()
             LazyColumn(
-                state = listState,
+                state = tabListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -649,7 +650,7 @@ fun homescreen(
                     HomeEndFooter(
                         totalShown = cappedGridItems.size,
                         onScrollToTop = {
-                            coroutineScope.launch { listState.animateScrollToItem(0) }
+                            coroutineScope.launch { tabListState.animateScrollToItem(0) }
                         },
                         onOpenSearch = {
                             navController.navigate("Search screen")
@@ -816,7 +817,7 @@ private fun WeeklyScheduleSheet(
                                     Text(item.title, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         if (item.imdb > 0.0) {
-                                            Text("★ ${String.format("%.1f", item.imdb)}", color = HimeEveAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            Text("★ ${String.format(java.util.Locale.US, "%.1f", item.imdb)}", color = HimeEveAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                         }
                                         if (item.episodeCount > 0) {
                                             Text("${item.episodeCount} ep", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
@@ -1081,7 +1082,7 @@ private fun FeaturedMovieCard(
                     }
                     if (movie.imdb > 0.0) {
                         Icon(Icons.Rounded.Star, contentDescription = null, tint = HimeEveRating, modifier = Modifier.size(13.dp))
-                        Text(String.format("%.1f", movie.imdb), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                        Text(String.format(java.util.Locale.US, "%.1f", movie.imdb), color = Color.White, style = MaterialTheme.typography.labelMedium)
                     }
                     if (movie.year > 0) Text("· ${movie.year}", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium)
                 }
@@ -1296,7 +1297,7 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
                 ) {
                     val badgeLabel = when {
                         movie.status.contains("Sub Indo", ignoreCase = true) -> "Sub Indo"
-                        movie.imdb in 8.0..9.9 -> "★ ${String.format("%.1f", movie.imdb)}"
+                        movie.imdb in 8.0..9.9 -> "★ ${String.format(java.util.Locale.US, "%.1f", movie.imdb)}"
                         movie.hasPlayableStream -> "HD"
                         else -> "INFO"
                     }
@@ -1339,7 +1340,7 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Star, contentDescription = "IMDb rating", tint = HimeEveRating, modifier = Modifier.size(12.dp))
                     Spacer(Modifier.width(2.dp))
-                    Text(String.format("%.1f", movie.imdb), style = MaterialTheme.typography.labelSmall, color = HimeEveMuted)
+                    Text(String.format(java.util.Locale.US, "%.1f", movie.imdb), style = MaterialTheme.typography.labelSmall, color = HimeEveMuted)
                 }
             }
             if (movie.year > 0) {
@@ -1567,6 +1568,8 @@ private fun Top10RankingSection(
                         fontWeight = FontWeight.Black,
                         color = if (index < 3) HimeEveAccent else HimeEveInk.copy(alpha = 0.24f),
                         lineHeight = 46.sp,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(end = 2.dp, bottom = 26.dp)
                     )
                     MoviePosterCard(

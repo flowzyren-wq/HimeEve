@@ -49,7 +49,7 @@ object ProviderManager {
 
     fun markUnavailable(numericId: Int) {
         if (numericId > 0) {
-            resolvedSourcesCache.get(numericId)?.let { /* keep or evict */ }
+            resolvedSourcesCache.remove(numericId)
             unavailableIdsCache.put(numericId, true)
         }
     }

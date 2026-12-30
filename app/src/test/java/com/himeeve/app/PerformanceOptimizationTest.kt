@@ -53,8 +53,26 @@ class PerformanceOptimizationTest {
         cache.put("k4", "v4")
         assertNotNull(cache.get("k4"))
 
-        cache.clear()
+        cache.remove("k4")
         assertNull(cache.get("k4"))
+
+        cache.clear()
+        assertNull(cache.get("k3"))
+    }
+
+    @Test
+    fun unavailableStreamBlacklistBlocksResolutionAndScraperEngineDelegates() = runBlocking {
+        val deadId = 999_999_001
+        ProviderManager.markUnavailable(deadId)
+        assertTrue(ProviderManager.isMarkedUnavailable(deadId))
+        assertTrue(ProviderManager.resolveSources(deadId).isEmpty())
+
+        val engine = com.himeeve.app.providers.engine.KotlinCoroutinesScraperEngine
+        assertTrue(engine.engineName.isNotBlank())
+        assertTrue(!engine.isNativeAccelerated)
+        val engineSearch = engine.searchStreaming(" ").toList()
+        assertEquals(1, engineSearch.size)
+        assertTrue(engineSearch.first().isEmpty())
     }
 
     @Test

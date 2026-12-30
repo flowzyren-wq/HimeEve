@@ -91,8 +91,9 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
     // Refresh on back-stack changes so additions made there appear immediately.
     LaunchedEffect(collectionId, backStackEntry) { refresh() }
 
+    val activeCollection = collection
     Scaffold(containerColor = HimeEveBackground) { innerPadding ->
-        if (collection == null) {
+        if (activeCollection == null) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -114,10 +115,10 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = HimeEveInk)
                     }
                     Column(modifier = Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(collection!!.name, color = HimeEveInk, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${collection!!.movies.size} judul", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
+                        Text(activeCollection.name, color = HimeEveInk, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${activeCollection.movies.size} judul", color = HimeEveMuted, style = MaterialTheme.typography.bodySmall)
                     }
-                    IconButton(onClick = { editedName = collection!!.name; renameError = null; showRenameDialog = true }) {
+                    IconButton(onClick = { editedName = activeCollection.name; renameError = null; showRenameDialog = true }) {
                         Icon(Icons.Rounded.Edit, contentDescription = "Ubah nama koleksi", tint = HimeEveMuted)
                     }
                     IconButton(onClick = { showDeleteDialog = true }) {
@@ -125,7 +126,7 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
                     }
                 }
 
-                if (collection!!.movies.isEmpty()) {
+                if (activeCollection.movies.isEmpty()) {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 34.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -154,7 +155,7 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(17.dp)
                     ) {
-                        items(collection!!.movies, key = { "${it.type}_${it.id}" }) { movie ->
+                        items(activeCollection.movies, key = { "${it.type}_${it.id}" }) { movie ->
                             CollectionMoviePoster(
                                 movie = movie,
                                 onOpen = { openDetails(navController, movie.type, movie.id) },
@@ -170,7 +171,7 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
         }
     }
 
-    if (showRenameDialog && collection != null) {
+    if (showRenameDialog && activeCollection != null) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
             title = { Text("Ubah Nama Koleksi", color = HimeEveInk) },
@@ -199,11 +200,11 @@ fun CollectionDetailScreen(navController: NavController, collectionId: String) {
         )
     }
 
-    if (showDeleteDialog && collection != null) {
+    if (showDeleteDialog && activeCollection != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text("Hapus Koleksi?", color = HimeEveInk) },
-            text = { Text("\"${collection!!.name}\" akan dihapus. Judul di Daftar Tonton tidak akan ikut terhapus.", color = HimeEveMuted) },
+            text = { Text("\"${activeCollection.name}\" akan dihapus. Judul di Daftar Tonton tidak akan ikut terhapus.", color = HimeEveMuted) },
             confirmButton = {
                 Button(onClick = {
                     CustomCollectionManager.deleteCollection(context, collectionId)

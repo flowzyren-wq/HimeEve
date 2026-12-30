@@ -583,16 +583,17 @@ fun LoginScreen(navController: NavHostController) {
                                     }
                                 }
                             } else {
+                                val activeVerificationId = verificationId
                                 when {
                                     phone.length < 9 -> errorText = "Masukkan nomor HP yang valid."
-                                    verificationId.isNullOrBlank() -> errorText = "Tekan Kirim OTP terlebih dahulu."
+                                    activeVerificationId.isNullOrBlank() -> errorText = "Tekan Kirim OTP terlebih dahulu."
                                     otpCode.length < 4 -> errorText = "Masukkan kode OTP (minimal 4 digit)."
                                     else -> {
                                         isLoading = true
                                         scope.launch {
                                             val result = FirebaseAuthRepository.signInWithPhoneCode(
                                                 context = context,
-                                                verificationId = verificationId!!,
+                                                verificationId = activeVerificationId,
                                                 smsCode = otpCode
                                             )
                                             isLoading = false

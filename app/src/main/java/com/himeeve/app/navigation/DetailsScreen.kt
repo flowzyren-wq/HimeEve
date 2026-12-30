@@ -766,7 +766,7 @@ fun DetailsScreen(
                                 if (currentMovie.imdb > 0.0 && currentMovie.imdb < 10.0) {
                                     item {
                                         MetaPillBadge(
-                                            text = "★ ${String.format("%.1f", currentMovie.imdb)}",
+                                            text = "★ ${String.format(java.util.Locale.US, "%.1f", currentMovie.imdb)}",
                                             textColor = HimeEveRating,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -1287,21 +1287,23 @@ fun DetailsScreen(
                     fontWeight = FontWeight.Bold,
                     color = HimeEveInk
                 )
-                val eps = currentSeason?.episodes.orEmpty()
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    itemsIndexed(eps, key = { idx, e -> "sheet_${e.id}_$idx" }) { index, ep ->
-                        val tracking = EpisodeTrackerManager.trackingFor(
-                            seriesId = id,
-                            seriesTitle = currentMovie.title,
-                            seriesPoster = currentMovie.cover.ifBlank { currentMovie.image },
-                            season = currentSeason!!,
-                            seasonNumber = selectedSeasonIndex + 1,
-                            episode = ep,
-                            episodeNumber = index + 1
-                        )
+                val activeSeason = currentSeason
+                val eps = activeSeason?.episodes.orEmpty()
+                if (activeSeason != null) {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        itemsIndexed(eps, key = { idx, e -> "sheet_${e.id}_$idx" }) { index, ep ->
+                            val tracking = EpisodeTrackerManager.trackingFor(
+                                seriesId = id,
+                                seriesTitle = currentMovie.title,
+                                seriesPoster = currentMovie.cover.ifBlank { currentMovie.image },
+                                season = activeSeason,
+                                seasonNumber = selectedSeasonIndex + 1,
+                                episode = ep,
+                                episodeNumber = index + 1
+                            )
                         val progress = state.episodeProgress[tracking.progressKey]
                         val playable = ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) } ||
                             ProviderManager.ownsId(ep.id)
@@ -1322,6 +1324,7 @@ fun DetailsScreen(
                             }
                         )
                     }
+                }
                 }
             }
         }

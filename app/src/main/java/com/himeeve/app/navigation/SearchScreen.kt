@@ -437,7 +437,7 @@ private fun SearchPosterCard(poster: Poster, isInWatchlist: Boolean, onClick: ()
             if (poster.imdb > 0.0) {
                 Icon(Icons.Rounded.Star, contentDescription = "IMDb rating", tint = HimeEveRating, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(String.format("%.1f", poster.imdb), color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+                Text(String.format(java.util.Locale.US, "%.1f", poster.imdb), color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.width(8.dp))
             }
             if (poster.year > 0) Text(poster.year.toString(), color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)

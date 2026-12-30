@@ -196,7 +196,8 @@ fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (user == null) {
+            val activeUser = user
+            if (activeUser == null) {
                 Surface(
                     modifier = Modifier.size(64.dp),
                     shape = CircleShape,
@@ -219,7 +220,7 @@ fun ProfileScreen(
                     Text("0 Telah Mengikuti · 0 Fans", fontSize = 12.sp, color = HimeEveMuted)
                 }
             } else {
-                val u = user!!
+                val u = activeUser
                 Box(
                     modifier = Modifier.size(64.dp).clip(CircleShape).background(HimeEveAccent),
                     contentAlignment = Alignment.Center

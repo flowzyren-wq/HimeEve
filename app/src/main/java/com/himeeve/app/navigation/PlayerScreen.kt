@@ -2280,8 +2280,8 @@ private fun formatTime(millis: Long): String {
     val seconds = totalSeconds % 60
     val hours = minutes / 60
     val remainingMinutes = minutes % 60
-    return if (hours > 0) String.format("%d:%02d:%02d", hours, remainingMinutes, seconds)
-    else String.format("%02d:%02d", remainingMinutes, seconds)
+    return if (hours > 0) String.format(Locale.US, "%d:%02d:%02d", hours, remainingMinutes, seconds)
+    else String.format(Locale.US, "%02d:%02d", remainingMinutes, seconds)
 }
 
 /**

@@ -127,6 +127,10 @@ object HimeEveHttpClient {
             map[key] = CacheEntry(value, System.currentTimeMillis() + ttlMs)
         }
 
+        fun remove(key: K) {
+            map.remove(key)
+        }
+
         fun clear() = map.clear()
     }
 }
