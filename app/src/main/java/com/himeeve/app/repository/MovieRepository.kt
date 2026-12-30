@@ -97,22 +97,8 @@ class MovieRepository : BaseRepository() {
                 105 -> fetchByGenreKeyword("noir", "misteri", page = page)
                 106 -> fetchByGenreKeyword("western", page = page)
                 107 -> fetchByGenreKeyword("horor", "horror", page = page)
-                108 -> fetchByGenreKeyword("dokumenter", "documentary", page = page) +
-                    if (page == 0) runCatching {
-                        LocScreeningRoomAdapter.fetchCatalog(
-                            ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
-                            page,
-                            "film"
-                        )
-                    }.getOrDefault(emptyList()) else emptyList()
-                109 -> fetchByGenreKeyword("bisu", "silent", page = page) +
-                    if (page == 0) runCatching {
-                        WikimediaCommonsAdapter.fetchCatalog(
-                            ProviderConfig("WikiSilent", "wikiSilent", type = "film", sourceType = "wikimedia_commons", query = "Category:Silent_films"),
-                            page,
-                            "film"
-                        )
-                    }.getOrDefault(emptyList()) else emptyList()
+                108 -> fetchByGenreKeyword("dokumenter", "documentary", page = page)
+                109 -> fetchByGenreKeyword("bisu", "silent", page = page)
                 110 -> IptvOrgAdapter.fetchCatalog(
                     ProviderConfig("IPTV", "iptv", type = "film", sourceType = "iptv_org"),
                     page,
