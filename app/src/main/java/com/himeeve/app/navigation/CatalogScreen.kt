@@ -185,8 +185,8 @@ fun CatalogScreen(
         }
     }
 
-    LaunchedEffect(shouldLoadMore, state.isLoading, state.endReached) {
-        if (shouldLoadMore && !state.isLoading && !state.endReached) {
+    LaunchedEffect(shouldLoadMore, state.isLoading) {
+        if (shouldLoadMore && !state.isLoading) {
             movieViewModel.loadNextItems()
         }
     }
