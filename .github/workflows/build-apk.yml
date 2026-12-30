@@ -116,9 +116,10 @@ jobs:
       - name: Verify default_web_client_id in Release APKs
         run: |
           if [ -f app/google-services.json ]; then
-            VALUES_XML="app/build/generated/res/google-services/release/values/values.xml"
-            if [ ! -f "$VALUES_XML" ] || ! grep -q "default_web_client_id" "$VALUES_XML"; then
-              echo "ERROR: default_web_client_id was NOT generated in $VALUES_XML!" >&2
+            VALUES_XML="$(find app/build/generated/res -name 'values.xml' -exec grep -l 'default_web_client_id' {} + 2>/dev/null | head -n 1)"
+            if [ -z "$VALUES_XML" ] || [ ! -f "$VALUES_XML" ]; then
+              echo "ERROR: default_web_client_id was NOT generated anywhere under app/build/generated/res!" >&2
+              find app/build/generated/res -maxdepth 4 >&2 || true
               exit 1
             fi
             echo "Verified default_web_client_id in $VALUES_XML"

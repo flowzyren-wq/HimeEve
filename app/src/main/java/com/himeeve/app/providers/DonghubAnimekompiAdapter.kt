@@ -316,20 +316,18 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
         val dmIds = Regex("""dailymotion\.com/(?:embed/video/|player/[^"'\s]+\?video=)([a-z0-9]+)""", RegexOption.IGNORE_CASE)
             .findAll(html).map { it.groupValues[1] }.distinct().take(2).toList()
 
-        withTimeoutOrNull(3_500L) {
-            coroutineScope {
-                val okJobs = okIds.map { id ->
-                    async { runCatching { resolveOkRuEmbed("https://ok.ru/videoembed/$id") }.getOrDefault(emptyList()) }
-                }
-                val dmJobs = dmIds.map { id ->
-                    async { listOfNotNull(runCatching { resolveDailymotionHls(id) }.getOrNull()) }
-                }
-                (okJobs + dmJobs).awaitAll().flatten()
-                    .distinctBy { it.url }
-                    .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-                    .mapIndexed { idx, s -> s.copy(id = idx + 1) }
+        coroutineScope {
+            val okJobs = okIds.map { id ->
+                async { withTimeoutOrNull(2_600L) { runCatching { resolveOkRuEmbed("https://ok.ru/videoembed/$id") }.getOrDefault(emptyList()) } ?: emptyList() }
             }
-        }.orEmpty()
+            val dmJobs = dmIds.map { id ->
+                async { withTimeoutOrNull(2_600L) { listOfNotNull(runCatching { resolveDailymotionHls(id) }.getOrNull()) } ?: emptyList() }
+            }
+            (okJobs + dmJobs).awaitAll().flatten()
+                .distinctBy { it.url }
+                .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                .mapIndexed { idx, s -> s.copy(id = idx + 1) }
+        }
     }.getOrDefault(emptyList())
 
     private suspend fun resolveAnimekompiEpisode(epSlug: String): List<Source> = runCatching {
@@ -343,10 +341,10 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
             }
         }.take(4)
 
-        withTimeoutOrNull(3_500L) {
-            coroutineScope {
-                mirrorUrls.map { u ->
-                    async {
+        coroutineScope {
+            mirrorUrls.map { u ->
+                async {
+                    withTimeoutOrNull(2_600L) {
                         val out = mutableListOf<Source>()
                         val okId = Regex("""[?&]ok=(\d+)""").find(u)?.groupValues?.getOrNull(1)
                             ?: Regex("""ok\.ru/videoembed/(\d+)""").find(u)?.groupValues?.getOrNull(1)
@@ -360,13 +358,13 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
                             resolveDailymotionHls(dmId)?.let { out.add(it) }
                         }
                         out
-                    }
-                }.awaitAll().flatten()
-                    .distinctBy { it.url }
-                    .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-                    .mapIndexed { idx, s -> s.copy(id = idx + 1) }
-            }
-        }.orEmpty()
+                    } ?: emptyList()
+                }
+            }.awaitAll().flatten()
+                .distinctBy { it.url }
+                .filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                .mapIndexed { idx, s -> s.copy(id = idx + 1) }
+        }
     }.getOrDefault(emptyList())
 
     private fun resolveDailymotionHls(videoId: String): Source? = runCatching {

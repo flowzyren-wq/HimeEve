@@ -73,7 +73,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             queries.map { q ->
                 async {
                     val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-                    kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                    kotlinx.coroutines.withTimeoutOrNull(3_000L) {
                         fetchAnimeList("$BASE/search?q=$enc")
                     }.orEmpty()
                 }
@@ -87,9 +87,9 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
 
         // Pre-verify top search candidates in parallel with strict per-item timeout
         val verified = coroutineScope {
-            combined.take(6).map { candidate ->
+            combined.take(5).map { candidate ->
                 async {
-                    val resolved = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                    val resolved = kotlinx.coroutines.withTimeoutOrNull(2_800L) {
                         runCatching { resolveSources(candidate.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (resolved.isNotEmpty()) {
@@ -328,18 +328,21 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             }
         }
 
-        // Probe top Pixeldrain mirrors and top streaming servers IN PARALLEL (bounded at 3.5s)
-        val verified = kotlinx.coroutines.withTimeoutOrNull(3_500L) {
-            coroutineScope {
-                val pdrainJobs = pixeldrainCandidates.take(3).mapIndexed { idx, (qTitle, directUrl) ->
-                    async {
+        // Probe top Pixeldrain mirrors and top streaming servers IN PARALLEL with per-job timeouts
+        // so one slow embed never cancels already-resolved fast Pixeldrain streams.
+        val verified = coroutineScope {
+            val pdrainJobs = pixeldrainCandidates.take(3).mapIndexed { idx, (qTitle, directUrl) ->
+                async {
+                    kotlinx.coroutines.withTimeoutOrNull(2_400L) {
                         if (isReachableHead(directUrl)) {
                             Source(idx + 1, "Pixeldrain $qTitle".trim(), "mp4", directUrl)
                         } else null
                     }
                 }
-                val serverJobs = serverCandidates.take(3).mapIndexed { idx, srv ->
-                    async {
+            }
+            val serverJobs = serverCandidates.take(3).mapIndexed { idx, srv ->
+                async {
+                    kotlinx.coroutines.withTimeoutOrNull(2_800L) {
                         runCatching {
                             val sRaw = executeRequestFast("$BASE/server/${srv.serverId}")
                             val embedUrl = JSONObject(sRaw).optJSONObject("data")?.optString("url", "")?.trim().orEmpty()
@@ -364,9 +367,9 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                         }.getOrNull()
                     }
                 }
-                (pdrainJobs + serverJobs).awaitAll().filterNotNull()
             }
-        }.orEmpty()
+            (pdrainJobs + serverJobs).awaitAll().filterNotNull()
+        }
 
         verified.distinctBy { it.url }.mapIndexed { idx, s -> s.copy(id = idx + 1) }
     }.getOrDefault(emptyList())

@@ -133,22 +133,22 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
 
         val nimeDef = async {
-            withTimeoutOrNull(4_500L) {
-                coroutineScope {
-                    queries.map { q ->
-                        async {
+            coroutineScope {
+                queries.map { q ->
+                    async {
+                        withTimeoutOrNull(3_000L) {
                             val qEnc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
                             runCatching {
                                 val raw = executeRequestFast("$SANKA_BASE/nimegami/search/$qEnc")
                                 mapNimegamiList(JSONObject(raw).optJSONArray("anime_list") ?: JSONArray(), false)
                             }.getOrDefault(emptyList())
-                        }
-                    }.awaitAll().flatten().distinctBy { it.id }
-                }
-            }.orEmpty()
+                        }.orEmpty()
+                    }
+                }.awaitAll().flatten().distinctBy { it.id }
+            }
         }
         val winbuDef = async {
-            withTimeoutOrNull(4_500L) {
+            withTimeoutOrNull(3_000L) {
                 runCatching {
                     val raw = executeRequestFast("$SANKA_BASE/winbu/search?q=$enc")
                     val arr = JSONObject(raw).optJSONArray("results") ?: JSONArray()
@@ -157,11 +157,11 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
             }.orEmpty()
         }
 
-        val candidates = (nimeDef.await().take(4) + winbuDef.await().take(4)).distinctBy { it.id }.take(6)
+        val candidates = (nimeDef.await().take(4) + winbuDef.await().take(4)).distinctBy { it.id }.take(5)
         val verified = coroutineScope {
             candidates.map { item ->
                 async {
-                    val resolved = withTimeoutOrNull(4_500L) {
+                    val resolved = withTimeoutOrNull(2_800L) {
                         runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (resolved.isNotEmpty()) {
@@ -359,13 +359,11 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
             }
             if (cands.isNotEmpty()) break
         }
-        withTimeoutOrNull(3_500L) {
-            coroutineScope {
-                cands.sortedByDescending { it.first }.take(2).map { (_, url) ->
-                    async { resolveNimegamiStreamPage(url) }
-                }.awaitAll().flatten().distinctBy { it.url }.mapIndexed { idx, s -> s.copy(id = idx + 1) }
-            }
-        }.orEmpty()
+        coroutineScope {
+            cands.sortedByDescending { it.first }.take(2).map { (_, url) ->
+                async { withTimeoutOrNull(2_600L) { resolveNimegamiStreamPage(url) }.orEmpty() }
+            }.awaitAll().flatten().distinctBy { it.url }.mapIndexed { idx, s -> s.copy(id = idx + 1) }
+        }
     }.getOrDefault(emptyList())
 
     private suspend fun resolveWinbuFilm(wid: String): List<Source> = runCatching {
@@ -422,14 +420,16 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         coroutineScope {
             matches.mapIndexed { idx, mp4 ->
                 async {
-                    if (SeasonsRepository.isDirectPlayableVideoUrl(mp4) && checkHead200(mp4, referer = "https://nimegami.id/")) {
-                        val q = when {
-                            mp4.contains("1080p") -> "1080p"
-                            mp4.contains("720p") -> "720p"
-                            else -> "480p"
-                        }
-                        Source(idx + 1, "Berkasdrive $q", "mp4", mp4)
-                    } else null
+                    withTimeoutOrNull(2_200L) {
+                        if (SeasonsRepository.isDirectPlayableVideoUrl(mp4) && checkHead200(mp4, referer = "https://nimegami.id/")) {
+                            val q = when {
+                                mp4.contains("1080p") -> "1080p"
+                                mp4.contains("720p") -> "720p"
+                                else -> "480p"
+                            }
+                            Source(idx + 1, "Berkasdrive $q", "mp4", mp4)
+                        } else null
+                    }
                 }
             }.awaitAll().filterNotNull()
         }
@@ -463,7 +463,9 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         val verifiedPdrain = coroutineScope {
             pdrainCandidates.take(3).mapIndexed { idx, (resLabel, apiUrl) ->
                 async {
-                    if (checkHead200(apiUrl)) Source(idx + 1, "Winbu Pixeldrain $resLabel", "mp4", apiUrl) else null
+                    withTimeoutOrNull(2_200L) {
+                        if (checkHead200(apiUrl)) Source(idx + 1, "Winbu Pixeldrain $resLabel", "mp4", apiUrl) else null
+                    }
                 }
             }.awaitAll().filterNotNull()
         }
@@ -498,11 +500,13 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
         return coroutineScope {
             blogPostTargets.take(2).mapIndexed { idx, (post, nume, stype) ->
                 async {
-                    if (post.isBlank() || nume.isBlank()) return@async null
-                    val gv = resolveWinbuBlogspot(post, nume, stype) ?: return@async null
-                    if (SeasonsRepository.isDirectPlayableVideoUrl(gv) && checkHead200(gv)) {
-                        Source(idx + 1, "Winbu Stream", "mp4", gv)
-                    } else null
+                    withTimeoutOrNull(2_500L) {
+                        if (post.isBlank() || nume.isBlank()) return@withTimeoutOrNull null
+                        val gv = resolveWinbuBlogspot(post, nume, stype) ?: return@withTimeoutOrNull null
+                        if (SeasonsRepository.isDirectPlayableVideoUrl(gv) && checkHead200(gv)) {
+                            Source(idx + 1, "Winbu Stream", "mp4", gv)
+                        } else null
+                    }
                 }
             }.awaitAll().filterNotNull()
         }

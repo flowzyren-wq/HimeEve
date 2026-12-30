@@ -151,7 +151,7 @@ object PeerTubeFederatedAdapter : BaseRepository(), ProviderAdapter {
         coroutineScope {
             candidates.map { (host, apiUrl, baseMovie) ->
                 async {
-                    withTimeoutOrNull(6_000L) { resolveOriginVideo(host, apiUrl, baseMovie) }
+                    withTimeoutOrNull(2_800L) { resolveOriginVideo(host, apiUrl, baseMovie) }
                 }
             }.awaitAll().filterNotNull()
         }

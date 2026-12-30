@@ -150,8 +150,7 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         coroutineScope {
             candidates.map { (vid, _, baseMovie) ->
                 async {
-                    val metaResult = withTimeoutOrNull(6_000L) { resolveMetadataAndStream(vid, baseMovie) }
-                    metaResult
+                    withTimeoutOrNull(2_800L) { resolveMetadataAndStream(vid, baseMovie) }
                 }
             }.awaitAll().filterNotNull()
         }

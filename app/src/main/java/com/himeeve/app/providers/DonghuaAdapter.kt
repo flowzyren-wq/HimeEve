@@ -76,7 +76,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
         val verified = coroutineScope {
             candidates.map { item ->
                 async {
-                    val found = withTimeoutOrNull(4_500L) {
+                    val found = withTimeoutOrNull(2_800L) {
                         runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (found.isNotEmpty()) {

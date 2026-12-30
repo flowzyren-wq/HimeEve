@@ -194,15 +194,15 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
                     if (candidates.none { it.id == m.id }) candidates.add(m)
                 }
             }
-            val vetted = withTimeoutOrNull(4_500L) {
-                coroutineScope {
-                    candidates.take(8).map { movie ->
-                        async {
+            val vetted = coroutineScope {
+                candidates.take(8).map { movie ->
+                    async {
+                        withTimeoutOrNull(3_000L) {
                             if (isPlayable(movie)) movie else null
                         }
-                    }.awaitAll().filterNotNull()
-                }
-            }.orEmpty()
+                    }
+                }.awaitAll().filterNotNull()
+            }
             if (vetted.isNotEmpty()) searchCache.put(cacheKey, vetted)
             vetted
         }.getOrDefault(emptyList())

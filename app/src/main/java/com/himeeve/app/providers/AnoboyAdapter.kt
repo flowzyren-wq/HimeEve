@@ -60,13 +60,13 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
         searchCache.get(cacheKey)?.let { return@withContext it }
 
         val enc = URLEncoder.encode(clean, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-        val rawList = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+        val rawList = kotlinx.coroutines.withTimeoutOrNull(3_000L) {
             fetchList("$BASE/search/$enc")
         }.orEmpty()
         val verified = coroutineScope {
-            rawList.take(6).map { candidate ->
+            rawList.take(5).map { candidate ->
                 async {
-                    val resolved = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+                    val resolved = kotlinx.coroutines.withTimeoutOrNull(2_800L) {
                         runCatching { resolveSources(candidate.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (resolved.isNotEmpty()) {

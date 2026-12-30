@@ -102,6 +102,8 @@ object HimeEveDownloadManager {
         }
         val upstreamFactory = DefaultDataSource.Factory(appContext, baseFactory)
 
+        if (!forceOffline) return upstreamFactory
+
         return CacheDataSource.Factory()
             .setCache(getCache(appContext))
             .setCacheWriteDataSinkFactory(null)
@@ -133,6 +135,8 @@ object HimeEveDownloadManager {
                 )
         }
         val upstreamFactory = DefaultDataSource.Factory(appContext, baseFactory)
+
+        if (!forceOffline) return upstreamFactory
 
         return CacheDataSource.Factory()
             .setCache(getCache(appContext))

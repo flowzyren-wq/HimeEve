@@ -77,43 +77,39 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         val ggSlugs = buildAnimeGGDirectSlugs(clean)
 
         val otakuDef = async {
-            withTimeoutOrNull(4_500L) {
-                coroutineScope {
-                    otakuQueries.map { q ->
-                        async {
+            coroutineScope {
+                otakuQueries.map { q ->
+                    async {
+                        withTimeoutOrNull(3_000L) {
                             val enc = URLEncoder.encode(q, StandardCharsets.UTF_8.toString()).replace("+", "%20")
                             runCatching { parseOtakuList(executeRequestFast("$OTAKU_BASE/search/$enc")) }.getOrDefault(emptyList())
-                        }
-                    }.awaitAll().flatten().distinctBy { it.id }
-                }
-            }.orEmpty()
+                        }.orEmpty()
+                    }
+                }.awaitAll().flatten().distinctBy { it.id }
+            }
         }
         val ggSearchDef = async {
-            withTimeoutOrNull(4_500L) {
-                coroutineScope {
-                    otakuQueries.take(2).map { q ->
-                        async { runCatching { searchAnimeGG(q) }.getOrDefault(emptyList()) }
-                    }.awaitAll().flatten().distinctBy { it.id }
-                }
-            }.orEmpty()
+            coroutineScope {
+                otakuQueries.take(2).map { q ->
+                    async { withTimeoutOrNull(3_000L) { runCatching { searchAnimeGG(q) }.getOrDefault(emptyList()) }.orEmpty() }
+                }.awaitAll().flatten().distinctBy { it.id }
+            }
         }
         val ggDirectDef = async {
-            withTimeoutOrNull(4_000L) {
-                coroutineScope {
-                    ggSlugs.map { slugPath ->
-                        async { runCatching { fetchAnimeGGSeriesByPath(slugPath) }.getOrNull() }
-                    }.awaitAll().filterNotNull()
-                }
-            }.orEmpty()
+            coroutineScope {
+                ggSlugs.map { slugPath ->
+                    async { withTimeoutOrNull(3_000L) { runCatching { fetchAnimeGGSeriesByPath(slugPath) }.getOrNull() } }
+                }.awaitAll().filterNotNull()
+            }
         }
 
         val candidates = (ggDirectDef.await() + otakuDef.await().take(4) + ggSearchDef.await().take(4))
             .distinctBy { it.id }
-            .take(6)
+            .take(5)
         val verified = coroutineScope {
             candidates.map { item ->
                 async {
-                    val resolved = withTimeoutOrNull(4_500L) {
+                    val resolved = withTimeoutOrNull(2_800L) {
                         runCatching { resolveSources(item.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (resolved.isNotEmpty()) {
@@ -456,40 +452,40 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
                 if (rawHref.isNotBlank()) candidates.add(qLabel to rawHref)
             }
         }
-        withTimeoutOrNull(3_500L) {
-            coroutineScope {
-                candidates.take(3).mapIndexed { idx, (qLabel, rawHref) ->
-                    async {
-                        val direct = resolvePixeldrainApiUrl(rawHref) ?: return@async null
+        coroutineScope {
+            candidates.take(3).mapIndexed { idx, (qLabel, rawHref) ->
+                async {
+                    withTimeoutOrNull(2_500L) {
+                        val direct = resolvePixeldrainApiUrl(rawHref) ?: return@withTimeoutOrNull null
                         if (SeasonsRepository.isDirectPlayableVideoUrl(direct) && checkReachable(direct)) {
                             Source(idx + 1, "Aniraku Pixeldrain $qLabel", "mp4", direct)
                         } else null
                     }
-                }.awaitAll().filterNotNull()
-            }
-        }.orEmpty()
+                }
+            }.awaitAll().filterNotNull()
+        }
     }.getOrDefault(emptyList())
 
     private suspend fun resolveAnimeGGEpisode(epPath: String): List<Source> = runCatching {
         val html = executeAnimeGGGet("$ANIMEGG_BASE$epPath")
         val embeds = Regex("""/embed/(\d+)""").findAll(html).map { "$ANIMEGG_BASE/embed/${it.groupValues[1]}" }.distinct().take(2).toList()
-        withTimeoutOrNull(3_500L) {
-            coroutineScope {
-                embeds.mapIndexed { idx, emb ->
-                    async {
-                        val embHtml = runCatching { executeAnimeGGGet(emb, referer = "$ANIMEGG_BASE$epPath") }.getOrNull() ?: return@async null
+        coroutineScope {
+            embeds.mapIndexed { idx, emb ->
+                async {
+                    withTimeoutOrNull(2_800L) {
+                        val embHtml = runCatching { executeAnimeGGGet(emb, referer = "$ANIMEGG_BASE$epPath") }.getOrNull() ?: return@withTimeoutOrNull null
                         val plays = Regex("""/play/\d+/video\.mp4[^"'\s<>]*""").findAll(embHtml)
                             .map { "$ANIMEGG_BASE${it.value}" }
                             .toList()
-                        val bestPlay = plays.lastOrNull() ?: return@async null
-                        val finalUrl = resolveRedirectedMp4(bestPlay) ?: return@async null
+                        val bestPlay = plays.lastOrNull() ?: return@withTimeoutOrNull null
+                        val finalUrl = resolveRedirectedMp4(bestPlay) ?: return@withTimeoutOrNull null
                         if (SeasonsRepository.isDirectPlayableVideoUrl(finalUrl)) {
                             Source(idx + 1, "Aniraku HD MP4", "mp4", finalUrl)
                         } else null
                     }
-                }.awaitAll().filterNotNull()
-            }
-        }.orEmpty()
+                }
+            }.awaitAll().filterNotNull()
+        }
     }.getOrDefault(emptyList())
 
     private fun resolvePixeldrainApiUrl(rawHref: String): String? {
