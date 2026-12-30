@@ -19,8 +19,8 @@ android {
         applicationId = "com.himeeve.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "1.7.9"
+        versionCode = 22
+        versionName = "1.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -52,6 +52,29 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                val isLiveVerify = gradle.startParameter.taskNames.any { name ->
+                    name.contains("verifyLiveStreams", ignoreCase = true)
+                }
+                it.systemProperty(
+                    "verifyLiveStreams",
+                    if (isLiveVerify) "true" else System.getProperty("verifyLiveStreams", "false")
+                )
+                if (isLiveVerify) {
+                    it.filter {
+                        includeTestsMatching("com.himeeve.app.providers.LiveStreamVerificationTest")
+                    }
+                }
+                it.testLogging {
+                    events("passed", "skipped", "failed")
+                    showStandardStreams = true
+                }
+            }
+        }
+    }
 }
 
 dependencies {
@@ -67,6 +90,10 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

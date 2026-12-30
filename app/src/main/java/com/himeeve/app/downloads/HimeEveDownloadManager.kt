@@ -92,13 +92,60 @@ object HimeEveDownloadManager {
         ).also { mediaCache = it }
     }
 
+    /**
+     * Canonical HTTP headers (`Referer`, `Origin`, `Cookie`, `User-Agent`) used identically by
+     * ExoPlayer (`PlayerScreen`), offline downloads (`HimeEveDownloadManager`), and the
+     * `verifyLiveStreams` ExoPlayer-parity verification engine.
+     */
+    fun streamHeadersForUrl(
+        url: String,
+        cookieHeader: String = "",
+        explicitReferer: String = ""
+    ): Map<String, String> {
+        val host = runCatching { android.net.Uri.parse(url).host?.lowercase().orEmpty() }
+            .getOrElse {
+                runCatching { java.net.URI(url).host?.lowercase().orEmpty() }.getOrDefault("")
+            }
+        val (referer, origin) = when {
+            explicitReferer.isNotBlank() -> {
+                val cleanRef = explicitReferer.trim()
+                val orig = cleanRef.trimEnd('/').let { r ->
+                    val idx = r.indexOf('/', startIndex = 8)
+                    if (idx > 0) r.substring(0, idx) else r
+                }
+                cleanRef to orig
+            }
+            host.contains("hakunaymatata.com") || host.contains("hscow.com") || host.contains("vidprime") ->
+                "https://vidprime.top/" to "https://vidprime.top"
+            host.contains("vidcache.net") || host.contains("animegg.org") ->
+                "https://www.animegg.org/" to "https://www.animegg.org"
+            host.contains("berkasdrive.com") || host.contains("nimegami.id") ->
+                "https://nimegami.id/" to "https://nimegami.id"
+            host.contains("vkuser.net") || host.contains("okcdn.ru") || host.contains("ok.ru") ->
+                "https://ok.ru/" to "https://ok.ru"
+            host.contains("plutotv.net") || host.contains("pluto.tv") ->
+                "https://pluto.tv/" to "https://pluto.tv"
+            host.contains("dmcdn.net") || host.contains("dailymotion.com") ->
+                "https://www.dailymotion.com/" to "https://www.dailymotion.com"
+            host.contains("samehadaku") || host.contains("wibufile") ->
+                "https://samehadaku.email/" to "https://samehadaku.email"
+            else -> null to null
+        }
+        return buildMap {
+            put("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
+            if (referer != null) put("Referer", referer)
+            if (origin != null) put("Origin", origin)
+            if (cookieHeader.isNotBlank()) put("Cookie", cookieHeader)
+        }
+    }
+
     fun playbackDataSourceFactory(context: Context, forceOffline: Boolean): androidx.media3.datasource.DataSource.Factory {
         val appContext = context.applicationContext
 
         val baseFactory: androidx.media3.datasource.DataSource.Factory = if (forceOffline) {
             PlaceholderDataSource.FACTORY
         } else {
-            hostAwareHttpFactory(HimeEveHttpClient.APP_USER_AGENT)
+            hostAwareHttpFactory(HimeEveHttpClient.BROWSER_USER_AGENT)
         }
         val upstreamFactory = DefaultDataSource.Factory(appContext, baseFactory)
 
@@ -111,8 +158,8 @@ object HimeEveDownloadManager {
     }
 
     /**
-     * Data source factory that injects the `Edge-Cache-Cookie` required by the VidPrime
-     * CDN (`*.hakunaymatata.com`) for a resolved stream.
+     * Data source factory that injects per-source `Cookie`, `Referer`, `Origin`, and browser
+     * `User-Agent` required by protected CDNs (e.g., VidPrime `*.hakunaymatata.com`, `hscow.com`).
      */
     fun playbackDataSourceFactoryWithHeaders(
         context: Context,
@@ -125,14 +172,16 @@ object HimeEveDownloadManager {
         val baseFactory: androidx.media3.datasource.DataSource.Factory = if (forceOffline) {
             PlaceholderDataSource.FACTORY
         } else {
-            OkHttpDataSource.Factory(HimeEveHttpClient.playerClient)
-                .setUserAgent(HimeEveHttpClient.APP_USER_AGENT)
-                .setDefaultRequestProperties(
-                    buildMap {
-                        if (cookieHeader.isNotBlank()) put("Cookie", cookieHeader)
-                        if (referer.isNotBlank()) put("Referer", referer)
-                    }
-                )
+            val rawHttpFactory = OkHttpDataSource.Factory(HimeEveHttpClient.playerClient)
+                .setUserAgent(HimeEveHttpClient.BROWSER_USER_AGENT)
+            ResolvingDataSource.Factory(rawHttpFactory) { spec ->
+                val headers = streamHeadersForUrl(
+                    url = spec.uri.toString(),
+                    cookieHeader = cookieHeader,
+                    explicitReferer = referer
+                ).filterKeys { it != "User-Agent" }
+                if (headers.isNotEmpty()) spec.withAdditionalHeaders(headers) else spec
+            }
         }
         val upstreamFactory = DefaultDataSource.Factory(appContext, baseFactory)
 
@@ -148,17 +197,10 @@ object HimeEveDownloadManager {
         val rawHttpFactory = OkHttpDataSource.Factory(HimeEveHttpClient.playerClient)
             .setUserAgent(userAgent)
         return ResolvingDataSource.Factory(rawHttpFactory) { spec ->
-            val host = spec.uri.host?.lowercase().orEmpty()
-            val referer = when {
-                host.contains("vidcache.net") || host.contains("animegg.org") -> "https://www.animegg.org/"
-                host.contains("berkasdrive.com") || host.contains("nimegami.id") -> "https://nimegami.id/"
-                host.contains("vkuser.net") || host.contains("okcdn.ru") || host.contains("ok.ru") -> "https://ok.ru/"
-                host.contains("plutotv.net") || host.contains("pluto.tv") -> "https://pluto.tv/"
-                host.contains("dmcdn.net") || host.contains("dailymotion.com") -> "https://www.dailymotion.com/"
-                else -> null
-            }
-            if (referer != null) {
-                spec.withAdditionalHeaders(mapOf("Referer" to referer))
+            val headers = streamHeadersForUrl(spec.uri.toString())
+                .filterKeys { it != "User-Agent" }
+            if (headers.isNotEmpty()) {
+                spec.withAdditionalHeaders(headers)
             } else {
                 spec
             }

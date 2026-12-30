@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val currentVersion = runCatching {
                     packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-                }.getOrDefault("1.7.9")
+                }.getOrDefault("1.8.0")
                 val info = AppUpdateChecker.checkLatest(currentVersion)
                 if (info?.isNewer == true) {
                     availableUpdate = info

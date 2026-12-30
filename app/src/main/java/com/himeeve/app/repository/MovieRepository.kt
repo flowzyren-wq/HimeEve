@@ -264,8 +264,6 @@ class MovieRepository : BaseRepository() {
                     backendAnimeDef.await(),
                     backendFilmDef.await(),
                     backendTokuDef.await(),
-                    blenderDef.await(),
-                    locDef.await(),
                     liveDef.await()
                 )
             ).filter { it.hasPlayableStream }
@@ -276,28 +274,14 @@ class MovieRepository : BaseRepository() {
         val anirakuMoreDef = async { withTimeoutOrNull(3_800L) { runCatching { AnirakuAdapter.fetchPopular(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
         val plutoMoreDef = async { withTimeoutOrNull(3_800L) { runCatching { PlutoVodAdapter.fetchMovies(1).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
         val dmFilmDef = async { withTimeoutOrNull(3_800L) { runCatching { DailymotionAdapter.fetchFilmCatalog(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
-        val ptTokuDef = async { withTimeoutOrNull(3_800L) { runCatching { PeerTubeFederatedAdapter.fetchTokusatsuCatalog(page).take(6) }.getOrDefault(emptyList()) }.orEmpty() }
         val anoboyPageDef = async { withTimeoutOrNull(3_800L) { runCatching { AnoboyAdapter.fetchHome(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
-        val locDef = async {
-            withTimeoutOrNull(3_800L) {
-                runCatching {
-                    LocScreeningRoomAdapter.fetchCatalog(
-                        ProviderConfig("LOC", "loc", type = "film", sourceType = "loc_screening_room"),
-                        page = page,
-                        category = "film"
-                    ).take(8)
-                }.getOrDefault(emptyList())
-            }.orEmpty()
-        }
         interleave(
             listOf(
                 anirakuMoreDef.await(),
                 samehadakuRecentDef.await(),
                 plutoMoreDef.await(),
                 dmFilmDef.await(),
-                ptTokuDef.await(),
-                anoboyPageDef.await(),
-                locDef.await()
+                anoboyPageDef.await()
             )
         ).filter { it.hasPlayableStream }
     }
