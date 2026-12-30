@@ -63,6 +63,11 @@ android {
                     "verifyLiveStreams",
                     if (isLiveVerify) "true" else System.getProperty("verifyLiveStreams", "false")
                 )
+                it.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2/"
+                )
+                it.systemProperty("robolectric.dependency.repo.id", "google-mirror")
                 if (isLiveVerify) {
                     it.filter {
                         includeTestsMatching("com.himeeve.app.providers.LiveStreamVerificationTest")
