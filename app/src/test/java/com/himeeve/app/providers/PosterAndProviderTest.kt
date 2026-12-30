@@ -40,17 +40,24 @@ class PosterAndProviderTest {
                 {
                   "id": 900101,
                   "category": "anime",
-                  "title": "Sintel",
-                  "year": 2010,
-                  "imdb": 7.5,
-                  "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Sintel_poster.jpg/330px-Sintel_poster.jpg",
-                  "streamUrl": "https://video.blender.org/static/streaming-playlists/hls/abc/master.m3u8",
+                  "title": "Kimi no Na wa",
+                  "year": 2016,
+                  "imdb": 8.4,
+                  "image": "https://cdn.myanimelist.net/images/anime/5/87048.jpg",
+                  "streamUrl": "https://cdn.example.com/hls/kimi-no-nawa/master.m3u8",
                   "streamType": "m3u8",
                   "quality": "HLS Adaptif HD",
                   "genres": ["Anime", "Fantasi"]
                 },
                 {
                   "id": 900102,
+                  "category": "anime",
+                  "title": "Sintel",
+                  "year": 2010,
+                  "streamUrl": "https://video.blender.org/static/streaming-playlists/hls/abc/master.m3u8"
+                },
+                {
+                  "id": 900103,
                   "category": "film",
                   "title": "Invalid Page",
                   "year": 2020,
@@ -61,7 +68,7 @@ class PosterAndProviderTest {
         """.trimIndent()
         val parsed = CuratedCatalogAdapter.parseCatalogJson(sample)
         assertEquals(1, parsed.size)
-        assertEquals("Sintel", parsed[0].title)
+        assertEquals("Kimi no Na wa", parsed[0].title)
         assertTrue(parsed[0].sources?.firstOrNull()?.url?.endsWith(".m3u8") == true)
     }
 
