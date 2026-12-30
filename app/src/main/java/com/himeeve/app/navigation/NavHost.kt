@@ -194,6 +194,20 @@ fun navigation(manifestSyncEpoch: Int = 0) {
                 LoginScreen(navController = navController)
             }
             composable(
+                route = "Catalog screen/{categoryKey}?title={title}",
+                arguments = listOf(
+                    navArgument("categoryKey") { type = NavType.StringType; defaultValue = "trending" },
+                    navArgument("title") { type = NavType.StringType; defaultValue = "Katalog" }
+                )
+            ) { entry ->
+                CatalogScreen(
+                    categoryKey = entry.arguments?.getString("categoryKey").orEmpty(),
+                    title = entry.arguments?.getString("title").orEmpty(),
+                    navController = navController,
+                    movieViewModel = movieViewModel
+                )
+            }
+            composable(
                 route = "Collection screen/{collectionId}",
                 arguments = listOf(navArgument("collectionId") { type = NavType.StringType })
             ) { entry ->

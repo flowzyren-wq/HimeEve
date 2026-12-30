@@ -1,0 +1,411 @@
+package com.himeeve.app.navigation
+
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import com.himeeve.app.models.ContentType
+import com.himeeve.app.models.FilterType
+import com.himeeve.app.models.Movie
+import com.himeeve.app.models.isAllowedCatalogueItem
+import com.himeeve.app.models.isStrictNewRelease
+import com.himeeve.app.ui.components.HimeEvePoster
+import com.himeeve.app.ui.theme.HimeEveAccent
+import com.himeeve.app.ui.theme.HimeEveAccentSoft
+import com.himeeve.app.ui.theme.HimeEveBackground
+import com.himeeve.app.ui.theme.HimeEveInk
+import com.himeeve.app.ui.theme.HimeEveLine
+import com.himeeve.app.ui.theme.HimeEveMuted
+import com.himeeve.app.ui.theme.HimeEveRating
+import com.himeeve.app.ui.theme.HimeEveSurface
+import com.himeeve.app.viewModel.MovieViewModel
+import com.himeeve.app.ui.components.AppText as Text
+
+private enum class CatalogSortOption(val label: String) {
+    DEFAULT("Rekomendasi"),
+    NEWEST("Rilis Terbaru"),
+    RATING("Rating Tertinggi"),
+    TITLE_AZ("A – Z")
+}
+
+@Composable
+fun CatalogScreen(
+    categoryKey: String,
+    title: String,
+    navController: NavController,
+    movieViewModel: MovieViewModel
+) {
+    val state by movieViewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val gridState = rememberLazyGridState()
+    val brokenPosterKeys = remember { mutableStateMapOf<String, Boolean>() }
+
+    var sortOption by remember(categoryKey) {
+        mutableStateOf(
+            when (categoryKey.lowercase()) {
+                "trending" -> CatalogSortOption.RATING
+                "new" -> CatalogSortOption.NEWEST
+                else -> CatalogSortOption.DEFAULT
+            }
+        )
+    }
+
+    LaunchedEffect(categoryKey) {
+        when (categoryKey.lowercase()) {
+            "anime" -> {
+                movieViewModel.onContentTypeChanged(ContentType.SERIES)
+                movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 101)
+            }
+            "tokusatsu" -> {
+                movieViewModel.onContentTypeChanged(ContentType.ALL)
+                movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 102)
+            }
+            "film" -> {
+                movieViewModel.onContentTypeChanged(ContentType.MOVIES)
+                movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 103)
+            }
+            "trending" -> {
+                movieViewModel.onContentTypeChanged(ContentType.ALL)
+                movieViewModel.onCatalogFiltersChanged(FilterType.BY_IMDB, 0)
+            }
+            "new" -> {
+                movieViewModel.onContentTypeChanged(ContentType.ALL)
+                movieViewModel.onCatalogFiltersChanged(FilterType.BY_YEAR, 0)
+            }
+        }
+    }
+
+    val filteredItems = remember(
+        state.movies,
+        categoryKey,
+        sortOption,
+        brokenPosterKeys.size
+    ) {
+        val base = state.movies
+            .filter {
+                it.isAllowedCatalogueItem() &&
+                    (it.image.isNotBlank() || it.cover.isNotBlank()) &&
+                    brokenPosterKeys["${it.type}_${it.id}"] != true
+            }
+            .distinctBy { "${it.type}_${it.id}" }
+
+        val catFiltered = when (categoryKey.lowercase()) {
+            "anime" -> base.filter { m ->
+                m.genres.any { it.id == 101 || it.title.equals("Anime", true) || it.title.equals("Animasi", true) }
+            }
+            "tokusatsu" -> base.filter { m ->
+                val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
+                !isAnime && (
+                    m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) } ||
+                        m.title.contains("kamen rider", true) ||
+                        m.title.contains("ultraman", true) ||
+                        m.title.contains("sentai", true) ||
+                        m.title.contains("garo", true) ||
+                        m.title.contains("godzilla", true)
+                    )
+            }
+            "film" -> base.filter { m ->
+                val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
+                val isToku = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) }
+                !isAnime && !isToku && (m.genres.any { it.id == 103 || it.title.equals("Film", true) } || m.type == "movie")
+            }
+            "new" -> base.filter { it.isStrictNewRelease() }.ifEmpty { base }
+            else -> base
+        }
+
+        when (sortOption) {
+            CatalogSortOption.NEWEST -> catFiltered.sortedWith(
+                compareByDescending<Movie> { it.isStrictNewRelease() }
+                    .thenByDescending { it.releaseTimestampMs }
+                    .thenByDescending { it.year }
+            )
+            CatalogSortOption.RATING -> catFiltered.sortedWith(
+                compareByDescending<Movie> { it.imdb }
+                    .thenByDescending { it.year }
+            )
+            CatalogSortOption.TITLE_AZ -> catFiltered.sortedBy { it.title.lowercase() }
+            CatalogSortOption.DEFAULT -> catFiltered
+        }
+    }
+
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val total = gridState.layoutInfo.totalItemsCount
+            val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            total > 0 && lastVisible >= total - 6
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore, state.isLoading, state.isLoadingMore) {
+        if (shouldLoadMore && !state.isLoading && !state.isLoadingMore && state.hasMorePages) {
+            movieViewModel.loadMoreMovies()
+        }
+    }
+
+    Scaffold(
+        containerColor = HimeEveBackground,
+        topBar = {
+            Column(modifier = Modifier.fillMaxWidth().background(HimeEveSurface)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = HimeEveInk
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title.ifBlank { "Katalog" },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = HimeEveInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${filteredItems.size} judul siap tonton",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HimeEveMuted
+                        )
+                    }
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(CatalogSortOption.entries, key = { it.name }) { opt ->
+                        val selected = sortOption == opt
+                        Surface(
+                            onClick = { sortOption = opt },
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (selected) HimeEveAccentSoft else HimeEveBackground,
+                            border = BorderStroke(1.dp, if (selected) HimeEveAccent else HimeEveLine)
+                        ) {
+                            Text(
+                                text = opt.label,
+                                color = if (selected) HimeEveAccent else HimeEveInk,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        if (state.isLoading && filteredItems.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = HimeEveAccent)
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                state = gridState,
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                items(
+                    items = filteredItems,
+                    key = { "${it.type}_${it.id}" }
+                ) { movie ->
+                    CatalogGridPosterCard(
+                        movie = movie,
+                        isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
+                        onOpen = {
+                            val t = Uri.encode(movie.title)
+                            val p = Uri.encode(movie.image.ifBlank { movie.cover })
+                            navController.navigate("Details screen/${movie.type}/${movie.id}?title=$t&poster=$p")
+                        },
+                        onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
+                        onPosterFailed = {
+                            brokenPosterKeys["${movie.type}_${movie.id}"] = true
+                        }
+                    )
+                }
+
+                if (state.isLoadingMore) {
+                    item(span = { GridItemSpan(3) }) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = HimeEveAccent, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogGridPosterCard(
+    movie: Movie,
+    isInWatchlist: Boolean,
+    onOpen: () -> Unit,
+    onWatchlist: () -> Unit,
+    onPosterFailed: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = HimeEveSurface,
+            shadowElevation = 2.dp,
+            border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.7f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                HimeEvePoster(
+                    title = movie.title,
+                    posterUrl = movie.image.ifBlank { movie.cover },
+                    year = movie.year,
+                    category = movie.genres.firstOrNull()?.title.orEmpty(),
+                    type = movie.type,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    onPermanentFailure = onPosterFailed
+                )
+                val isNew = movie.isStrictNewRelease()
+                val badgeText = when {
+                    isNew -> "NEW"
+                    movie.imdb in 8.0..9.9 -> "★ ${String.format(java.util.Locale.US, "%.1f", movie.imdb)}"
+                    else -> "HD"
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(5.dp),
+                    color = if (isNew) Color(0xFFF02D2C) else HimeEveAccent,
+                    shape = RoundedCornerShape(5.dp)
+                ) {
+                    Text(
+                        text = badgeText,
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onWatchlist,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.44f))
+                ) {
+                    Icon(
+                        if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                        contentDescription = null,
+                        tint = if (isInWatchlist) HimeEveAccent else Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                if (movie.type == "serie" && movie.episodeCount > 0) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomStart).padding(5.dp),
+                        color = Color.Black.copy(alpha = 0.65f),
+                        shape = RoundedCornerShape(5.dp)
+                    ) {
+                        Text(
+                            text = "Ep ${movie.episodeCount}",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+        Text(
+            text = movie.title,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = HimeEveInk,
+            maxLines = 2,
+            lineHeight = 15.sp,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (movie.imdb > 0.0 && movie.imdb < 10.0) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(Icons.Rounded.Star, contentDescription = null, tint = HimeEveRating, modifier = Modifier.size(11.dp))
+                Text(
+                    text = String.format(java.util.Locale.US, "%.1f", movie.imdb),
+                    fontSize = 10.sp,
+                    color = HimeEveMuted
+                )
+            }
+        }
+    }
+}

@@ -203,6 +203,13 @@ fun DetailsScreen(
     }
 
     val isInWatchlist = movieViewModel.isInWatchlist(id, type)
+    var ratingSummary by remember(id, type) {
+        mutableStateOf(com.himeeve.app.utils.HimeEveRatingManager.getRatingSummary(context, type, id))
+    }
+    var showRatingDialog by remember { mutableStateOf(false) }
+    var ratingDraft by remember(id, type) {
+        mutableIntStateOf(ratingSummary.userRating.takeIf { it > 0 } ?: 8)
+    }
     var retryEpoch by remember(id) { mutableIntStateOf(0) }
     var resolvedSources by remember(id) { mutableStateOf<List<Source>>(emptyList()) }
     val resolvedSourceIds = remember(resolvedSources) { resolvedSources.mapTo(mutableSetOf()) { it.id } }
@@ -647,9 +654,11 @@ fun DetailsScreen(
 
                     // Center status: Loading / Play CTA
                     Column(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (isLoadingTopPlayer) {
                             CircularProgressIndicator(color = HimeEveAccent, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
@@ -763,6 +772,27 @@ fun DetailsScreen(
                                 modifier = Modifier.weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                item(key = "himeeve_rating_pill") {
+                                    val formatted = com.himeeve.app.utils.HimeEveRatingManager
+                                        .formatIndonesianScore(ratingSummary.average)
+                                    Surface(
+                                        onClick = {
+                                            ratingDraft = ratingSummary.userRating.takeIf { it > 0 } ?: 8
+                                            showRatingDialog = true
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = HimeEveAccentSoft,
+                                        border = BorderStroke(1.dp, HimeEveAccent.copy(alpha = 0.45f))
+                                    ) {
+                                        Text(
+                                            text = "★ $formatted HimeEve ✎",
+                                            color = HimeEveAccent,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
                                 if (currentMovie.imdb > 0.0 && currentMovie.imdb < 10.0) {
                                     item {
                                         MetaPillBadge(
@@ -843,7 +873,7 @@ fun DetailsScreen(
                     }
                 }
 
-                // 4. Prominent Primary CTA + 3-Column Action Row: Unduh · Koleksi Saya · Bagikan
+                // 4. 3-Column Action Row: Unduh · Koleksi Saya · Bagikan
                 item(key = "loklok_action_row") {
                     val haptic = LocalHapticFeedback.current
                     var koleksiPulse by remember { mutableStateOf(false) }
@@ -854,52 +884,9 @@ fun DetailsScreen(
                         label = "detail-koleksi-bounce"
                     )
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Button(
-                                onClick = { playSources(primaryPlayTitle, primarySources, primaryEpisodeTracking) },
-                                enabled = !isLoadingTopPlayer && primarySources.isNotEmpty(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = HimeEveAccent,
-                                    contentColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f).height(48.dp)
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    if (isSeries && firstPlayableEpisode != null) "Tonton ${firstPlayableEpisode.title}" else "Tonton Sekarang",
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (primarySources.size > 1) {
-                                OutlinedButton(
-                                    onClick = {
-                                        pendingTitle = primaryPlayTitle
-                                        pendingSources = primarySources
-                                        pendingEpisodeTracking = primaryEpisodeTracking
-                                        showQualityDialog = true
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, HimeEveLine),
-                                    modifier = Modifier.height(48.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Tune, contentDescription = "Pilih Server", tint = HimeEveInk, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Server", color = HimeEveInk, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1328,6 +1315,91 @@ fun DetailsScreen(
                 }
             }
         }
+    }
+
+    if (showRatingDialog) {
+        AlertDialog(
+            onDismissRequest = { showRatingDialog = false },
+            containerColor = HimeEveSurface,
+            title = {
+                Text(
+                    "Beri Rating HimeEve",
+                    color = HimeEveInk,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        currentMovie.title,
+                        color = HimeEveMuted,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Skor pilihanmu: ★ $ratingDraft / 10" +
+                            if (ratingSummary.count > 0) {
+                                " · Rata-rata saat ini ${com.himeeve.app.utils.HimeEveRatingManager.formatIndonesianScore(ratingSummary.average)} (${ratingSummary.count} suara)"
+                            } else {
+                                " · Belum ada suara"
+                            },
+                        color = HimeEveAccent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        for (score in 1..10) {
+                            val selected = ratingDraft == score
+                            Surface(
+                                onClick = { ratingDraft = score },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (selected) HimeEveAccent else HimeEveBackground,
+                                border = BorderStroke(1.dp, if (selected) HimeEveAccent else HimeEveLine),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = score.toString(),
+                                        color = if (selected) Color.White else HimeEveInk,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        ratingSummary = com.himeeve.app.utils.HimeEveRatingManager.submitRating(
+                            context = context,
+                            type = type,
+                            id = id,
+                            score = ratingDraft
+                        )
+                        showRatingDialog = false
+                        Toast.makeText(context, "Rating ★ $ratingDraft tersimpan", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent)
+                ) {
+                    Text("Kirim", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRatingDialog = false }) {
+                    Text("Batal", color = HimeEveMuted)
+                }
+            }
+        )
     }
 
     // Report Dialog (Stream or Comment)

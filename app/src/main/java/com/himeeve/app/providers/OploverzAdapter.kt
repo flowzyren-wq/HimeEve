@@ -57,7 +57,9 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
         val releaseYear: Int,
         val totalEpisodes: Int,
         val genres: List<Genre>,
-        val isNew: Boolean
+        val isNew: Boolean,
+        val releaseDateStr: String = "",
+        val updatedAtMs: Long = 0L
     )
 
     private data class EpRef(
@@ -393,11 +395,15 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
         val yearStr = obj.optString("releaseDate", "").take(4)
         val releaseYear = yearStr.toIntOrNull()?.takeIf { it in 1980..2030 } ?: 0
         val totalEp = obj.optInt("totalEpisodes", 0)
-        val updatedAt = obj.optString("updatedAt", obj.optString("createdAt", ""))
-        val isOngoingOrRecent = forceNew ||
-            statusRaw.equals("Ongoing", ignoreCase = true) ||
-            releaseYear >= 2025 ||
-            updatedAt.startsWith("2026")
+        val updatedAt = obj.optString("updatedAt", obj.optString("createdAt", "")).trim()
+        val parsedUpdatedMs = com.himeeve.app.models.parseReleaseDateMs(updatedAt)
+            .takeIf { it > 0L }
+            ?: com.himeeve.app.models.parseReleaseDateMs(obj.optString("releaseDate", ""))
+        val nowMs = System.currentTimeMillis()
+        val within21Days = parsedUpdatedMs > 0L && (nowMs - parsedUpdatedMs) in -86_400_000L..(21L * 24L * 60L * 60L * 1000L)
+        val isRecentRelease = forceNew || within21Days
+        val cleanDateStr = updatedAt.take(10).takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
+            ?: obj.optString("releaseDate", "").trim().take(10)
 
         val genres = mutableListOf(Genre(101, "Anime"))
         val gArr = obj.optJSONArray("genres")
@@ -417,12 +423,14 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             japaneseTitle = japanese,
             poster = poster,
             description = desc.ifBlank { "Streaming anime subtitle Indonesia dari Oploverz." },
-            status = if (isOngoingOrRecent) "Oploverz NEW" else statusRaw.ifBlank { "Oploverz Sub Indo" },
+            status = if (isRecentRelease) "NEW · Oploverz" else statusRaw.ifBlank { "Oploverz Sub Indo" },
             score = score,
             releaseYear = releaseYear,
             totalEpisodes = totalEp,
             genres = genres,
-            isNew = isOngoingOrRecent
+            isNew = isRecentRelease,
+            releaseDateStr = cleanDateStr,
+            updatedAtMs = if (parsedUpdatedMs > 0L) parsedUpdatedMs else if (forceNew) nowMs else 0L
         )
     }
 
@@ -455,7 +463,9 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             episodeCount = meta.totalEpisodes,
             sources = listOf(pseudoSource),
             hasPlayableStream = true,
-            streamHealth = "active"
+            streamHealth = "active",
+            releaseDate = meta.releaseDateStr,
+            releaseTimestampMs = meta.updatedAtMs
         )
     }
 

@@ -97,6 +97,7 @@ import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.isAllowedCatalogueItem
+import com.himeeve.app.models.isStrictNewRelease
 import com.himeeve.app.ui.theme.HimeEveAccent
 import com.himeeve.app.ui.theme.HimeEveAccentSoft
 import com.himeeve.app.ui.theme.HimeEveBackground
@@ -135,11 +136,14 @@ fun homescreen(
         mutableIntStateOf(16)
     }
 
-    val distinctMovies = remember(state.movies) {
+    val brokenPosterKeys = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    val distinctMovies = remember(state.movies, brokenPosterKeys.size) {
         val seenKeys = mutableSetOf<String>()
         val seenTitles = mutableSetOf<String>()
         state.movies.filter {
-            it.isAllowedCatalogueItem() && (it.image.isNotBlank() || it.cover.isNotBlank())
+            it.isAllowedCatalogueItem() &&
+                (it.image.isNotBlank() || it.cover.isNotBlank()) &&
+                brokenPosterKeys["${it.type}_${it.id}"] != true
         }.filter { item ->
             val key = "${item.type}_${item.id}"
             val normTitle = item.title.trim().lowercase()
@@ -149,11 +153,9 @@ fun homescreen(
     val freshMovies = remember(distinctMovies) {
         distinctMovies
             .sortedWith(
-                compareByDescending<Movie> {
-                    it.status.contains("NEW", ignoreCase = true) ||
-                        it.status.contains("Ongoing", ignoreCase = true) ||
-                        it.year >= 2025
-                }.thenByDescending { it.year }
+                compareByDescending<Movie> { it.isStrictNewRelease() }
+                    .thenByDescending { it.releaseTimestampMs }
+                    .thenByDescending { it.year }
             )
             .take(12)
     }
@@ -502,17 +504,11 @@ fun homescreen(
 
                 item(key = "quick_access_strip") {
                     QuickAccessStrip(
-                        onSelectTrending = { movieViewModel.onCatalogFiltersChanged(FilterType.BY_IMDB, 0) },
-                        onSelectNew = { movieViewModel.onCatalogFiltersChanged(FilterType.BY_YEAR, 0) },
-                        onSelectAnime = {
-                            movieViewModel.onContentTypeChanged(ContentType.SERIES)
-                            movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 101)
-                        },
-                        onSelectTokusatsu = { movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 102) },
-                        onSelectFilm = {
-                            movieViewModel.onContentTypeChanged(ContentType.MOVIES)
-                            movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 103)
-                        }
+                        onSelectTrending = { navController.navigate("Catalog screen/trending?title=${android.net.Uri.encode("Trending")}") },
+                        onSelectNew = { navController.navigate("Catalog screen/new?title=${android.net.Uri.encode("Rilis Baru")}") },
+                        onSelectAnime = { navController.navigate("Catalog screen/anime?title=${android.net.Uri.encode("Anime")}") },
+                        onSelectTokusatsu = { navController.navigate("Catalog screen/tokusatsu?title=${android.net.Uri.encode("Tokusatsu")}") },
+                        onSelectFilm = { navController.navigate("Catalog screen/film?title=${android.net.Uri.encode("Film")}") }
                     )
                 }
 
@@ -521,7 +517,8 @@ fun homescreen(
                         Top10RankingSection(
                             movies = top10Ranking,
                             navController = navController,
-                            movieViewModel = movieViewModel
+                            movieViewModel = movieViewModel,
+                            onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
                         )
                     }
                 }
@@ -556,10 +553,11 @@ fun homescreen(
                 item(key = "fresh_section") {
                     MovieSection(
                         title = "Baru ditambahkan",
-                        subtitle = "Koleksi playable pilihan dengan poster resmi",
-                        movies = distinctMovies.take(12),
+                        subtitle = "Rilis terbaru 21 hari terakhir & episode ongoing",
+                        movies = freshMovies,
                         navController = navController,
-                        movieViewModel = movieViewModel
+                        movieViewModel = movieViewModel,
+                        onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
                     )
                 }
 
@@ -1288,7 +1286,8 @@ private fun MovieSection(
     subtitle: String,
     movies: List<Movie>,
     navController: NavController,
-    movieViewModel: MovieViewModel
+    movieViewModel: MovieViewModel,
+    onPosterFailed: (Movie) -> Unit = {}
 ) {
     if (movies.isEmpty()) return
     val context = LocalContext.current
@@ -1304,6 +1303,7 @@ private fun MovieSection(
                     isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
                     onOpen = { openDetails(navController, movie.type, movie.id) },
                     onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
+                    onPosterFailed = { onPosterFailed(movie) },
                     modifier = Modifier.width(145.dp)
                 )
             }
@@ -1312,7 +1312,14 @@ private fun MovieSection(
 }
 
 @Composable
-private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> Unit, onWatchlist: () -> Unit, modifier: Modifier = Modifier) {
+private fun MoviePosterCard(
+    movie: Movie,
+    isInWatchlist: Boolean,
+    onOpen: () -> Unit,
+    onWatchlist: () -> Unit,
+    modifier: Modifier = Modifier,
+    onPosterFailed: () -> Unit = {}
+) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -1342,7 +1349,8 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
                     category = movie.genres.firstOrNull()?.title.orEmpty(),
                     type = movie.type,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    onPermanentFailure = onPosterFailed
                 )
                 IconButton(
                     onClick = {
@@ -1360,9 +1368,7 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
                 ) {
                     Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Watchlist" else "Simpan ke Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(16.dp))
                 }
-                val isNewRelease = movie.status.contains("NEW", ignoreCase = true) ||
-                    movie.status.contains("Ongoing", ignoreCase = true) ||
-                    movie.year >= 2025
+                val isNewRelease = movie.isStrictNewRelease()
                 val badgeLabel = when {
                     isNewRelease -> "NEW"
                     movie.status.contains("Sub Indo", ignoreCase = true) -> "Sub Indo"
@@ -1621,7 +1627,8 @@ private fun QuickAccessStrip(
 private fun Top10RankingSection(
     movies: List<Movie>,
     navController: NavController,
-    movieViewModel: MovieViewModel
+    movieViewModel: MovieViewModel,
+    onPosterFailed: (Movie) -> Unit = {}
 ) {
     if (movies.isEmpty()) return
     val context = LocalContext.current
@@ -1659,6 +1666,7 @@ private fun Top10RankingSection(
                         isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
                         onOpen = { openDetails(navController, movie.type, movie.id) },
                         onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
+                        onPosterFailed = { onPosterFailed(movie) },
                         modifier = Modifier.weight(1f)
                     )
                 }

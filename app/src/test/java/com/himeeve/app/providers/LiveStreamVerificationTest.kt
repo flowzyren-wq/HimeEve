@@ -272,23 +272,31 @@ class LiveStreamVerificationTest {
         println("[REQUIRED] Class no Daikirai -> candidates=${cndCandidates.size}, poster=${cndCandidates.first().image.take(55)}, HTTP=$cndHttp")
         assertTrue("Class no Daikirai stream must probe HTTP 200/206 playable, got HTTP=$cndHttp", cndHttp in listOf(200, 206))
 
-        // 3. Minimal 3 Oploverz latest releases with NEW badge, valid poster, and playable stream
+        // 3. Top 5 "Rilis Baru" items (strict <= 21 days, valid poster, NEW badge, HTTP 200/206 playable)
         val latest = OploverzAdapter.fetchLatest(0)
-            .filter { it.status.contains("NEW", ignoreCase = true) && it.image.isNotBlank() }
-        assertTrue("Expected at least 3 NEW Oploverz releases, got ${latest.size}", latest.size >= 3)
+            .filter { com.himeeve.app.models.isStrictNewRelease(it) && it.image.isNotBlank() }
+        assertTrue("Expected at least 5 strict NEW Oploverz releases, got ${latest.size}", latest.size >= 5)
+        println("=== TOP 5 RILIS BARU (STRICT <= 21 HARI) ===")
         var verifiedNewCount = 0
         for (item in latest.take(5)) {
             val srcs = OploverzAdapter.resolveSources(item.id)
-            if (srcs.any { probeStreamExoPlayerParity(it).first in listOf(200, 206) }) {
-                verifiedNewCount++
+            var httpCode = 0
+            for (s in srcs.take(2)) {
+                val (code, _, _) = probeStreamExoPlayerParity(s)
+                if (code in listOf(200, 206)) {
+                    httpCode = code
+                    break
+                }
             }
-            if (verifiedNewCount >= 3) break
+            if (httpCode in listOf(200, 206)) verifiedNewCount++
+            val dateInfo = item.releaseDate.ifBlank { "Live Latest Feed" }
+            println("[RILIS BARU] ${item.title} | date=$dateInfo | status=${item.status} | NEW=${com.himeeve.app.models.isStrictNewRelease(item)} | poster=${item.image.take(45)} | HTTP=$httpCode")
         }
-        println("[REQUIRED] Oploverz NEW latest -> total=${latest.size}, verifiedPlayable=$verifiedNewCount")
-        assertTrue("Expected at least 3 playable NEW releases from Oploverz, got $verifiedNewCount", verifiedNewCount >= 3)
+        println("[REQUIRED] Oploverz NEW latest -> total=${latest.size}, verifiedPlayable=$verifiedNewCount/5")
+        assertTrue("Expected at least 3 playable NEW releases in top 5 Rilis Baru, got $verifiedNewCount", verifiedNewCount >= 3)
 
         // 4. Junk / Blender / Godot demo items must be blocked
-        listOf("Why Godot?", "Stylized Speed Lines", "Singularity", "Charge", "Sintel", "Tears of Steel").forEach { junk ->
+        listOf("Why Godot?", "Stylized Speed Lines", "Singularity", "Charge", "Sintel", "Cosmos Laundromat", "Tears of Steel").forEach { junk ->
             assertTrue(
                 "Junk title '$junk' must be blocked by StreamingContentFilter",
                 !com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(junk)

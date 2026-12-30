@@ -267,6 +267,8 @@ fun PlayerScreen(
     var retryNonce by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
     var showEpisodeDrawer by remember { mutableStateOf(false) }
+    val pipModeActive by com.himeeve.app.utils.PipHelper.isInPipMode.collectAsState()
+    val isInPictureInPictureMode = pipModeActive || (activity?.isInPictureInPictureMode == true)
     var isSwitchingEpisode by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf(1f) }
     var isSpeedBoostActive by remember { mutableStateOf(false) }
@@ -1745,9 +1747,10 @@ fun PlayerScreen(
                 }
             }
         }
+        }
     }
 
-    if (showEpisodeDrawer && seriesEpisodes.isNotEmpty()) {
+    if (!isInPictureInPictureMode && showEpisodeDrawer && seriesEpisodes.isNotEmpty()) {
         ModalBottomSheet(
             onDismissRequest = { showEpisodeDrawer = false },
             containerColor = MaterialTheme.colorScheme.surface,
@@ -1810,7 +1813,7 @@ fun PlayerScreen(
         }
     }
 
-    if (showSettings) {
+    if (!isInPictureInPictureMode && showSettings) {
         ModalBottomSheet(
             onDismissRequest = { showSettings = false },
             containerColor = MaterialTheme.colorScheme.surface,

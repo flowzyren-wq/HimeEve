@@ -66,13 +66,17 @@ object HimeEveHttpClient {
             val host = original.url.host.lowercase()
             val referer = when {
                 host.contains("nimegami") || host.contains("berkasdrive") -> "https://nimegami.id/"
-                host.contains("samehadaku") -> "https://samehadaku.email/"
+                host.contains("samehadaku") -> "https://samehadaku.casa/"
+                host.contains("oploverz") || host.contains("filedon") -> "https://oploverz.xin/"
                 host.contains("animegg") || host.contains("vidcache") -> "https://www.animegg.org/"
                 host.contains("okcdn") || host.contains("ok.ru") || host.contains("vkuser") -> "https://ok.ru/"
                 host.contains("dmcdn") || host.contains("dailymotion") -> "https://www.dailymotion.com/"
                 host.contains("donghub") || host.contains("donghive") || host.contains("anichin") -> "https://anichin.cafe/"
                 host.contains("winbu") -> "https://winbu.org/"
                 host.contains("otakudesu") -> "https://otakudesu.cloud/"
+                host.contains("anoboy") -> "https://anoboy.boo/"
+                host.contains("kuramanime") -> "https://kuramanime.dad/"
+                host.isNotBlank() -> "https://$host/"
                 else -> null
             }
             val builder = original.newBuilder()

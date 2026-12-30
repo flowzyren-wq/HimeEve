@@ -59,7 +59,8 @@ fun HimeEvePoster(
     category: String = "",
     type: String = "movie",
     contentScale: ContentScale = ContentScale.Crop,
-    resolveRemoteIfMissing: Boolean = true
+    resolveRemoteIfMissing: Boolean = true,
+    onPermanentFailure: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val cleanInitial = remember(posterUrl) {
@@ -67,6 +68,7 @@ fun HimeEvePoster(
     }
     var loadFailed by remember(cleanInitial) { mutableStateOf(false) }
     var imageLoaded by remember(cleanInitial) { mutableStateOf(false) }
+    var remoteFallbackTried by remember(title, year, cleanInitial) { mutableStateOf(false) }
     var resolvedUrl by remember(title, year, cleanInitial) {
         mutableStateOf(
             cleanInitial.ifBlank {
@@ -78,6 +80,11 @@ fun HimeEvePoster(
     LaunchedEffect(title, year, category, type, cleanInitial, loadFailed, resolveRemoteIfMissing) {
         val needsRemote = resolveRemoteIfMissing && (cleanInitial.isBlank() && resolvedUrl.isBlank() || loadFailed)
         if (needsRemote) {
+            if (remoteFallbackTried && loadFailed) {
+                onPermanentFailure?.invoke()
+                return@LaunchedEffect
+            }
+            remoteFallbackTried = true
             val found = PosterArtworkResolver.resolveOfficialPoster(
                 title = title,
                 year = year,
@@ -88,7 +95,11 @@ fun HimeEvePoster(
                 resolvedUrl = found.posterUrl
                 loadFailed = false
                 imageLoaded = false
+            } else if (resolvedUrl.isBlank() || loadFailed) {
+                onPermanentFailure?.invoke()
             }
+        } else if (!resolveRemoteIfMissing && (resolvedUrl.isBlank() || loadFailed)) {
+            onPermanentFailure?.invoke()
         }
     }
 

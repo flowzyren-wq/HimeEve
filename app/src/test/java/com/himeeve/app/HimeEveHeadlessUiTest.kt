@@ -165,4 +165,51 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithText("Masuk / Daftar").assertIsDisplayed()
         composeRule.onNodeWithText("Pengaturan").performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun detailsScreenShowsHimeEveRatingAndHidesRedundantPlayButton() {
+        val vm = MovieViewModel()
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Details screen") {
+                    composable("Details screen") {
+                        DetailsScreen(
+                            navController = nav,
+                            type = "movie",
+                            id = 999_123,
+                            movieViewModel = vm,
+                            fallbackTitle = "Test Film HimeEve"
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("★ 0,0 HimeEve ✎").assertIsDisplayed()
+        composeRule.onNodeWithText("Tonton Sekarang").assertDoesNotExist()
+        composeRule.onNodeWithText("Tonton Episode 1").assertDoesNotExist()
+    }
+
+    @Test
+    fun catalogScreenRendersWithoutCrash() {
+        val vm = MovieViewModel()
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Catalog screen") {
+                    composable("Catalog screen") {
+                        com.himeeve.app.navigation.CatalogScreen(
+                            categoryKey = "anime",
+                            title = "Anime",
+                            navController = nav,
+                            movieViewModel = vm
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Anime").assertIsDisplayed()
+    }
 }

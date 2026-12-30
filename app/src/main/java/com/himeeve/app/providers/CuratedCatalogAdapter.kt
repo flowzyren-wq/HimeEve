@@ -155,6 +155,8 @@ object CuratedCatalogAdapter : BaseRepository(), ProviderAdapter {
             val streamUrl = obj.streamUrl?.trim().orEmpty()
             if (id !in ID_MIN..ID_MAX || !SeasonsRepository.isDirectPlayableVideoUrl(streamUrl)) continue
             val title = obj.title?.trim().orEmpty().ifBlank { continue }
+            val desc = obj.description?.trim().orEmpty()
+            if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(title, desc)) continue
             val cat = obj.category?.lowercase() ?: "film"
             val quality = obj.quality.orEmpty().ifBlank { "MP4" }
             val streamType = obj.streamType.orEmpty().ifBlank { "mp4" }

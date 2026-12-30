@@ -175,7 +175,8 @@ class MovieRepository : BaseRepository() {
             val backendAnimeDef = async { withTimeoutOrNull(3_800L) { runCatching { BackendCatalogAdapter.fetchByCategory("anime", 8) }.getOrDefault(emptyList()) }.orEmpty() }
             val backendFilmDef = async { withTimeoutOrNull(3_800L) { runCatching { BackendCatalogAdapter.fetchByCategory("film", 8) }.getOrDefault(emptyList()) }.orEmpty() }
             val backendTokuDef = async { withTimeoutOrNull(3_800L) { runCatching { BackendCatalogAdapter.fetchByCategory("tokusatsu", 10) }.getOrDefault(emptyList()) }.orEmpty() }
-            val samehadakuDef = async { withTimeoutOrNull(3_800L) { runCatching { SamehadakuAdapter.fetchPopular(0).take(10) }.getOrDefault(emptyList()) }.orEmpty() }
+            val samehadakuRecentDef = async { withTimeoutOrNull(3_800L) { runCatching { SamehadakuAdapter.fetchRecent(0).take(10) }.getOrDefault(emptyList()) }.orEmpty() }
+            val samehadakuDef = async { withTimeoutOrNull(3_800L) { runCatching { SamehadakuAdapter.fetchPopular(0).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
             val anirakuDef = async { withTimeoutOrNull(3_800L) { runCatching { AnirakuAdapter.fetchPopular(0).take(10) }.getOrDefault(emptyList()) }.orEmpty() }
             val donghuaDef = async { withTimeoutOrNull(3_800L) { runCatching { DonghuaAdapter.fetchHome(0).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
             val donghubKompiDef = async { withTimeoutOrNull(3_800L) { runCatching { DonghubAnimekompiAdapter.fetchHome(0).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
@@ -214,9 +215,10 @@ class MovieRepository : BaseRepository() {
                 }.orEmpty()
             }
 
-            return@coroutineScope interleave(
+            val merged = interleave(
                 listOf(
                     oploverzDef.await(),
+                    samehadakuRecentDef.await(),
                     anirakuDef.await(),
                     samehadakuDef.await(),
                     plutoTokuDef.await(),
@@ -233,10 +235,8 @@ class MovieRepository : BaseRepository() {
                     backendTokuDef.await(),
                     liveDef.await()
                 )
-            ).filter {
-                com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) &&
-                    it.image.isNotBlank()
-            }
+            ).filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
+            return@coroutineScope enforceValidPosters(merged)
         }
 
         val samehadakuRecentDef = async { withTimeoutOrNull(3_800L) { runCatching { SamehadakuAdapter.fetchRecent(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
@@ -244,7 +244,7 @@ class MovieRepository : BaseRepository() {
         val plutoMoreDef = async { withTimeoutOrNull(3_800L) { runCatching { PlutoVodAdapter.fetchMovies(1).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
         val dmFilmDef = async { withTimeoutOrNull(3_800L) { runCatching { DailymotionAdapter.fetchFilmCatalog(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
         val anoboyPageDef = async { withTimeoutOrNull(3_800L) { runCatching { AnoboyAdapter.fetchHome(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
-        interleave(
+        val mergedMore = interleave(
             listOf(
                 anirakuMoreDef.await(),
                 samehadakuRecentDef.await(),
@@ -252,7 +252,8 @@ class MovieRepository : BaseRepository() {
                 dmFilmDef.await(),
                 anoboyPageDef.await()
             )
-        ).filter { it.hasPlayableStream }
+        ).filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
+        enforceValidPosters(mergedMore)
     }
 
     private suspend fun fetchCategoryCatalog(
@@ -335,11 +336,48 @@ class MovieRepository : BaseRepository() {
             }
         }
 
-        (categoryExtrasDef.await() + backendDef.await() + liveDef.await())
-            .filter {
-                com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) &&
-                    it.image.isNotBlank()
+        val filtered = (categoryExtrasDef.await() + backendDef.await() + liveDef.await())
+            .filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
+        enforceValidPosters(filtered)
+    }
+
+    /**
+     * Hard Gate Anti Poster Kosong (Layer Data):
+     * Resolves missing or low-quality video-frame posters via TMDB/AniList/Jikan.
+     * Drops any item that still lacks a valid poster URL so blank cards never reach the UI.
+     */
+    private suspend fun enforceValidPosters(items: List<Movie>): List<Movie> = coroutineScope {
+        if (items.isEmpty()) return@coroutineScope emptyList()
+        items.map { item ->
+            async {
+                val rawImg = item.image.trim()
+                val rawCover = item.cover.trim()
+                val best = rawImg.ifBlank { rawCover }
+                val isValid = best.startsWith("http", ignoreCase = true) &&
+                    !com.himeeve.app.utils.PosterArtworkResolver.isLowQualityVideoThumbnail(best)
+                if (isValid) {
+                    if (rawImg.isBlank()) item.copy(image = best) else item
+                } else {
+                    val cat = item.genres.firstOrNull()?.title.orEmpty()
+                    val resolved = withTimeoutOrNull(2_400L) {
+                        runCatching {
+                            com.himeeve.app.utils.PosterArtworkResolver.resolveOfficialPoster(
+                                title = item.title,
+                                year = item.year,
+                                category = cat,
+                                type = item.type
+                            )
+                        }.getOrNull()
+                    }
+                    val url = resolved?.posterUrl?.trim().orEmpty()
+                    if (url.startsWith("http", ignoreCase = true)) {
+                        item.copy(image = url, cover = rawCover.ifBlank { url })
+                    } else {
+                        null
+                    }
+                }
             }
+        }.mapNotNull { it.await() }
     }
 
     private fun <T> interleave(lists: List<List<T>>): List<T> {

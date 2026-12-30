@@ -5,11 +5,22 @@ import android.app.PictureInPictureParams
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Rational
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Helper to enter Android Picture-in-Picture (PiP) mode during video playback.
+ * Helper to enter Android Picture-in-Picture (PiP) mode during video playback
+ * and track PiP state reactively so player overlays hide cleanly.
  */
 object PipHelper {
+    private val _isInPipMode = MutableStateFlow(false)
+    val isInPipMode: StateFlow<Boolean> = _isInPipMode.asStateFlow()
+
+    fun setInPipMode(active: Boolean) {
+        _isInPipMode.value = active
+    }
+
     fun isSupported(activity: Activity): Boolean =
         activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
@@ -28,7 +39,9 @@ object PipHelper {
                     }
                 }
                 .build()
-            activity.enterPictureInPictureMode(params)
+            val entered = activity.enterPictureInPictureMode(params)
+            if (entered) _isInPipMode.value = true
+            entered
         }.getOrDefault(false)
     }
 }
