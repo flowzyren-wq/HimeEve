@@ -87,7 +87,7 @@ fun CatalogScreen(
     navController: NavController,
     movieViewModel: MovieViewModel
 ) {
-    val state by movieViewModel.uiState.collectAsState()
+    val state = movieViewModel.state
     val context = LocalContext.current
     val gridState = rememberLazyGridState()
     val brokenPosterKeys = remember { mutableStateMapOf<String, Boolean>() }
@@ -109,7 +109,6 @@ fun CatalogScreen(
                 movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 101)
             }
             "tokusatsu" -> {
-                movieViewModel.onContentTypeChanged(ContentType.ALL)
                 movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 102)
             }
             "film" -> {
@@ -117,11 +116,9 @@ fun CatalogScreen(
                 movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 103)
             }
             "trending" -> {
-                movieViewModel.onContentTypeChanged(ContentType.ALL)
                 movieViewModel.onCatalogFiltersChanged(FilterType.BY_IMDB, 0)
             }
             "new" -> {
-                movieViewModel.onContentTypeChanged(ContentType.ALL)
                 movieViewModel.onCatalogFiltersChanged(FilterType.BY_YEAR, 0)
             }
         }
@@ -188,9 +185,9 @@ fun CatalogScreen(
         }
     }
 
-    LaunchedEffect(shouldLoadMore, state.isLoading, state.isLoadingMore) {
-        if (shouldLoadMore && !state.isLoading && !state.isLoadingMore && state.hasMorePages) {
-            movieViewModel.loadMoreMovies()
+    LaunchedEffect(shouldLoadMore, state.isLoading, state.endReached) {
+        if (shouldLoadMore && !state.isLoading && !state.endReached) {
+            movieViewModel.loadNextItems()
         }
     }
 
@@ -287,7 +284,7 @@ fun CatalogScreen(
                     )
                 }
 
-                if (state.isLoadingMore) {
+                if (state.isLoading && filteredItems.isNotEmpty()) {
                     item(span = { GridItemSpan(3) }) {
                         Box(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
