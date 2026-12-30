@@ -198,14 +198,10 @@ class LiveStreamVerificationTest {
         )
 
         results += verifyProviderSample(
-            name = "CuratedCatalogAdapter",
-            category = "All",
-            fetchCandidates = {
-                CuratedCatalogAdapter.fetchCatalog(
-                    ProviderConfig("Curated", "curated", "all", "curated_catalog"), 0, "all"
-                )
-            },
-            resolveForItem = { it.sources.ifEmpty { CuratedCatalogAdapter.resolveSources(it.id) } }
+            name = "OploverzAdapter",
+            category = "Anime",
+            fetchCandidates = { OploverzAdapter.fetchLatest(0) },
+            resolveForItem = { OploverzAdapter.resolveSources(it.id) }
         )
 
         results += verifyProviderSample(
@@ -213,13 +209,6 @@ class LiveStreamVerificationTest {
             category = "Film/Anime/Toku",
             fetchCandidates = { DailymotionAdapter.search("Kamen Rider") },
             resolveForItem = { it.sources.ifEmpty { DailymotionAdapter.resolveSources(it.id) } }
-        )
-
-        results += verifyProviderSample(
-            name = "PeerTubeFederated",
-            category = "Film/Anime",
-            fetchCandidates = { PeerTubeFederatedAdapter.search("Blender") },
-            resolveForItem = { it.sources.ifEmpty { PeerTubeFederatedAdapter.resolveSources(it.id) } }
         )
 
         println("=== LIVE PROVIDER STREAM VERIFICATION REPORT ===")
@@ -238,6 +227,72 @@ class LiveStreamVerificationTest {
         val passed = results.count { it.playable }
         println("=== SUMMARY: $passed / ${results.size} providers verified playable ===")
         assertTrue("Expected at least 5 live providers to pass end-to-end stream probe, got $passed", passed >= 5)
+    }
+
+    @Test
+    fun verifyDanDaDanAndClassNoDaikiraiPlayable() = runBlocking {
+        assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
+
+        // 1. DanDaDan (Oploverz + Aniraku fallback) -> Poster + HTTP 200/206 Stream
+        val dddCandidates = (OploverzAdapter.search("Dandadan") + AnirakuAdapter.search("Dandadan"))
+            .filter { it.image.isNotBlank() }
+        assertTrue("DanDaDan must be found with a valid poster", dddCandidates.isNotEmpty())
+        var dddHttp = 0
+        for (item in dddCandidates.take(3)) {
+            val resolved = ProviderManager.resolveSources(item.id)
+            for (src in resolved.take(2)) {
+                val (code, _, _) = probeStreamExoPlayerParity(src)
+                if (code in listOf(200, 206)) {
+                    dddHttp = code
+                    break
+                }
+            }
+            if (dddHttp in listOf(200, 206)) break
+        }
+        println("[REQUIRED] DanDaDan -> candidates=${dddCandidates.size}, poster=${dddCandidates.first().image.take(55)}, HTTP=$dddHttp")
+        assertTrue("DanDaDan stream must probe HTTP 200/206 playable, got HTTP=$dddHttp", dddHttp in listOf(200, 206))
+
+        // 2. Class no Daikirai (Aniraku/Otakudesu + Samehadaku fallback) -> Poster + HTTP 200/206 Stream
+        val cndCandidates = (AnirakuAdapter.search("Class no Daikirai") + SamehadakuAdapter.search("Class no Daikirai"))
+            .filter { it.image.isNotBlank() }
+        assertTrue("Class no Daikirai must be found with a valid poster", cndCandidates.isNotEmpty())
+        var cndHttp = 0
+        for (item in cndCandidates.take(3)) {
+            val resolved = ProviderManager.resolveSources(item.id)
+            for (src in resolved.take(2)) {
+                val (code, _, _) = probeStreamExoPlayerParity(src)
+                if (code in listOf(200, 206)) {
+                    cndHttp = code
+                    break
+                }
+            }
+            if (cndHttp in listOf(200, 206)) break
+        }
+        println("[REQUIRED] Class no Daikirai -> candidates=${cndCandidates.size}, poster=${cndCandidates.first().image.take(55)}, HTTP=$cndHttp")
+        assertTrue("Class no Daikirai stream must probe HTTP 200/206 playable, got HTTP=$cndHttp", cndHttp in listOf(200, 206))
+
+        // 3. Minimal 3 Oploverz latest releases with NEW badge, valid poster, and playable stream
+        val latest = OploverzAdapter.fetchLatest(0)
+            .filter { it.status.contains("NEW", ignoreCase = true) && it.image.isNotBlank() }
+        assertTrue("Expected at least 3 NEW Oploverz releases, got ${latest.size}", latest.size >= 3)
+        var verifiedNewCount = 0
+        for (item in latest.take(5)) {
+            val srcs = OploverzAdapter.resolveSources(item.id)
+            if (srcs.any { probeStreamExoPlayerParity(it).first in listOf(200, 206) }) {
+                verifiedNewCount++
+            }
+            if (verifiedNewCount >= 3) break
+        }
+        println("[REQUIRED] Oploverz NEW latest -> total=${latest.size}, verifiedPlayable=$verifiedNewCount")
+        assertTrue("Expected at least 3 playable NEW releases from Oploverz, got $verifiedNewCount", verifiedNewCount >= 3)
+
+        // 4. Junk / Blender / Godot demo items must be blocked
+        listOf("Why Godot?", "Stylized Speed Lines", "Singularity", "Charge", "Sintel", "Tears of Steel").forEach { junk ->
+            assertTrue(
+                "Junk title '$junk' must be blocked by StreamingContentFilter",
+                !com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(junk)
+            )
+        }
     }
 
     @Test

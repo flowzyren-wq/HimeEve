@@ -1,0 +1,517 @@
+package com.himeeve.app.providers
+
+import com.himeeve.app.models.Episode
+import com.himeeve.app.models.Genre
+import com.himeeve.app.models.Movie
+import com.himeeve.app.models.Season
+import com.himeeve.app.models.Source
+import com.himeeve.app.network.HimeEveHttpClient
+import com.himeeve.app.repository.BaseRepository
+import com.himeeve.app.repository.SeasonsRepository
+import com.himeeve.app.utils.PosterArtworkResolver
+import com.himeeve.app.utils.StreamingContentFilter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+
+/**
+ * High-completeness Indonesian anime provider backed by Oploverz (`https://oploverz.mov` ->
+ * dynamic SvelteKit mirror `https://oploverz.xin`).
+ *
+ * Features:
+ * - Dynamic mirror discovery from `oploverz.mov` (`<link rel="preconnect">` / `/series/` links)
+ * - 1,000+ series catalog via `/series/__data.json` with fast in-memory search
+ * - Latest Releases / Trending / Popular via `/__data.json` (automatically flagged `NEW`)
+ * - Direct MP4 resolution from `filedon.co` (Cloudflare R2 MP4) & `blogger.com/video.g` (googlevideo MP4)
+ * - Automatic poster fallback via AniList / Jikan / TMDB ([PosterArtworkResolver])
+ */
+object OploverzAdapter : BaseRepository(), ProviderAdapter {
+
+    override val sourceType: String = "oploverz"
+
+    private const val ID_MIN = 27_000_000
+    private const val ID_MAX = 27_999_999
+
+    private const val ENTRY_URL = "https://oploverz.mov/"
+    private val FALLBACK_BASES = listOf("https://oploverz.xin", "https://oploverz.plus", "https://oploverz.mov")
+
+    @Volatile
+    private var activeBaseUrl: String = "https://oploverz.xin"
+
+    private data class SeriesMeta(
+        val slug: String,
+        val title: String,
+        val japaneseTitle: String,
+        val poster: String,
+        val description: String,
+        val status: String,
+        val score: Double,
+        val releaseYear: Int,
+        val totalEpisodes: Int,
+        val genres: List<Genre>,
+        val isNew: Boolean
+    )
+
+    private data class EpRef(
+        val seriesSlug: String,
+        val episodeNumber: String,
+        val title: String
+    )
+
+    private val seriesSlugMap = ConcurrentHashMap<Int, String>()
+    private val episodeRefMap = ConcurrentHashMap<Int, EpRef>()
+    private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+
+    private val catalogCache = HimeEveHttpClient.TtlCache<String, List<SeriesMeta>>(8, 25L * 60L * 1000L)
+    private val homeCache = HimeEveHttpClient.TtlCache<String, List<Movie>>(8, 10L * 60L * 1000L)
+
+    override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
+
+    override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> {
+        if (category.equals("film", ignoreCase = true) || category.equals("tokusatsu", ignoreCase = true)) {
+            return emptyList()
+        }
+        return if (page == 0) fetchLatest(0) else fetchAllSeries(page)
+    }
+
+    suspend fun fetchLatest(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        if (page > 0) return@withContext fetchAllSeries(page)
+        homeCache.get("latest")?.let { return@withContext it }
+        runCatching {
+            val base = resolveActiveBase()
+            val raw = executeGet("$base/__data.json")
+            val nodes = JSONObject(raw).optJSONArray("nodes") ?: return@runCatching emptyList()
+            val pageNode = findPageDataArray(nodes) ?: return@runCatching emptyList()
+            val root = decodeSvelteValue(pageNode, 0) as? JSONObject ?: return@runCatching emptyList()
+
+            val out = mutableListOf<Movie>()
+            val seenSlugs = HashSet<String>()
+
+            fun addFromArray(arr: JSONArray?, markAsNew: Boolean) {
+                if (arr == null) return
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val serObj = item.optJSONObject("series") ?: item
+                    val meta = parseSeriesMeta(serObj, forceNew = markAsNew) ?: continue
+                    if (!seenSlugs.add(meta.slug)) continue
+                    out += toMovie(meta)
+                }
+            }
+
+            addFromArray(root.optJSONArray("recently"), markAsNew = true)
+            addFromArray(root.optJSONArray("latestEpisodes"), markAsNew = true)
+            addFromArray(root.optJSONArray("trending"), markAsNew = false)
+            addFromArray(root.optJSONArray("popular"), markAsNew = false)
+
+            if (out.isNotEmpty()) {
+                homeCache.put("latest", out)
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun fetchAllSeries(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val list = loadFullSeriesIndex()
+        val pageSize = 24
+        val start = page * pageSize
+        if (start >= list.size) return@withContext emptyList()
+        list.subList(start, (start + pageSize).coerceAtMost(list.size)).map { toMovie(it) }
+    }
+
+    override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
+
+    suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
+        val clean = query.trim().lowercase()
+        if (clean.length < 2) return@withContext emptyList()
+        val tokens = clean.split(Regex("\\s+")).filter { it.length >= 2 }
+        val index = loadFullSeriesIndex()
+        val matches = index.mapNotNull { meta ->
+            val hay = "${meta.title} ${meta.japaneseTitle} ${meta.slug}".lowercase()
+            val exact = hay.contains(clean)
+            val allTokens = tokens.isNotEmpty() && tokens.all { hay.contains(it) }
+            if (!exact && !allTokens) return@mapNotNull null
+            val score = if (exact) 2 else 1
+            score to meta
+        }.sortedByDescending { it.first }
+            .take(16)
+            .map { toMovie(it.second) }
+        matches
+    }
+
+    suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
+        val slug = seriesSlugMap[numericId] ?: return@withContext emptyList()
+        runCatching {
+            val base = resolveActiveBase()
+            val raw = executeGet("$base/series/$slug/__data.json")
+            val nodes = JSONObject(raw).optJSONArray("nodes") ?: return@runCatching emptyList()
+            val pageNode = findPageDataArray(nodes) ?: return@runCatching emptyList()
+            val root = decodeSvelteValue(pageNode, 0) as? JSONObject ?: return@runCatching emptyList()
+            val serObj = root.optJSONObject("series") ?: root
+            val poster = normalizePoster(serObj.optString("poster", ""))
+            val epsArr = root.optJSONArray("episodes")
+                ?: root.optJSONArray("allEpisodes")
+                ?: serObj.optJSONArray("episodes")
+                ?: return@runCatching emptyList()
+
+            val rawEps = mutableListOf<Episode>()
+            for (i in 0 until epsArr.length()) {
+                val epObj = epsArr.optJSONObject(i) ?: continue
+                val epNumStr = epObj.opt("episodeNumber")?.toString()?.trim()?.ifBlank { null }
+                    ?: (i + 1).toString()
+                val epTitle = epObj.optString("title", "").trim()
+                    .ifBlank { "Episode $epNumStr" }
+                val epNumId = ID_MIN + 500_000 + (abs("opl_ep:$slug:$epNumStr".hashCode()) % 450_000)
+                episodeRefMap[epNumId] = EpRef(slug, epNumStr, epTitle)
+                rawEps += Episode(
+                    id = epNumId,
+                    title = epTitle,
+                    image = poster,
+                    sources = emptyList()
+                )
+            }
+            if (rawEps.isEmpty()) return@runCatching emptyList()
+            val sorted = rawEps.sortedBy {
+                it.title.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 9999.0
+            }
+            val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(sorted.first().id) }.orEmpty()
+            val updated = sorted.mapIndexed { idx, ep ->
+                if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+            }
+            listOf(Season(1, "Episode (Oploverz Sub Indo)", updated))
+        }.getOrDefault(emptyList())
+    }
+
+    override suspend fun resolveSources(numericId: Int): List<Source> = withContext(Dispatchers.IO) {
+        sourcesCache[numericId]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
+        if (episodeRefMap.containsKey(numericId)) {
+            return@withContext resolveEpisode(numericId)
+        }
+        val slug = seriesSlugMap[numericId] ?: return@withContext emptyList()
+        runCatching {
+            val base = resolveActiveBase()
+            val raw = executeGet("$base/series/$slug/__data.json")
+            val nodes = JSONObject(raw).optJSONArray("nodes") ?: return@runCatching emptyList()
+            val pageNode = findPageDataArray(nodes) ?: return@runCatching emptyList()
+            val root = decodeSvelteValue(pageNode, 0) as? JSONObject ?: return@runCatching emptyList()
+            val serObj = root.optJSONObject("series") ?: root
+            val epsArr = root.optJSONArray("episodes")
+                ?: root.optJSONArray("allEpisodes")
+                ?: serObj.optJSONArray("episodes")
+                ?: return@runCatching emptyList()
+            if (epsArr.length() == 0) return@runCatching emptyList()
+
+            val candidateEp = epsArr.optJSONObject(0) ?: return@runCatching emptyList()
+            val epNumStr = candidateEp.opt("episodeNumber")?.toString()?.trim()?.ifBlank { "1" } ?: "1"
+            val epNumId = ID_MIN + 500_000 + (abs("opl_ep:$slug:$epNumStr".hashCode()) % 450_000)
+            episodeRefMap[epNumId] = EpRef(slug, epNumStr, "Episode $epNumStr")
+            val found = resolveEpisode(epNumId)
+            if (found.isNotEmpty()) sourcesCache[numericId] = found
+            found
+        }.getOrDefault(emptyList())
+    }
+
+    private suspend fun resolveEpisode(epNumId: Int): List<Source> {
+        sourcesCache[epNumId]?.takeIf { it.isNotEmpty() }?.let { return it }
+        val ref = episodeRefMap[epNumId] ?: return emptyList()
+        val found = runCatching {
+            val base = resolveActiveBase()
+            val raw = executeGet("$base/series/${ref.seriesSlug}/episode/${ref.episodeNumber}/__data.json")
+            val nodes = JSONObject(raw).optJSONArray("nodes") ?: return@runCatching emptyList()
+            val pageNode = findPageDataArray(nodes) ?: return@runCatching emptyList()
+            val root = decodeSvelteValue(pageNode, 0) as? JSONObject ?: return@runCatching emptyList()
+            val epObj = root.optJSONObject("episode") ?: return@runCatching emptyList()
+
+            val candidates = mutableListOf<Pair<String, String>>()
+
+            val streams = epObj.optJSONArray("streamUrl")
+            if (streams != null) {
+                for (i in 0 until streams.length()) {
+                    val s = streams.optJSONObject(i) ?: continue
+                    val q = s.optString("source", "HD").trim().ifBlank { "HD" }
+                    val u = s.optString("url", "").trim()
+                    if (u.startsWith("http", ignoreCase = true)) {
+                        candidates += q to u
+                    }
+                }
+            }
+
+            val dlArr = epObj.optJSONArray("downloadUrl")
+            if (dlArr != null) {
+                for (i in 0 until dlArr.length()) {
+                    val resArr = dlArr.optJSONObject(i)?.optJSONArray("resolutions") ?: continue
+                    for (r in 0 until resArr.length()) {
+                        val rObj = resArr.optJSONObject(r) ?: continue
+                        val q = rObj.optString("quality", "720p").trim()
+                        val links = rObj.optJSONArray("download_links") ?: continue
+                        for (l in 0 until links.length()) {
+                            val linkObj = links.optJSONObject(l) ?: continue
+                            val u = linkObj.optString("url", "").trim()
+                            if (u.contains("filedon.co", ignoreCase = true) ||
+                                u.contains("pixeldrain.com", ignoreCase = true) ||
+                                u.contains("blogger.com/video.g", ignoreCase = true)
+                            ) {
+                                candidates += q to u
+                            }
+                        }
+                    }
+                }
+            }
+
+            coroutineScope {
+                candidates.distinctBy { it.second }.take(4).mapIndexed { idx, (q, embedUrl) ->
+                    async {
+                        withTimeoutOrNull(3_800L) {
+                            val direct = extractDirectStreamUrl(embedUrl, "$base/") ?: return@withTimeoutOrNull null
+                            if (SeasonsRepository.isDirectPlayableVideoUrl(direct)) {
+                                val type = if (direct.contains(".m3u8", ignoreCase = true)) "m3u8" else "mp4"
+                                Source(idx + 1, "Oploverz $q", type, direct)
+                            } else null
+                        }
+                    }
+                }.awaitAll().filterNotNull().distinctBy { it.url }
+            }
+        }.getOrDefault(emptyList())
+
+        if (found.isNotEmpty()) {
+            sourcesCache[epNumId] = found
+        }
+        return found
+    }
+
+    private fun extractDirectStreamUrl(rawUrl: String, referer: String): String? {
+        val lower = rawUrl.lowercase()
+        if (lower.endsWith(".mp4") || lower.contains(".mp4?") ||
+            lower.endsWith(".m3u8") || lower.contains(".m3u8?")
+        ) {
+            return rawUrl
+        }
+        if (lower.contains("pixeldrain.com")) {
+            val id = Regex("""pixeldrain\.com/(?:u|api/file)/([a-zA-Z0-9]+)""", RegexOption.IGNORE_CASE)
+                .find(rawUrl)?.groupValues?.getOrNull(1)
+            if (id != null) return "https://pixeldrain.com/api/file/$id"
+        }
+        if (lower.contains("filedon.co")) {
+            val target = rawUrl.replace("/view/", "/embed/")
+            val html = runCatching { executeGet(target, referer = referer) }.getOrNull() ?: return null
+            val encoded = Regex("""data-page=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.getOrNull(1) ?: return null
+            val unescaped = encoded
+                .replace("&quot;", "\"")
+                .replace("&#039;", "'")
+                .replace("&amp;", "&")
+                .replace("\\/", "/")
+            val props = runCatching { JSONObject(unescaped).optJSONObject("props") }.getOrNull() ?: return null
+            val direct = props.optString("url", "").trim()
+            if (direct.startsWith("http", ignoreCase = true)) return direct
+            val hls = props.optJSONObject("media")?.optString("hls_url", "")?.trim().orEmpty()
+            if (hls.startsWith("http", ignoreCase = true)) return hls
+        }
+        if (lower.contains("blogger.com/video.g")) {
+            val html = runCatching { executeGet(rawUrl, referer = "https://www.blogger.com/") }.getOrNull() ?: return null
+            val match = Regex("""https?://[^\s"'<>\\]+googlevideo\.com/videoplayback[^\s"'<>\\]+""")
+                .find(html.replace("\\u003d", "=").replace("\\u0026", "&").replace("&amp;", "&"))
+            if (match != null) return match.value
+        }
+        return null
+    }
+
+    private suspend fun loadFullSeriesIndex(): List<SeriesMeta> {
+        catalogCache.get("all")?.let { return it }
+        return runCatching {
+            val base = resolveActiveBase()
+            val raw = executeGet("$base/series/__data.json")
+            val nodes = JSONObject(raw).optJSONArray("nodes") ?: return@runCatching emptyList()
+            val pageNode = findPageDataArray(nodes) ?: return@runCatching emptyList()
+            val root = decodeSvelteValue(pageNode, 0) as? JSONObject ?: return@runCatching emptyList()
+            val allSeriesObj = root.optJSONObject("allSeries") ?: return@runCatching emptyList()
+            val dataArr = allSeriesObj.optJSONArray("data") ?: return@runCatching emptyList()
+            val out = mutableListOf<SeriesMeta>()
+            for (i in 0 until dataArr.length()) {
+                val item = dataArr.optJSONObject(i) ?: continue
+                val meta = parseSeriesMeta(item, forceNew = false) ?: continue
+                out += meta
+            }
+            if (out.isNotEmpty()) {
+                catalogCache.put("all", out)
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
+    private fun resolveActiveBase(): String {
+        val current = activeBaseUrl
+        val entryHtml = runCatching { executeGet(ENTRY_URL) }.getOrNull()
+        if (!entryHtml.isNullOrBlank()) {
+            val preconnect = Regex("""rel=["']preconnect["']\s+href=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(entryHtml)?.groupValues?.getOrNull(1)?.trimEnd('/')
+            val seriesLink = Regex("""href=["'](https?://oploverz\.[^/"']+)/series/""", RegexOption.IGNORE_CASE)
+                .find(entryHtml)?.groupValues?.getOrNull(1)?.trimEnd('/')
+            val discovered = seriesLink ?: preconnect
+            if (!discovered.isNullOrBlank() && discovered.startsWith("http")) {
+                activeBaseUrl = discovered
+                return discovered
+            }
+        }
+        for (base in (listOf(current) + FALLBACK_BASES).distinct()) {
+            val ok = runCatching {
+                val req = Request.Builder().url("$base/__data.json").head()
+                    .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT).build()
+                HimeEveHttpClient.fastProbeClient.newCall(req).execute().use { it.isSuccessful }
+            }.getOrDefault(false)
+            if (ok) {
+                activeBaseUrl = base
+                return base
+            }
+        }
+        return current
+    }
+
+    private fun parseSeriesMeta(obj: JSONObject, forceNew: Boolean): SeriesMeta? {
+        val title = obj.optString("title", "").trim().ifBlank { return null }
+        val slug = obj.optString("slug", "").trim().ifBlank { return null }
+        if (!StreamingContentFilter.isValidStreamingEntry(title, obj.optString("description", ""))) return null
+
+        val japanese = obj.optString("japaneseTitle", "").trim()
+        val rawPoster = obj.optString("poster", "").trim()
+        val poster = normalizePoster(rawPoster)
+        val desc = obj.optString("description", "").replace(Regex("<[^>]+>"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+        val statusRaw = obj.optString("status", "").trim()
+        val score = obj.optDouble("score", 0.0).let { if (it in 0.1..9.9) it else 0.0 }
+        val yearStr = obj.optString("releaseDate", "").take(4)
+        val releaseYear = yearStr.toIntOrNull()?.takeIf { it in 1980..2030 } ?: 0
+        val totalEp = obj.optInt("totalEpisodes", 0)
+        val updatedAt = obj.optString("updatedAt", obj.optString("createdAt", ""))
+        val isOngoingOrRecent = forceNew ||
+            statusRaw.equals("Ongoing", ignoreCase = true) ||
+            releaseYear >= 2025 ||
+            updatedAt.startsWith("2026")
+
+        val genres = mutableListOf(Genre(101, "Anime"))
+        val gArr = obj.optJSONArray("genres")
+        if (gArr != null) {
+            for (i in 0 until gArr.length()) {
+                val gName = gArr.optJSONObject(i)?.optString("name", "")?.trim().orEmpty()
+                if (gName.isNotBlank() && genres.none { it.title.equals(gName, ignoreCase = true) }) {
+                    val gid = 500 + (abs(gName.lowercase().hashCode()) % 400)
+                    genres += Genre(gid, gName)
+                }
+            }
+        }
+
+        return SeriesMeta(
+            slug = slug,
+            title = title,
+            japaneseTitle = japanese,
+            poster = poster,
+            description = desc.ifBlank { "Streaming anime subtitle Indonesia dari Oploverz." },
+            status = if (isOngoingOrRecent) "Oploverz NEW" else statusRaw.ifBlank { "Oploverz Sub Indo" },
+            score = score,
+            releaseYear = releaseYear,
+            totalEpisodes = totalEp,
+            genres = genres,
+            isNew = isOngoingOrRecent
+        )
+    }
+
+    private fun toMovie(meta: SeriesMeta): Movie {
+        val numId = ID_MIN + (abs("oploverz:${meta.slug}".hashCode()) % 450_000)
+        seriesSlugMap[numId] = meta.slug
+        val resolvedPoster = meta.poster.ifBlank {
+            PosterArtworkResolver.getCached(meta.title, meta.releaseYear)?.posterUrl.orEmpty()
+        }
+        val baseUrl = activeBaseUrl
+        val pseudoSource = Source(
+            id = 1,
+            quality = "Oploverz HD",
+            type = "mp4",
+            url = "$baseUrl/series/${meta.slug}/episode/1/__data.json"
+        )
+        return Movie(
+            id = numId,
+            type = "serie",
+            title = meta.title,
+            originalTitle = meta.japaneseTitle,
+            description = meta.description,
+            year = meta.releaseYear,
+            imdb = meta.score,
+            rating = if (meta.score > 0.0) "★ ${meta.score}" else "",
+            image = resolvedPoster,
+            cover = resolvedPoster,
+            genres = meta.genres,
+            status = meta.status,
+            episodeCount = meta.totalEpisodes,
+            sources = listOf(pseudoSource),
+            hasPlayableStream = true,
+            streamHealth = "active"
+        )
+    }
+
+    private fun normalizePoster(raw: String): String {
+        val clean = raw.trim()
+        if (clean.isBlank()) return ""
+        return when {
+            clean.startsWith("http://", ignoreCase = true) -> clean.replaceFirst("http://", "https://")
+            clean.startsWith("https://", ignoreCase = true) -> clean
+            clean.startsWith("//") -> "https:$clean"
+            clean.startsWith("/") -> "https://backapi.oploverz.ac$clean"
+            else -> ""
+        }
+    }
+
+    private fun findPageDataArray(nodes: JSONArray): JSONArray? {
+        for (i in nodes.length() - 1 downTo 0) {
+            val node = nodes.optJSONObject(i) ?: continue
+            val data = node.optJSONArray("data") ?: continue
+            if (data.length() > 0) return data
+        }
+        return null
+    }
+
+    private fun decodeSvelteValue(dataArr: JSONArray, rawVal: Any?, depth: Int = 0): Any? {
+        if (depth > 11 || rawVal == null || rawVal == JSONObject.NULL) return null
+        if (rawVal is Int) {
+            if (rawVal < 0 || rawVal >= dataArr.length()) return rawVal
+            return decodeSvelteValue(dataArr, dataArr.opt(rawVal), depth + 1)
+        }
+        if (rawVal is JSONObject) {
+            val out = JSONObject()
+            val keys = rawVal.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                out.put(k, decodeSvelteValue(dataArr, rawVal.opt(k), depth + 1))
+            }
+            return out
+        }
+        if (rawVal is JSONArray) {
+            val out = JSONArray()
+            for (i in 0 until rawVal.length()) {
+                out.put(decodeSvelteValue(dataArr, rawVal.opt(i), depth + 1))
+            }
+            return out
+        }
+        return rawVal
+    }
+
+    private fun executeGet(url: String, referer: String = ENTRY_URL): String {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
+            .header("Referer", referer)
+            .header("Accept", "application/json,text/html,application/xhtml+xml,*/*;q=0.8")
+            .header("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7")
+            .build()
+        HimeEveHttpClient.apiClient.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) throw RuntimeException("HTTP ${res.code} for $url")
+            return res.body?.string().orEmpty()
+        }
+    }
+}

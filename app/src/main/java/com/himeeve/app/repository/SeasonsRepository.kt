@@ -39,6 +39,8 @@ class SeasonsRepository : BaseRepository() {
                     com.himeeve.app.providers.PlutoVodAdapter.getSeasons(seriesId)
                 com.himeeve.app.providers.DonghubAnimekompiAdapter.ownsId(seriesId) ->
                     com.himeeve.app.providers.DonghubAnimekompiAdapter.getSeasons(seriesId)
+                com.himeeve.app.providers.OploverzAdapter.ownsId(seriesId) ->
+                    com.himeeve.app.providers.OploverzAdapter.getSeasons(seriesId)
                 seriesId >= 3_000_000 && seriesId < 4_000_000 -> fetchTvMazeSeasons(seriesId - 3_000_000)
                 seriesId >= 2_000_000 && seriesId < 3_000_000 -> fetchAniListEpisodes(seriesId - 2_000_000)
                 seriesId >= 4_000_000 -> fetchKitsuEpisodes(seriesId - 4_000_000)

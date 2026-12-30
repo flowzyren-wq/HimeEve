@@ -138,11 +138,24 @@ fun homescreen(
     val distinctMovies = remember(state.movies) {
         val seenKeys = mutableSetOf<String>()
         val seenTitles = mutableSetOf<String>()
-        state.movies.filter { it.isAllowedCatalogueItem() }.filter { item ->
+        state.movies.filter {
+            it.isAllowedCatalogueItem() && (it.image.isNotBlank() || it.cover.isNotBlank())
+        }.filter { item ->
             val key = "${item.type}_${item.id}"
             val normTitle = item.title.trim().lowercase()
             seenKeys.add(key) && (normTitle.isBlank() || seenTitles.add(normTitle))
         }
+    }
+    val freshMovies = remember(distinctMovies) {
+        distinctMovies
+            .sortedWith(
+                compareByDescending<Movie> {
+                    it.status.contains("NEW", ignoreCase = true) ||
+                        it.status.contains("Ongoing", ignoreCase = true) ||
+                        it.year >= 2025
+                }.thenByDescending { it.year }
+            )
+            .take(12)
     }
     val featuredPicks = remember(distinctMovies) {
         val withOfficialPoster = distinctMovies.filter {
@@ -207,7 +220,19 @@ fun homescreen(
     }
     val tokusatsuSection = remember(distinctMovies) {
         distinctMovies.filter { m ->
-            m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", ignoreCase = true) }
+            val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", ignoreCase = true) }
+            val hasTokuGenre = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", ignoreCase = true) }
+            val titleLower = m.title.lowercase()
+            val isExplicitTokuTitle = titleLower.contains("kamen rider") ||
+                titleLower.contains("ultraman") ||
+                titleLower.contains("super sentai") ||
+                titleLower.contains("sentai") ||
+                titleLower.contains("garo") ||
+                titleLower.contains("godzilla") ||
+                titleLower.contains("gridman") ||
+                titleLower.contains("metal hero") ||
+                titleLower.contains("power rangers")
+            (hasTokuGenre && !isAnime) || isExplicitTokuTitle
         }.take(12)
     }
 
@@ -1335,17 +1360,26 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
                 ) {
                     Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Watchlist" else "Simpan ke Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(16.dp))
                 }
+                val isNewRelease = movie.status.contains("NEW", ignoreCase = true) ||
+                    movie.status.contains("Ongoing", ignoreCase = true) ||
+                    movie.year >= 2025
+                val badgeLabel = when {
+                    isNewRelease -> "NEW"
+                    movie.status.contains("Sub Indo", ignoreCase = true) -> "Sub Indo"
+                    movie.imdb in 8.0..9.9 -> "★ ${String.format(java.util.Locale.US, "%.1f", movie.imdb)}"
+                    movie.hasPlayableStream -> "HD"
+                    else -> "INFO"
+                }
+                val badgeColor = when {
+                    isNewRelease -> Color(0xFFF02D2C)
+                    movie.hasPlayableStream -> HimeEveAccent
+                    else -> Color(0xFF334155).copy(alpha = 0.88f)
+                }
                 Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                    color = if (movie.hasPlayableStream) HimeEveAccent else Color(0xFF334155).copy(alpha = 0.88f),
+                    color = badgeColor,
                     shape = RoundedCornerShape(6.dp)
                 ) {
-                    val badgeLabel = when {
-                        movie.status.contains("Sub Indo", ignoreCase = true) -> "Sub Indo"
-                        movie.imdb in 8.0..9.9 -> "★ ${String.format(java.util.Locale.US, "%.1f", movie.imdb)}"
-                        movie.hasPlayableStream -> "HD"
-                        else -> "INFO"
-                    }
                     Text(
                         badgeLabel,
                         color = Color.White,

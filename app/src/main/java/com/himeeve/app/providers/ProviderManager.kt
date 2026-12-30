@@ -101,10 +101,9 @@ object ProviderManager {
 
     private val registeredAdapters: List<ProviderAdapter> = listOf(
         CuratedCatalogAdapter,
-        LocScreeningRoomAdapter,
-        WikimediaCommonsAdapter,
         IptvOrgAdapter,
         CustomJsonProviderAdapter,
+        OploverzAdapter,
         SamehadakuAdapter,
         AnoboyAdapter,
         BackendCatalogAdapter,
@@ -114,7 +113,6 @@ object ProviderManager {
         NimegamiWinbuAdapter,
         PlutoVodAdapter,
         DailymotionAdapter,
-        PeerTubeFederatedAdapter,
         DonghubAnimekompiAdapter
     )
 
@@ -208,18 +206,11 @@ object ProviderManager {
             })
             // Fast centralized Cloudflare Worker catalog
             add(SearchTask("backend_catalog", 2_500L) { BackendCatalogAdapter.search(clean) })
-            // Open / VOD / Federated adapters
-            add(SearchTask("open_video", 2_500L) {
-                val needle = clean.lowercase()
-                openVideo.fetchBlenderOpenMovies(25).filter {
-                    it.title.lowercase().contains(needle) ||
-                        it.description.lowercase().contains(needle) ||
-                        needle == "blender" || needle == "anime" || needle == "animasi"
-                }
-            })
+            // Oploverz (1,000+ series index + direct filedon/blogger MP4)
+            add(SearchTask("oploverz", 3_000L) { OploverzAdapter.search(clean) })
+            // VOD & Tokusatsu adapters
             add(SearchTask("pluto_vod", 3_000L) { PlutoVodAdapter.search(clean) })
             add(SearchTask("dailymotion", 3_000L) { DailymotionAdapter.search(clean) })
-            add(SearchTask("peertube_federated", 2_800L) { PeerTubeFederatedAdapter.search(clean) })
             add(SearchTask("vidprime", 3_000L) { VidPrimeAdapter.search(clean) })
             // Anime / Donghua / Sub-Indo adapters
             add(SearchTask("aniraku", 3_200L) { AnirakuAdapter.search(clean) })
@@ -228,25 +219,6 @@ object ProviderManager {
             add(SearchTask("donghua", 3_000L) { DonghuaAdapter.search(clean) })
             add(SearchTask("nimegami_winbu", 3_000L) { NimegamiWinbuAdapter.search(clean) })
             add(SearchTask("anoboy_api", 3_000L) { AnoboyAdapter.search(clean) })
-            // Archive-free public domain adapters
-            add(SearchTask("loc_screening_room", 2_800L) {
-                LocScreeningRoomAdapter.search(
-                    ProviderConfig(displayName = "LOC", value = "loc", type = "film", sourceType = "loc_screening_room"),
-                    clean
-                )
-            })
-            add(SearchTask("wikimedia_commons", 2_800L) {
-                WikimediaCommonsAdapter.search(
-                    ProviderConfig(
-                        displayName = "Wikimedia",
-                        value = "wikimedia",
-                        type = "film",
-                        sourceType = "wikimedia_commons",
-                        query = "Category:Videos_of_films_in_the_public_domain"
-                    ),
-                    clean
-                )
-            })
             ProviderRegistry.getCachedBySourceType("custom_json").forEach { cfg ->
                 add(SearchTask("custom_json_${cfg.value}", 2_800L) { CustomJsonProviderAdapter.search(cfg, clean) })
             }

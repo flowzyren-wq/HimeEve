@@ -55,22 +55,52 @@ object StreamingContentFilter {
             "\\bnasa\\b",
             "voyager:\\s*",
             "\\bspacex\\b",
-            "\\barchive\\.org\\b"
+            "\\barchive\\.org\\b",
+            "\\bsintel\\b",
+            "\\bcharge\\b",
+            "\\bsingularity\\b",
+            "tears\\s+of\\s+steel",
+            "why\\s+godot",
+            "stylized\\s+speed\\s+lines",
+            "blender\\s+studio",
+            "geometry\\s+nodes",
+            "big\\s+buck\\s+bunny",
+            "elephants\\s+dream",
+            "cosmos\\s+laundromat",
+            "sprite\\s+fright",
+            "coffee\\s+run",
+            "unsur\\s+indonesia",
+            "lightning\\s+talks",
+            "suzanne\\s+awards"
         ).joinToString("|"),
         option = RegexOption.IGNORE_CASE
+    )
+
+    private val BLOCKED_HOST_TOKENS = listOf(
+        "archive.org",
+        "video.blender.org",
+        "commons.wikimedia.org",
+        "loc.gov"
     )
 
     fun isValidStreamingEntry(title: String, description: String = ""): Boolean {
         val cleanTitle = title.trim()
         if (cleanTitle.length < 2) return false
         if (BLOCKED_TITLE_REGEX.containsMatchIn(cleanTitle)) return false
-        if (description.isNotBlank() && description.contains("archive.org", ignoreCase = true)) return false
+        if (description.isNotBlank() && (
+                description.contains("archive.org", ignoreCase = true) ||
+                    description.contains("blender studio", ignoreCase = true) ||
+                    description.contains("godot", ignoreCase = true)
+                )
+        ) return false
         return true
     }
 
     fun isValidStreamingMovie(movie: Movie): Boolean {
         if (!isValidStreamingEntry(movie.title, movie.description)) return false
         if (!movie.hasPlayableStream) return false
+        val urls = movie.sources.orEmpty().map { it.url.lowercase() }
+        if (urls.any { u -> BLOCKED_HOST_TOKENS.any { u.contains(it) } }) return false
         return movie.sources.orEmpty().any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
     }
 }

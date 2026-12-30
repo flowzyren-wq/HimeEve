@@ -437,34 +437,96 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
     private suspend fun resolveOtakudesuEpisode(epId: String): List<Source> = runCatching {
         val raw = executeRequestFast("$OTAKU_BASE/episode/$epId")
         val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
-        val dlObj = data.optJSONObject("downloadUrl") ?: return@runCatching emptyList()
-        val qualities = dlObj.optJSONArray("qualities") ?: return@runCatching emptyList()
-        val candidates = mutableListOf<Pair<String, String>>()
-        for (qIdx in 0 until qualities.length()) {
-            val qObj = qualities.optJSONObject(qIdx) ?: continue
-            val qLabel = qObj.optString("title", "720p").trim()
-            val urls = qObj.optJSONArray("urls") ?: continue
-            for (uIdx in 0 until urls.length()) {
-                val uObj = urls.optJSONObject(uIdx) ?: continue
-                val titleLower = uObj.optString("title", "").lowercase()
-                val rawHref = uObj.optString("url", "").trim()
-                if (!titleLower.contains("pdrain") && !titleLower.contains("pixeldrain")) continue
-                if (rawHref.isNotBlank()) candidates.add(qLabel to rawHref)
+
+        val dlCandidates = mutableListOf<Pair<String, String>>()
+        val dlObj = data.optJSONObject("downloadUrl")
+        val qualities = dlObj?.optJSONArray("qualities")
+        if (qualities != null) {
+            for (qIdx in 0 until qualities.length()) {
+                val qObj = qualities.optJSONObject(qIdx) ?: continue
+                val qLabel = qObj.optString("title", "720p").trim()
+                val urls = qObj.optJSONArray("urls") ?: continue
+                for (uIdx in 0 until urls.length()) {
+                    val uObj = urls.optJSONObject(uIdx) ?: continue
+                    val titleLower = uObj.optString("title", "").lowercase()
+                    val rawHref = uObj.optString("url", "").trim()
+                    if (!titleLower.contains("pdrain") && !titleLower.contains("pixeldrain")) continue
+                    if (rawHref.isNotBlank()) dlCandidates.add(qLabel to rawHref)
+                }
             }
         }
+
+        val streamEmbedCandidates = mutableListOf<Pair<String, String>>()
+        val defaultStreamUrl = data.optString("defaultStreamingUrl", "").trim()
+        if (defaultStreamUrl.startsWith("http", ignoreCase = true)) {
+            streamEmbedCandidates.add("HD" to defaultStreamUrl)
+        }
+        val srvQualities = data.optJSONObject("server")?.optJSONArray("qualities")
+        if (srvQualities != null) {
+            for (qIdx in srvQualities.length() - 1 downTo 0) {
+                val qObj = srvQualities.optJSONObject(qIdx) ?: continue
+                val qLabel = qObj.optString("title", "720p").trim()
+                val srvList = qObj.optJSONArray("serverList") ?: continue
+                for (sIdx in 0 until srvList.length()) {
+                    val sObj = srvList.optJSONObject(sIdx) ?: continue
+                    val sTitle = sObj.optString("title", "").lowercase()
+                    val sId = sObj.optString("serverId", "").trim()
+                    if (sId.isNotBlank() && (sTitle.contains("otakuwatch") || sTitle.contains("desu") || sTitle.contains("blogger"))) {
+                        streamEmbedCandidates.add(qLabel to "$OTAKU_BASE/server/$sId")
+                        break
+                    }
+                }
+                if (streamEmbedCandidates.size >= 3) break
+            }
+        }
+
         coroutineScope {
-            candidates.take(3).mapIndexed { idx, (qLabel, rawHref) ->
+            val pixeldrainJobs = dlCandidates.take(2).mapIndexed { idx, (qLabel, rawHref) ->
                 async {
-                    withTimeoutOrNull(2_500L) {
+                    withTimeoutOrNull(2_800L) {
                         val direct = resolvePixeldrainApiUrl(rawHref) ?: return@withTimeoutOrNull null
                         if (SeasonsRepository.isDirectPlayableVideoUrl(direct) && checkReachable(direct)) {
                             Source(idx + 1, "Aniraku Pixeldrain $qLabel", "mp4", direct)
                         } else null
                     }
                 }
-            }.awaitAll().filterNotNull()
+            }
+            val desuJobs = streamEmbedCandidates.take(3).mapIndexed { idx, (qLabel, embedOrApiUrl) ->
+                async {
+                    withTimeoutOrNull(3_200L) {
+                        val embedUrl = if (embedOrApiUrl.contains("/anime/server/")) {
+                            val srvJson = runCatching { executeRequestFast(embedOrApiUrl) }.getOrNull() ?: return@withTimeoutOrNull null
+                            JSONObject(srvJson).optJSONObject("data")?.optString("url", "")?.trim().orEmpty()
+                        } else embedOrApiUrl
+                        if (!embedUrl.startsWith("http", ignoreCase = true)) return@withTimeoutOrNull null
+                        val direct = resolveDesustreamVideoUrl(embedUrl) ?: return@withTimeoutOrNull null
+                        if (SeasonsRepository.isDirectPlayableVideoUrl(direct)) {
+                            Source(10 + idx, "Aniraku Stream $qLabel", "mp4", direct)
+                        } else null
+                    }
+                }
+            }
+            (desuJobs.awaitAll() + pixeldrainJobs.awaitAll()).filterNotNull().distinctBy { it.url }
         }
     }.getOrDefault(emptyList())
+
+    private fun resolveDesustreamVideoUrl(embedUrl: String): String? = runCatching {
+        val req = Request.Builder()
+            .url(embedUrl)
+            .header("User-Agent", com.himeeve.app.network.HimeEveHttpClient.BROWSER_USER_AGENT)
+            .header("Referer", "https://otakudesu.cloud/")
+            .build()
+        fastClient.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) return@runCatching null
+            val html = res.body?.string().orEmpty()
+                .replace("&amp;", "&")
+                .replace("\\u003d", "=")
+                .replace("\\u0026", "&")
+                .replace("\\/", "/")
+            Regex("""https?://[^\s"'<>]+?(?:googlevideo\.com/videoplayback|\.mp4|\.m3u8)[^\s"'<>]*""")
+                .find(html)?.value
+        }
+    }.getOrNull()
 
     private suspend fun resolveAnimeGGEpisode(epPath: String): List<Source> = runCatching {
         val html = executeAnimeGGGet("$ANIMEGG_BASE$epPath")
