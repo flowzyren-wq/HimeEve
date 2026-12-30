@@ -47,7 +47,7 @@ class HimeEveApplication : Application(), ImageLoaderFactory {
                     .maxSizeBytes(256L * 1024L * 1024L)
                     .build()
             }
-            .crossfade(140)
+            .crossfade(180)
             .build()
     }
 }

@@ -1,6 +1,11 @@
 package com.himeeve.app.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,6 +125,34 @@ fun navigation(manifestSyncEpoch: Int = 0) {
         NavHost(
             navController = navController,
             startDestination = "Splash",
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    initialOffset = { (it * 0.07f).toInt() }
+                ) + fadeIn(animationSpec = tween(200))
+            },
+            exitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    targetOffset = { (it * 0.05f).toInt() }
+                ) + fadeOut(animationSpec = tween(180))
+            },
+            popEnterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    initialOffset = { (it * 0.05f).toInt() }
+                ) + fadeIn(animationSpec = tween(200))
+            },
+            popExitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    targetOffset = { (it * 0.07f).toInt() }
+                ) + fadeOut(animationSpec = tween(180))
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (isPlayerRoute) Modifier else Modifier.padding(innerPadding))

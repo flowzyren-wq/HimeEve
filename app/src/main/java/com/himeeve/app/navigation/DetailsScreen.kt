@@ -6,9 +6,15 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -603,9 +609,10 @@ fun DetailsScreen(
                     Box(
                         modifier = Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.58f),
-                                0.5f to Color.Black.copy(alpha = 0.42f),
-                                1f to Color.Black.copy(alpha = 0.78f)
+                                0f to Color.Black.copy(alpha = 0.56f),
+                                0.65f to Color.Black.copy(alpha = 0.36f),
+                                0.90f to Color.Black.copy(alpha = 0.72f),
+                                1f to HimeEveBackground.copy(alpha = 0.92f)
                             )
                         )
                     )
@@ -836,37 +843,95 @@ fun DetailsScreen(
                     }
                 }
 
-                // 4. Symmetric 3-Column Action Row: Unduh · Koleksi Saya · Bagikan
+                // 4. Prominent Primary CTA + 3-Column Action Row: Unduh · Koleksi Saya · Bagikan
                 item(key = "loklok_action_row") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
+                    val haptic = LocalHapticFeedback.current
+                    var koleksiPulse by remember { mutableStateOf(false) }
+                    val koleksiScale by animateFloatAsState(
+                        targetValue = if (koleksiPulse) 1.22f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                        finishedListener = { koleksiPulse = false },
+                        label = "detail-koleksi-bounce"
+                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        LokLokActionButton(
-                            icon = Icons.Rounded.Download,
-                            label = "Unduh",
-                            enabled = primarySources.isNotEmpty(),
-                            onClick = { downloadSources(primaryPlayTitle, primarySources, currentMovie.cover.ifBlank { currentMovie.image }) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        LokLokActionButton(
-                            icon = if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                            label = if (isInWatchlist) "Tersimpan" else "Koleksi Saya",
-                            tint = if (isInWatchlist) HimeEveAccent else HimeEveInk,
-                            onClick = {
-                                movieViewModel.toggleWatchlist(context, currentMovie)
-                                refreshCollections()
-                                showCollectionDialog = true
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        LokLokActionButton(
-                            icon = Icons.Rounded.Share,
-                            label = "Bagikan",
-                            onClick = { showShareCardDialog = true },
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(
+                                onClick = { playSources(primaryPlayTitle, primarySources, primaryEpisodeTracking) },
+                                enabled = !isLoadingTopPlayer && primarySources.isNotEmpty(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = HimeEveAccent,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (isSeries && firstPlayableEpisode != null) "Tonton ${firstPlayableEpisode.title}" else "Tonton Sekarang",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (primarySources.size > 1) {
+                                OutlinedButton(
+                                    onClick = {
+                                        pendingTitle = primaryPlayTitle
+                                        pendingSources = primarySources
+                                        pendingEpisodeTracking = primaryEpisodeTracking
+                                        showQualityDialog = true
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, HimeEveLine),
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Tune, contentDescription = "Pilih Server", tint = HimeEveInk, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Server", color = HimeEveInk, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LokLokActionButton(
+                                icon = Icons.Rounded.Download,
+                                label = "Unduh",
+                                enabled = primarySources.isNotEmpty(),
+                                onClick = { downloadSources(primaryPlayTitle, primarySources, currentMovie.cover.ifBlank { currentMovie.image }) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            LokLokActionButton(
+                                icon = if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                label = if (isInWatchlist) "Tersimpan" else "Koleksi Saya",
+                                tint = if (isInWatchlist) HimeEveAccent else HimeEveInk,
+                                onClick = {
+                                    koleksiPulse = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    movieViewModel.toggleWatchlist(context, currentMovie)
+                                    refreshCollections()
+                                    showCollectionDialog = true
+                                },
+                                modifier = Modifier.weight(1f).graphicsLayer { scaleX = koleksiScale; scaleY = koleksiScale }
+                            )
+                            LokLokActionButton(
+                                icon = Icons.Rounded.Share,
+                                label = "Bagikan",
+                                onClick = { showShareCardDialog = true },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 
@@ -934,11 +999,49 @@ fun DetailsScreen(
                                     }
                                 }
                                 currentSeason != null && currentSeason.episodes.isNotEmpty() -> {
+                                    val totalEps = currentSeason.episodes.size
+                                    val pageSize = 24
+                                    val rangeCount = (totalEps + pageSize - 1) / pageSize
+                                    var selectedRangeIndex by remember(currentSeason.id, totalEps) {
+                                        mutableIntStateOf(0)
+                                    }
+                                    val safeRangeIndex = selectedRangeIndex.coerceIn(0, (rangeCount - 1).coerceAtLeast(0))
+                                    val rangeStart = safeRangeIndex * pageSize
+                                    val visibleEpisodes = currentSeason.episodes.drop(rangeStart).take(pageSize)
+
+                                    if (rangeCount > 1) {
+                                        LazyRow(
+                                            contentPadding = PaddingValues(horizontal = 18.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            items(rangeCount, key = { "ep_range_$it" }) { rIdx ->
+                                                val startNum = rIdx * pageSize + 1
+                                                val endNum = ((rIdx + 1) * pageSize).coerceAtMost(totalEps)
+                                                val active = rIdx == safeRangeIndex
+                                                Surface(
+                                                    onClick = { selectedRangeIndex = rIdx },
+                                                    shape = RoundedCornerShape(50),
+                                                    color = if (active) HimeEveAccent else HimeEveSurface,
+                                                    border = BorderStroke(1.dp, if (active) HimeEveAccent else HimeEveLine)
+                                                ) {
+                                                    Text(
+                                                        "$startNum–$endNum",
+                                                        color = if (active) Color.White else HimeEveMuted,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     LazyRow(
                                         contentPadding = PaddingValues(horizontal = 18.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        itemsIndexed(currentSeason.episodes, key = { idx, ep -> "${ep.id}_$idx" }) { index, ep ->
+                                        itemsIndexed(visibleEpisodes, key = { idx, ep -> "${ep.id}_${rangeStart + idx}" }) { localIndex, ep ->
+                                            val index = rangeStart + localIndex
                                             val tracking = EpisodeTrackerManager.trackingFor(
                                                 seriesId = id,
                                                 seriesTitle = currentMovie.title,

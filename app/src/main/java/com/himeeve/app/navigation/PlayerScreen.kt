@@ -17,8 +17,10 @@ import kotlin.OptIn
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -273,7 +275,18 @@ fun PlayerScreen(
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var gestureHudText by remember { mutableStateOf<String?>(null) }
     var gestureHudNonce by remember { mutableIntStateOf(0) }
+    var doubleTapSeekSide by remember { mutableIntStateOf(0) } // -1 = left, 1 = right
+    var doubleTapSeekSec by remember { mutableIntStateOf(0) }
+    var doubleTapSeekNonce by remember { mutableIntStateOf(0) }
     var autoFallbackNotice by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(doubleTapSeekNonce) {
+        if (doubleTapSeekNonce > 0) {
+            kotlinx.coroutines.delay(520)
+            doubleTapSeekSide = 0
+            doubleTapSeekSec = 0
+        }
+    }
 
     var episodeTracking by remember(episodeTrackingJson) {
         mutableStateOf(EpisodeTrackingLaunch.fromJson(episodeTrackingJson))
@@ -1063,14 +1076,18 @@ fun PlayerScreen(
                                 val nextPos = (exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
                                 exoPlayer.seekTo(nextPos)
                                 currentPosition = nextPos
-                                showHud("« 10 dtk")
+                                doubleTapSeekSec = if (doubleTapSeekSide == -1) doubleTapSeekSec + 10 else 10
+                                doubleTapSeekSide = -1
+                                doubleTapSeekNonce++
                             }
                             offset.x > width * 0.65f -> {
                                 val maxDur = exoPlayer.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
                                 val nextPos = (exoPlayer.currentPosition + 10_000L).coerceAtMost(maxDur)
                                 exoPlayer.seekTo(nextPos)
                                 currentPosition = nextPos
-                                showHud("10 dtk »")
+                                doubleTapSeekSec = if (doubleTapSeekSide == 1) doubleTapSeekSec + 10 else 10
+                                doubleTapSeekSide = 1
+                                doubleTapSeekNonce++
                             }
                             else -> {
                                 if (exoPlayer.isPlaying) {
@@ -1228,6 +1245,41 @@ fun PlayerScreen(
                 ) {
                     Icon(Icons.Rounded.FastForward, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(16.dp))
                     Text("2.0× Mempercepat", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = doubleTapSeekSide != 0,
+            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(220)),
+            exit = fadeOut(tween(200)),
+            modifier = Modifier
+                .align(if (doubleTapSeekSide < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                .padding(horizontal = 42.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = Color.Black.copy(alpha = 0.56f),
+                modifier = Modifier.size(92.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        if (doubleTapSeekSide < 0) Icons.Rounded.FastRewind else Icons.Rounded.FastForward,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (doubleTapSeekSide < 0) "-${doubleTapSeekSec} dtk" else "+${doubleTapSeekSec} dtk",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

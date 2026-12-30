@@ -4,13 +4,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlin.math.abs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -148,6 +156,26 @@ fun homescreen(
             .take(6)
     }
     val pagerState = rememberPagerState(pageCount = { featuredPicks.size.coerceAtLeast(1) })
+    LaunchedEffect(pagerState, featuredPicks.size) {
+        if (featuredPicks.size > 1) {
+            while (true) {
+                kotlinx.coroutines.delay(5_000L)
+                if (!pagerState.isScrollInProgress) {
+                    val nextPage = (pagerState.currentPage + 1) % featuredPicks.size
+                    runCatching { pagerState.animateScrollToPage(nextPage) }
+                }
+            }
+        }
+    }
+
+    val top10Ranking = remember(distinctMovies) {
+        distinctMovies
+            .sortedWith(
+                compareByDescending<Movie> { it.imdb }
+                    .thenByDescending { it.year }
+            )
+            .take(10)
+    }
 
     val recommendationCandidates = remember(
         state.recommendationPool,
@@ -209,12 +237,18 @@ fun homescreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
+        AnimatedContent(
+            targetState = Triple(state.contentType, state.selectedGenreId, state.filterType),
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+            label = "home-category-crossfade",
+            modifier = Modifier.fillMaxSize().padding(innerPadding)
+        ) { _ ->
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
             item(key = "top_controls_strip") {
                 val quickCats = listOf(0 to "Semua", 101 to "Anime", 103 to "Film", 102 to "Tokusatsu")
                 LazyRow(
@@ -345,13 +379,28 @@ fun homescreen(
                                 pageSpacing = 12.dp,
                                 key = { page -> featuredPicks.getOrNull(page)?.let { "${it.type}_${it.id}" } ?: page }
                             ) { page ->
+                                val pageOffset = abs(
+                                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                ).coerceIn(0f, 1f)
+                                val scale = 1f - 0.045f * pageOffset
+                                val cardAlpha = 1f - 0.16f * pageOffset
                                 featuredPicks.getOrNull(page)?.let { movie ->
-                                    FeaturedMovieCard(
-                                        movie = movie,
-                                        isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
-                                        onOpen = { openDetails(navController, movie.type, movie.id) },
-                                        onWatchlist = { movieViewModel.toggleWatchlist(context, movie) }
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                scaleX = scale
+                                                scaleY = scale
+                                                alpha = cardAlpha
+                                            }
+                                    ) {
+                                        FeaturedMovieCard(
+                                            movie = movie,
+                                            isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
+                                            onOpen = { openDetails(navController, movie.type, movie.id) },
+                                            onWatchlist = { movieViewModel.toggleWatchlist(context, movie) }
+                                        )
+                                    }
                                 }
                             }
                             if (featuredPicks.size > 1) {
@@ -362,10 +411,15 @@ fun homescreen(
                                 ) {
                                     repeat(featuredPicks.size) { index ->
                                         val selected = pagerState.currentPage == index
+                                        val dotWidth by animateDpAsState(
+                                            targetValue = if (selected) 20.dp else 6.dp,
+                                            animationSpec = tween(220),
+                                            label = "hero-dot-width"
+                                        )
                                         Box(
                                             Modifier
                                                 .padding(horizontal = 3.dp)
-                                                .size(width = if (selected) 19.dp else 6.dp, height = 6.dp)
+                                                .size(width = dotWidth, height = 6.dp)
                                                 .clip(CircleShape)
                                                 .background(if (selected) HimeEveAccent else HimeEveLine)
                                         )
@@ -373,6 +427,32 @@ fun homescreen(
                                 }
                             }
                         }
+                    }
+                }
+
+                item(key = "quick_access_strip") {
+                    QuickAccessStrip(
+                        onSelectTrending = { movieViewModel.onCatalogFiltersChanged(FilterType.BY_IMDB, 0) },
+                        onSelectNew = { movieViewModel.onCatalogFiltersChanged(FilterType.BY_YEAR, 0) },
+                        onSelectAnime = {
+                            movieViewModel.onContentTypeChanged(ContentType.SERIES)
+                            movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 101)
+                        },
+                        onSelectTokusatsu = { movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 102) },
+                        onSelectFilm = {
+                            movieViewModel.onContentTypeChanged(ContentType.MOVIES)
+                            movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 103)
+                        }
+                    )
+                }
+
+                if (top10Ranking.isNotEmpty()) {
+                    item(key = "top_10_ranking") {
+                        Top10RankingSection(
+                            movies = top10Ranking,
+                            navController = navController,
+                            movieViewModel = movieViewModel
+                        )
                     }
                 }
 
@@ -577,6 +657,7 @@ fun homescreen(
                     )
                 }
             }
+        }
         }
     }
 
@@ -956,16 +1037,34 @@ private fun FeaturedMovieCard(
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                 )
             }
+            val haptic = LocalHapticFeedback.current
+            var bookmarkPulse by remember { mutableStateOf(false) }
+            val bookmarkScale by animateFloatAsState(
+                targetValue = if (bookmarkPulse) 1.22f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                finishedListener = { bookmarkPulse = false },
+                label = "hero-bookmark-bounce"
+            )
             Surface(
                 modifier = Modifier.align(Alignment.TopStart).padding(15.dp),
                 color = HimeEveAccent,
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("HIMEEVE PICK", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                val badge = if (movie.status.contains("Sub Indo", ignoreCase = true)) "SUB INDO · HD" else "HIMEEVE PICK · HD"
+                Text(badge, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
             }
             IconButton(
-                onClick = onWatchlist,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.40f))
+                onClick = {
+                    bookmarkPulse = true
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onWatchlist()
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .graphicsLayer { scaleX = bookmarkScale; scaleY = bookmarkScale }
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.40f))
             ) {
                 Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Remove from Watchlist" else "Add to Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White)
             }
@@ -974,7 +1073,12 @@ private fun FeaturedMovieCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(if (movie.type == "serie") "SERIAL" else "FILM PILIHAN", color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text(if (movie.type == "serie") "SERIAL" else "FILM PILIHAN", color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    movie.genres.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { gName ->
+                        Surface(color = Color.White.copy(alpha = 0.16f), shape = RoundedCornerShape(6.dp)) {
+                            Text(gName, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                        }
+                    }
                     if (movie.imdb > 0.0) {
                         Icon(Icons.Rounded.Star, contentDescription = null, tint = HimeEveRating, modifier = Modifier.size(13.dp))
                         Text(String.format("%.1f", movie.imdb), color = Color.White, style = MaterialTheme.typography.labelMedium)
@@ -982,16 +1086,40 @@ private fun FeaturedMovieCard(
                     if (movie.year > 0) Text("· ${movie.year}", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium)
                 }
                 Text(movie.title, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(movie.description.ifBlank { "Tontonan pilihan terverifikasi di HimeEve." }, color = Color.White.copy(alpha = 0.84f), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Button(
-                    onClick = onOpen,
-                    colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Tonton", fontWeight = FontWeight.Bold)
+                Text(movie.description.ifBlank { "Tontonan pilihan terverifikasi di HimeEve." }, color = Color.White.copy(alpha = 0.84f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = onOpen,
+                        colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 9.dp)
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Tonton", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            bookmarkPulse = true
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onWatchlist()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.52f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.Black.copy(alpha = 0.28f),
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Icon(
+                            if (isInWatchlist) Icons.Rounded.Check else Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isInWatchlist) "Tersimpan" else "Koleksi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -1114,55 +1242,82 @@ private fun MovieSection(
 
 @Composable
 private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> Unit, onWatchlist: () -> Unit, modifier: Modifier = Modifier) {
+    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.975f else 1f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow), label = "poster-scale")
+    var bookmarkPulse by remember { mutableStateOf(false) }
+    val bookmarkScale by animateFloatAsState(
+        targetValue = if (bookmarkPulse) 1.24f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        finishedListener = { bookmarkPulse = false },
+        label = "card-bookmark-bounce"
+    )
     Column(
         modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = interactionSource, indication = null, onClick = onOpen)
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(HimeEveSurfaceSoft)
+        Surface(
+            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+            shape = RoundedCornerShape(12.dp),
+            color = HimeEveSurfaceSoft,
+            shadowElevation = 2.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine)
         ) {
-            com.himeeve.app.ui.components.HimeEvePoster(
-                title = movie.title,
-                posterUrl = movie.image.ifEmpty { movie.cover },
-                year = movie.year,
-                category = movie.genres.firstOrNull()?.title.orEmpty(),
-                type = movie.type,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop
-            )
-            IconButton(
-                onClick = onWatchlist,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.44f))
-            ) {
-                Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Watchlist" else "Simpan ke Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(16.dp))
-            }
-            Surface(
-                modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                color = if (movie.hasPlayableStream) HimeEveAccent else Color(0xFF334155).copy(alpha = 0.88f),
-                shape = RoundedCornerShape(6.dp)
-            ) {
-                val badgeLabel = when {
-                    movie.status?.contains("Sub Indo", ignoreCase = true) == true -> "Sub Indo"
-                    movie.hasPlayableStream -> "HD"
-                    else -> "INFO"
-                }
-                Text(
-                    badgeLabel,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            Box(Modifier.fillMaxSize()) {
+                com.himeeve.app.ui.components.HimeEvePoster(
+                    title = movie.title,
+                    posterUrl = movie.image.ifEmpty { movie.cover },
+                    year = movie.year,
+                    category = movie.genres.firstOrNull()?.title.orEmpty(),
+                    type = movie.type,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
                 )
-            }
-            if (movie.type == "serie") {
-                Surface(modifier = Modifier.align(Alignment.BottomStart).padding(6.dp), color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(6.dp)) {
-                    Text("SERIAL", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                IconButton(
+                    onClick = {
+                        bookmarkPulse = true
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onWatchlist()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(32.dp)
+                        .graphicsLayer { scaleX = bookmarkScale; scaleY = bookmarkScale }
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.44f))
+                ) {
+                    Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Watchlist" else "Simpan ke Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(16.dp))
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    color = if (movie.hasPlayableStream) HimeEveAccent else Color(0xFF334155).copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    val badgeLabel = when {
+                        movie.status.contains("Sub Indo", ignoreCase = true) -> "Sub Indo"
+                        movie.imdb in 8.0..9.9 -> "★ ${String.format("%.1f", movie.imdb)}"
+                        movie.hasPlayableStream -> "HD"
+                        else -> "INFO"
+                    }
+                    Text(
+                        badgeLabel,
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                if (movie.type == "serie") {
+                    Surface(modifier = Modifier.align(Alignment.BottomStart).padding(6.dp), color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(6.dp)) {
+                        Text(
+                            if (movie.episodeCount > 0) "Ep ${movie.episodeCount}" else "SERIAL",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1175,17 +1330,23 @@ private fun MoviePosterCard(movie: Movie, isInWatchlist: Boolean, onOpen: () -> 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp)
         )
-        Row(modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(top = 3.dp, start = 2.dp, end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
             if (movie.imdb > 0.0) {
-                Icon(Icons.Rounded.Star, contentDescription = "IMDb rating", tint = HimeEveRating, modifier = Modifier.size(12.dp))
-                Spacer(Modifier.width(3.dp))
-                Text(String.format("%.1f", movie.imdb), style = MaterialTheme.typography.labelSmall, color = HimeEveMuted)
-                Spacer(Modifier.width(7.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Star, contentDescription = "IMDb rating", tint = HimeEveRating, modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.width(2.dp))
+                    Text(String.format("%.1f", movie.imdb), style = MaterialTheme.typography.labelSmall, color = HimeEveMuted)
+                }
             }
-            if (movie.year > 0) Text(movie.year.toString(), style = MaterialTheme.typography.labelSmall, color = HimeEveMuted)
-            movie.duration?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.width(7.dp))
-                Text(it, style = MaterialTheme.typography.labelSmall, color = HimeEveMuted, maxLines = 1)
+            if (movie.year > 0) {
+                Text(movie.year.toString(), style = MaterialTheme.typography.labelSmall, color = HimeEveMuted)
+            }
+            movie.genres.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { g ->
+                Text(g, style = MaterialTheme.typography.labelSmall, color = HimeEveMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1309,4 +1470,114 @@ private fun HomeEndFooter(
 
 fun openDetails(navController: NavController, type: String, id: Int) {
     navController.navigate("Details screen/$type/$id")
+}
+
+private data class QuickAccessItem(
+    val label: String,
+    val icon: ImageVector,
+    val tint: Color,
+    val bg: Color,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun QuickAccessStrip(
+    onSelectTrending: () -> Unit,
+    onSelectNew: () -> Unit,
+    onSelectAnime: () -> Unit,
+    onSelectTokusatsu: () -> Unit,
+    onSelectFilm: () -> Unit
+) {
+    val items = listOf(
+        QuickAccessItem("Trending", Icons.Rounded.LocalFireDepartment, Color(0xFFFE6F01), Color(0xFFFFF0E3), onSelectTrending),
+        QuickAccessItem("Rilis Baru", Icons.Rounded.NewReleases, Color(0xFF2563EB), Color(0xFFEFF6FF), onSelectNew),
+        QuickAccessItem("Anime", Icons.Rounded.AutoAwesome, Color(0xFFDB2777), Color(0xFFFDF2F8), onSelectAnime),
+        QuickAccessItem("Tokusatsu", Icons.Rounded.Bolt, Color(0xFF7C3AED), Color(0xFFF5F3FF), onSelectTokusatsu),
+        QuickAccessItem("Film", Icons.Rounded.Movie, Color(0xFF059669), Color(0xFFECFDF5), onSelectFilm)
+    )
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(items, key = { it.label }) { item ->
+            Surface(
+                onClick = item.onClick,
+                shape = RoundedCornerShape(14.dp),
+                color = HimeEveSurface,
+                shadowElevation = 1.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = item.bg,
+                        shape = RoundedCornerShape(9.dp),
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(item.icon, contentDescription = null, tint = item.tint, modifier = Modifier.size(17.dp))
+                        }
+                    }
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = HimeEveInk,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Top10RankingSection(
+    movies: List<Movie>,
+    navController: NavController,
+    movieViewModel: MovieViewModel
+) {
+    if (movies.isEmpty()) return
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Top 10 Hari Ini", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                Text("Paling banyak diminati lintas Anime, Film, dan Tokusatsu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+            }
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            itemsIndexed(movies.take(10), key = { idx, it -> "top10_${idx}_${it.type}_${it.id}" }) { index, movie ->
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    modifier = Modifier.width(178.dp)
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        fontSize = 46.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (index < 3) HimeEveAccent else HimeEveInk.copy(alpha = 0.24f),
+                        lineHeight = 46.sp,
+                        modifier = Modifier.padding(end = 2.dp, bottom = 26.dp)
+                    )
+                    MoviePosterCard(
+                        movie = movie,
+                        isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
+                        onOpen = { openDetails(navController, movie.type, movie.id) },
+                        onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
 }

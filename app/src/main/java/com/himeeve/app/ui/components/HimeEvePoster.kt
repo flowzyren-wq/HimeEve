@@ -123,7 +123,7 @@ fun HimeEvePoster(
                     .memoryCachePolicy(CachePolicy.ENABLED)
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .allowRgb565(true)
-                    .crossfade(140)
+                    .crossfade(180)
                     .build()
             }
             AsyncImage(

@@ -756,6 +756,7 @@ class MovieViewModel : ViewModel() {
     }
 }
 
+@androidx.compose.runtime.Immutable
 data class ScreenState(
     val contentType: ContentType = ContentType.MOVIES,
     val selectedGenreId: Int = 0,
