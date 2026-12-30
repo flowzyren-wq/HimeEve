@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.himeeve.app.navigation.DetailsScreen
 import com.himeeve.app.navigation.ProfileScreen
@@ -46,10 +48,10 @@ class HimeEveHeadlessUiTest {
                 HimeEveTheme {
                     resolvedBg = HimeEveBackground
                     val nav = rememberNavController()
-                    androidx.navigation.compose.NavHost(navController = nav, startDestination = "Splash") {
-                        androidx.navigation.compose.composable("Splash") { SplashScreen(nav) }
-                        androidx.navigation.compose.composable("Banner Screen") {}
-                        androidx.navigation.compose.composable("Home screen") {}
+                    NavHost(navController = nav, startDestination = "Splash") {
+                        composable("Splash") { SplashScreen(nav) }
+                        composable("Banner Screen") {}
+                        composable("Home screen") {}
                     }
                 }
             }
@@ -65,12 +67,12 @@ class HimeEveHeadlessUiTest {
         composeRule.setContent {
             HimeEveTheme {
                 val nav = rememberNavController()
-                androidx.navigation.compose.NavHost(navController = nav, startDestination = "Home screen") {
-                    androidx.navigation.compose.composable("Home screen") {
+                NavHost(navController = nav, startDestination = "Home screen") {
+                    composable("Home screen") {
                         homescreen(navController = nav, movieViewModel = vm)
                     }
-                    androidx.navigation.compose.composable("Search screen") {}
-                    androidx.navigation.compose.composable("Inbox screen") {}
+                    composable("Search screen") {}
+                    composable("Inbox screen") {}
                 }
             }
         }
@@ -92,8 +94,8 @@ class HimeEveHeadlessUiTest {
         composeRule.setContent {
             HimeEveTheme {
                 val nav = rememberNavController()
-                androidx.navigation.compose.NavHost(navController = nav, startDestination = "Search screen") {
-                    androidx.navigation.compose.composable("Search screen") {
+                NavHost(navController = nav, startDestination = "Search screen") {
+                    composable("Search screen") {
                         SearchScreen(navController = nav, movieViewModel = vm)
                     }
                 }
@@ -121,14 +123,14 @@ class HimeEveHeadlessUiTest {
         composeRule.setContent {
             HimeEveTheme {
                 val nav = rememberNavController()
-                androidx.navigation.compose.NavHost(navController = nav, startDestination = "Settings screen") {
-                    androidx.navigation.compose.composable("Settings screen") {
+                NavHost(navController = nav, startDestination = "Settings screen") {
+                    composable("Settings screen") {
                         SettingsScreen(navController = nav, movieViewModel = vm)
                     }
-                    androidx.navigation.compose.composable("Profile screen") {
+                    composable("Profile screen") {
                         ProfileScreen(navController = nav, movieViewModel = vm)
                     }
-                    androidx.navigation.compose.composable("Details screen") {
+                    composable("Details screen") {
                         DetailsScreen(navController = nav, type = "movie", id = 1, movieViewModel = vm, fallbackTitle = "Test Movie")
                     }
                 }
@@ -144,11 +146,11 @@ class HimeEveHeadlessUiTest {
         composeRule.setContent {
             HimeEveTheme {
                 val nav = rememberNavController()
-                androidx.navigation.compose.NavHost(navController = nav, startDestination = "Profile screen") {
-                    androidx.navigation.compose.composable("Profile screen") {
+                NavHost(navController = nav, startDestination = "Profile screen") {
+                    composable("Profile screen") {
                         ProfileScreen(navController = nav, movieViewModel = vm)
                     }
-                    androidx.navigation.compose.composable("Details screen") {
+                    composable("Details screen") {
                         DetailsScreen(navController = nav, type = "movie", id = 1, movieViewModel = vm, fallbackTitle = "Test Movie")
                     }
                 }
