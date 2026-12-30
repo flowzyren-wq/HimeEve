@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -19,14 +20,11 @@ class HimeEveE2EInstrumentationTest {
     fun coldStartToHomeAndNavigationSmokeTest() {
         composeRule.waitUntil(timeoutMillis = 15_000L) {
             composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Mulai Nonton").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Lewati").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("Mulai menjelajah").fetchSemanticsNodes().isNotEmpty()
         }
 
-        if (composeRule.onAllNodesWithText("Lewati").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Lewati").performClick()
-        } else if (composeRule.onAllNodesWithText("Mulai Nonton").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Mulai Nonton").performClick()
+        if (composeRule.onAllNodesWithText("Mulai menjelajah").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("Mulai menjelajah").performClick()
         }
 
         composeRule.waitUntil(timeoutMillis = 10_000L) {
@@ -44,7 +42,7 @@ class HimeEveE2EInstrumentationTest {
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Pengaturan").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Pengaturan").performClick()
+        composeRule.onNodeWithText("Pengaturan").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Pengaturan").fetchSemanticsNodes().isNotEmpty()
         }
