@@ -1,5 +1,6 @@
 package com.himeeve.app.providers
 
+import com.himeeve.app.HimeEveApplication
 import com.himeeve.app.downloads.HimeEveDownloadManager
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Source
@@ -12,6 +13,9 @@ import okhttp3.Request
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.util.Locale
 
 /**
@@ -20,6 +24,8 @@ import java.util.Locale
  * Exercises real end-to-end resolution across Anime, Film, and Tokusatsu providers:
  * catalog -> detail/episodes -> final stream URL -> ExoPlayer-parity HTTP GET Range probe.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = HimeEveApplication::class)
 class LiveStreamVerificationTest {
 
     private data class ProbeResult(
@@ -78,11 +84,15 @@ class LiveStreamVerificationTest {
         resolveForItem: suspend (Movie) -> List<Source>
     ): ProbeResult {
         val t0 = System.currentTimeMillis()
+        var fetchErr: String? = null
         val items = withTimeoutOrNull(12_000L) {
-            runCatching { fetchCandidates() }.getOrDefault(emptyList())
+            runCatching { fetchCandidates() }
+                .onFailure { fetchErr = "${it.javaClass.simpleName}: ${it.message}" }
+                .getOrDefault(emptyList())
         }.orEmpty()
         if (items.isEmpty()) {
-            return ProbeResult(name, category, "-", System.currentTimeMillis() - t0, 0, 0, "-", false, "Catalog empty")
+            val reason = fetchErr ?: "Catalog empty"
+            return ProbeResult(name, category, "-", System.currentTimeMillis() - t0, 0, 0, "-", false, reason)
         }
 
         for (candidate in items.take(3)) {
