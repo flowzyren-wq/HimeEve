@@ -71,7 +71,11 @@ object StreamingContentFilter {
             "coffee\\s+run",
             "unsur\\s+indonesia",
             "lightning\\s+talks",
-            "suzanne\\s+awards"
+            "suzanne\\s+awards",
+            "bobby\\s+bumps",
+            "american\\s+scrapbook",
+            "\\bmanchukuo\\b",
+            "miku\\s+kaiju"
         ).joinToString("|"),
         option = RegexOption.IGNORE_CASE
     )
@@ -80,7 +84,9 @@ object StreamingContentFilter {
         "archive.org",
         "video.blender.org",
         "commons.wikimedia.org",
-        "loc.gov"
+        "loc.gov",
+        "exode.me",
+        "virtual-girls-are"
     )
 
     fun isValidStreamingEntry(title: String, description: String = ""): Boolean {

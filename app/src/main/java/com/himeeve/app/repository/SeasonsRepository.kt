@@ -11,42 +11,65 @@ import org.json.JSONObject
 
 class SeasonsRepository : BaseRepository() {
 
-    suspend fun getSeasons(seriesId: Int): List<Season> = try {
-        getSeasonsStrict(seriesId)
+    suspend fun getSeasons(seriesId: Int, fallbackTitle: String = ""): List<Season> = try {
+        getSeasonsStrict(seriesId, fallbackTitle)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         emptyList()
     }
 
-    suspend fun getSeasonsStrict(seriesId: Int): List<Season> {
+    suspend fun getSeasonsStrict(seriesId: Int, fallbackTitle: String = ""): List<Season> {
         require(seriesId > 0) { "Invalid series id" }
         return withContext(Dispatchers.IO) {
-            when {
-                com.himeeve.app.providers.SamehadakuAdapter.ownsId(seriesId) ->
-                    com.himeeve.app.providers.SamehadakuAdapter.getSeasons(seriesId)
-                com.himeeve.app.providers.AnoboyAdapter.ownsId(seriesId) ->
-                    com.himeeve.app.providers.AnoboyAdapter.getSeasons(seriesId)
-                com.himeeve.app.providers.VidPrimeAdapter.ownsId(seriesId) ->
-                    com.himeeve.app.providers.VidPrimeAdapter.getSeasons(seriesId)
-                com.himeeve.app.providers.AnirakuAdapter.ownsId(seriesId) ->
-                    com.himeeve.app.providers.AnirakuAdapter.getSeasons(seriesId)
-                com.himeeve.app.providers.DonghuaAdapter.ownsId(seriesId) ->
-                    com.himeeve.app.providers.DonghuaAdapter.getSeasons(seriesId)
-                com.himeeve.app.providers.NimegamiWinbuAdapter.ownsId(seriesId) ->
-                    com.himeeve.app.providers.NimegamiWinbuAdapter.getSeasons(seriesId)
-                com.himeeve.app.providers.PlutoVodAdapter.ownsId(seriesId) ->
-                    com.himeeve.app.providers.PlutoVodAdapter.getSeasons(seriesId)
-                com.himeeve.app.providers.DonghubAnimekompiAdapter.ownsId(seriesId) ->
-                    com.himeeve.app.providers.DonghubAnimekompiAdapter.getSeasons(seriesId)
-                com.himeeve.app.providers.OploverzAdapter.ownsId(seriesId) ->
-                    com.himeeve.app.providers.OploverzAdapter.getSeasons(seriesId)
-                seriesId >= 3_000_000 && seriesId < 4_000_000 -> fetchTvMazeSeasons(seriesId - 3_000_000)
-                seriesId >= 2_000_000 && seriesId < 3_000_000 -> fetchAniListEpisodes(seriesId - 2_000_000)
-                seriesId >= 4_000_000 -> fetchKitsuEpisodes(seriesId - 4_000_000)
-                else -> imdbIdFor(seriesId)?.let { fetchCinemetaSeriesSeasons(it) } ?: emptyList()
+            val primary = fetchSeasonsById(seriesId)
+            if (primary.isNotEmpty()) return@withContext primary
+
+            val cleanTitle = fallbackTitle.trim()
+            if (cleanTitle.length >= 2) {
+                val recovered = recoverSeasonsByTitle(seriesId, cleanTitle)
+                if (recovered.isNotEmpty()) return@withContext recovered
             }
+            emptyList()
         }
+    }
+
+    private suspend fun fetchSeasonsById(seriesId: Int): List<Season> = when {
+        com.himeeve.app.providers.SamehadakuAdapter.ownsId(seriesId) ->
+            com.himeeve.app.providers.SamehadakuAdapter.getSeasons(seriesId)
+        com.himeeve.app.providers.AnoboyAdapter.ownsId(seriesId) ->
+            com.himeeve.app.providers.AnoboyAdapter.getSeasons(seriesId)
+        com.himeeve.app.providers.VidPrimeAdapter.ownsId(seriesId) ->
+            com.himeeve.app.providers.VidPrimeAdapter.getSeasons(seriesId)
+        com.himeeve.app.providers.AnirakuAdapter.ownsId(seriesId) ->
+            com.himeeve.app.providers.AnirakuAdapter.getSeasons(seriesId)
+        com.himeeve.app.providers.DonghuaAdapter.ownsId(seriesId) ->
+            com.himeeve.app.providers.DonghuaAdapter.getSeasons(seriesId)
+        com.himeeve.app.providers.NimegamiWinbuAdapter.ownsId(seriesId) ->
+            com.himeeve.app.providers.NimegamiWinbuAdapter.getSeasons(seriesId)
+        com.himeeve.app.providers.PlutoVodAdapter.ownsId(seriesId) ->
+            com.himeeve.app.providers.PlutoVodAdapter.getSeasons(seriesId)
+        com.himeeve.app.providers.DonghubAnimekompiAdapter.ownsId(seriesId) ->
+            com.himeeve.app.providers.DonghubAnimekompiAdapter.getSeasons(seriesId)
+        com.himeeve.app.providers.OploverzAdapter.ownsId(seriesId) ->
+            com.himeeve.app.providers.OploverzAdapter.getSeasons(seriesId)
+        seriesId >= 3_000_000 && seriesId < 4_000_000 -> fetchTvMazeSeasons(seriesId - 3_000_000)
+        seriesId >= 2_000_000 && seriesId < 3_000_000 -> fetchAniListEpisodes(seriesId - 2_000_000)
+        seriesId >= 4_000_000 -> fetchKitsuEpisodes(seriesId - 4_000_000)
+        else -> imdbIdFor(seriesId)?.let { fetchCinemetaSeriesSeasons(it) } ?: emptyList()
+    }
+
+    private suspend fun recoverSeasonsByTitle(seriesId: Int, title: String): List<Season> {
+        val candidates = com.himeeve.app.providers.ProviderManager.searchAll(title)
+        val ordered = buildList {
+            candidates.firstOrNull { it.id == seriesId }?.let { add(it) }
+            addAll(candidates.filter { it.id != seriesId && it.type == "serie" })
+        }
+        for (match in ordered.take(4)) {
+            val seasons = runCatching { fetchSeasonsById(match.id) }.getOrDefault(emptyList())
+            if (seasons.isNotEmpty()) return seasons
+        }
+        return emptyList()
     }
 
     private suspend fun fetchTvMazeSeasons(showId: Int): List<Season> {

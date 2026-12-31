@@ -240,7 +240,7 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
             .containsMatchIn(title)
 
     private suspend fun fetchList(url: String): List<Movie> = runCatching {
-        val raw = executeRequest(url)
+        val raw = executeRequestFast(url)
         val arr = JSONObject(raw).optJSONArray("anime_list") ?: return@runCatching emptyList()
         val out = mutableListOf<Movie>()
         val seenTitles = mutableSetOf<String>()

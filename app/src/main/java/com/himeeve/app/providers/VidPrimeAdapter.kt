@@ -566,7 +566,16 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
      * usable stream. `vidoraClient` caps each call at 4s, so the worst case for a dead
      * lookup is bounded (~4s) instead of the old sequential 4 x 8s.
      */
+    @Volatile
+    private var vidoraFailures = 0
+    @Volatile
+    private var vidoraCooldownUntilMs = 0L
+
+    private fun isVidoraCoolingDown(): Boolean =
+        System.currentTimeMillis() < vidoraCooldownUntilMs
+
     private suspend fun raceSources(path: String): List<Source> = coroutineScope {
+        if (isVidoraCoolingDown()) return@coroutineScope emptyList()
         val winner = CompletableDeferred<List<Source>>()
         val jobs = SOURCE_KEYS.map { src ->
             launch {
@@ -578,7 +587,17 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
         }
         val first = withTimeoutOrNull(3_800) { winner.await() }
         jobs.forEach { it.cancel() }
-        first.orEmpty()
+        val result = first.orEmpty()
+        if (result.isNotEmpty()) {
+            vidoraFailures = 0
+            vidoraCooldownUntilMs = 0L
+        } else {
+            val fails = ++vidoraFailures
+            if (fails >= 3) {
+                vidoraCooldownUntilMs = System.currentTimeMillis() + 5L * 60_000L
+            }
+        }
+        result
     }
 
     /**

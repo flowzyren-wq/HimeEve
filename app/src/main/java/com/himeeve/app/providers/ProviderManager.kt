@@ -123,7 +123,7 @@ object ProviderManager {
     fun providerNameForId(numericId: Int): String? =
         registeredAdapters.firstOrNull { it.ownsId(numericId) }?.sourceType
 
-    suspend fun resolveSources(numericId: Int): List<Source> {
+    suspend fun resolveSources(numericId: Int, fallbackTitle: String = ""): List<Source> {
         if (isMarkedUnavailable(numericId)) return emptyList()
         resolvedSourcesCache.get(numericId)?.takeIf { it.isNotEmpty() }?.let { return it }
 
@@ -145,6 +145,41 @@ object ProviderManager {
                 resolvedSourcesCache.put(numericId, found)
                 return found
             }
+        }
+        val cleanFallback = fallbackTitle.trim()
+        if (cleanFallback.length >= 2) {
+            val recovered = recoverSourcesByTitle(numericId, cleanFallback)
+            if (recovered.isNotEmpty()) {
+                resolvedSourcesCache.put(numericId, recovered)
+                return recovered
+            }
+        }
+        return emptyList()
+    }
+
+    private suspend fun recoverSourcesByTitle(numericId: Int, title: String): List<Source> {
+        val adapter = registeredAdapters.firstOrNull { it.ownsId(numericId) }
+        if (adapter != null) {
+            val hits = runCatching {
+                adapter.search(
+                    ProviderConfig(displayName = adapter.sourceType, value = adapter.sourceType, type = "all", sourceType = adapter.sourceType),
+                    title
+                )
+            }.getOrDefault(emptyList())
+            val exact = hits.firstOrNull { it.id == numericId } ?: hits.firstOrNull()
+            if (exact != null) {
+                if (exact.sources.isNotEmpty()) return exact.sources
+                val resolved = runCatching { adapter.resolveSources(exact.id) }.getOrDefault(emptyList())
+                if (resolved.isNotEmpty()) return resolved
+            }
+        }
+        val fallbackHits = runCatching { searchAll(title) }.getOrDefault(emptyList())
+        for (hit in fallbackHits.take(3)) {
+            if (hit.sources.isNotEmpty()) return hit.sources
+            val resolved = runCatching {
+                registeredAdapters.firstOrNull { it.ownsId(hit.id) }?.resolveSources(hit.id)
+            }.getOrNull().orEmpty()
+            if (resolved.isNotEmpty()) return resolved
         }
         return emptyList()
     }

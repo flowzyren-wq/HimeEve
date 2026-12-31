@@ -104,4 +104,46 @@ class ReleaseReadinessFixesTest {
             PosterPreloader.memoryCacheKey("https://image.tmdb.org/t/p/w780/hero-backdrop.jpg", isBackdrop = true)
         )
     }
+
+    @Test
+    fun streamingContentFilterBlocksDeadAndJunkEntries() {
+        val blockedTitles = listOf(
+            "Bobby Bumps Starts a Lodge",
+            "American Scrapbook 1917",
+            "Manchukuo Newsreel",
+            "Miku Kaiju Concert"
+        )
+        blockedTitles.forEach { title ->
+            org.junit.Assert.assertFalse(
+                "Expected blocked junk title: $title",
+                com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(title)
+            )
+        }
+
+        val deadHostMovie = com.himeeve.app.models.Movie(
+            id = 9991,
+            type = "movie",
+            title = "Godzilla: King of the Monsters",
+            image = "https://image.tmdb.org/t/p/w500/godzilla.jpg",
+            sources = listOf(
+                com.himeeve.app.models.Source(1, "720p", "mp4", "https://exode.me/embed/dead123")
+            ),
+            hasPlayableStream = true
+        )
+        org.junit.Assert.assertFalse(
+            "Dead embed host exode.me must be rejected",
+            com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(deadHostMovie)
+        )
+
+        val validHlsMovie = deadHostMovie.copy(
+            id = 9992,
+            sources = listOf(
+                com.himeeve.app.models.Source(1, "1080p", "hls", "https://cdn.example.com/godzilla/master.m3u8")
+            )
+        )
+        org.junit.Assert.assertTrue(
+            "Valid HLS stream must pass StreamingContentFilter",
+            com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(validHlsMovie)
+        )
+    }
 }

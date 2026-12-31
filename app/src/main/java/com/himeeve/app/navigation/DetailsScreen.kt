@@ -167,9 +167,11 @@ fun DetailsScreen(
     val isSeries = type == "serie"
 
     val currentMovie = remember(
-        state.movies, state.resolvedMovies, state.watchlistMovies, state.searchResults, state.recommendationPool, id, type, fallbackTitle, fallbackPoster
+        state.movies, state.latestReleases, state.catalogItems, state.resolvedMovies, state.watchlistMovies, state.searchResults, state.recommendationPool, id, type, fallbackTitle, fallbackPoster
     ) {
         state.movies.firstOrNull { it.id == id && it.type == type }
+            ?: state.latestReleases.firstOrNull { it.id == id && it.type == type }
+            ?: state.catalogItems.firstOrNull { it.id == id && it.type == type }
             ?: state.resolvedMovies.firstOrNull { it.id == id && it.type == type }
             ?: state.watchlistMovies.firstOrNull { it.id == id && it.type == type }
             ?: state.searchResults.firstOrNull { it.id == id && it.type == type }?.toMovie()
@@ -224,7 +226,8 @@ fun DetailsScreen(
             return@LaunchedEffect
         }
         isResolvingStreams = true
-        resolvedSources = ProviderManager.resolveSources(id)
+        val recoverTitle = currentMovie.title.takeUnless { it == "Title unavailable" }.orEmpty()
+        resolvedSources = ProviderManager.resolveSources(id, recoverTitle)
         isResolvingStreams = false
     }
 
@@ -385,7 +388,11 @@ fun DetailsScreen(
     LaunchedEffect(id, type) {
         episodeRemindersEnabled = EpisodeReminderManager.isFollowing(context, id)
         movieViewModel.loadWatchlist(context)
-        movieViewModel.loadMovieDetails(id, isSeries)
+        movieViewModel.loadMovieDetails(
+            id = id,
+            isSeries = isSeries,
+            fallbackTitle = currentMovie.title.takeUnless { it == "Title unavailable" }.orEmpty()
+        )
         refreshCollections()
         reloadComments()
     }
@@ -646,9 +653,9 @@ fun DetailsScreen(
                                 }
                             }
                             IconButton(onClick = {
-                                Toast.makeText(context, "PiP tersedia saat video diputar.", Toast.LENGTH_SHORT).show()
+                                showShareCardDialog = true
                             }) {
-                                Icon(Icons.Rounded.Cast, contentDescription = "Mode Putar", tint = Color.White)
+                                Icon(Icons.Rounded.Share, contentDescription = "Bagikan", tint = Color.White)
                             }
                         }
                     }
@@ -689,7 +696,13 @@ fun DetailsScreen(
                                 color = HimeEveAccent.copy(alpha = 0.9f),
                                 modifier = Modifier.clickable {
                                     retryEpoch++
-                                    if (isSeries) movieViewModel.loadMovieDetails(id, true)
+                                    if (isSeries) {
+                                        movieViewModel.loadMovieDetails(
+                                            id = id,
+                                            isSeries = true,
+                                            fallbackTitle = currentMovie.title.takeUnless { it == "Title unavailable" }.orEmpty()
+                                        )
+                                    }
                                 }
                             ) {
                                 Text(

@@ -305,16 +305,16 @@ object FirebaseAuthRepository {
             else -> "email"
         }
 
-        val resolvedIdentifier = when {
-            !email.isNullOrBlank() -> email!!
-            !phoneNumber.isNullOrBlank() -> phoneNumber!!
-            else -> uid.take(10)
-        }
+        val safeEmail = email?.takeIf { it.isNotBlank() }
+        val safePhone = phoneNumber?.takeIf { it.isNotBlank() }
+        val safeName = displayName?.takeIf { it.isNotBlank() }
+
+        val resolvedIdentifier = safeEmail ?: safePhone ?: uid.take(10)
 
         val resolvedName = when {
-            !displayName.isNullOrBlank() -> displayName!!
-            !email.isNullOrBlank() -> email!!.substringBefore("@").replaceFirstChar { it.uppercase() }
-            !phoneNumber.isNullOrBlank() -> "Member ${phoneNumber!!.takeLast(4)}"
+            safeName != null -> safeName
+            safeEmail != null -> safeEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
+            safePhone != null -> "Member ${safePhone.takeLast(4)}"
             else -> "Member HimeEve"
         }
 

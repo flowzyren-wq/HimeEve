@@ -54,19 +54,45 @@ object BackendCatalogAdapter : BaseRepository(), ProviderAdapter {
     override suspend fun resolveSources(numericId: Int): List<Source> =
         streamCache[numericId].orEmpty()
 
+    private val BLOCKED_PROVIDERS = setOf(
+        "locscreeningroom",
+        "locanimation",
+        "curatedanime",
+        "curatedfilm",
+        "wikimediapdfilms",
+        "wikimediasilentfilms",
+        "blenderopenmovies",
+        "blenderstudiochannel"
+    )
+
+    private val BLOCKED_STREAM_HOSTS = listOf(
+        "archive.org",
+        "video.blender.org",
+        "upload.wikimedia.org",
+        "loc.gov",
+        "exode.me",
+        "virtual-girls-are"
+    )
+
     private suspend fun fetchFromEndpoint(url: String): List<Movie> = runCatching {
         val raw = executeRequest(url)
         val arr = JSONObject(raw).optJSONArray("items") ?: return@runCatching emptyList()
         val out = mutableListOf<Movie>()
         for (i in 0 until arr.length()) {
             val obj = arr.optJSONObject(i) ?: continue
+            val providerVal = obj.optString("provider", "himeeve")
+            if (providerVal.lowercase() in BLOCKED_PROVIDERS) continue
             val streamUrl = obj.optString("streamUrl", "").trim()
             if (!SeasonsRepository.isDirectPlayableVideoUrl(streamUrl)) continue
+            val lowerStream = streamUrl.lowercase()
+            if (BLOCKED_STREAM_HOSTS.any { lowerStream.contains(it) }) continue
             val title = obj.optString("title", obj.optString("name", "")).trim().ifBlank { continue }
             val descText = obj.optString("description", "").trim()
             if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(title, descText)) continue
             val itemCat = obj.optString("category", "film").lowercase()
-            val providerVal = obj.optString("provider", "himeeve")
+            if (itemCat == "tokusatsu" && (title.contains("Fuuto Tantei", ignoreCase = true) || title.contains("Miku", ignoreCase = true))) {
+                continue
+            }
             val numericId = ID_MIN + (abs("$providerVal:$title:$streamUrl".hashCode()) % 900_000)
             val streamType = obj.optString("streamType", if (streamUrl.contains(".m3u8")) "m3u8" else "mp4")
             val quality = obj.optString("quality", streamType.uppercase()).ifBlank { "HD" }

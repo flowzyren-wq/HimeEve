@@ -319,7 +319,9 @@ fun ProfileScreen(
                             WatchHistoryThumbnailCard(
                                 entry = entry,
                                 onClick = {
-                                    navController.navigate("Details screen/${entry.type}/${entry.id}")
+                                    val t = Uri.encode(entry.title)
+                                    val p = Uri.encode(entry.posterUrl.ifBlank { entry.coverUrl })
+                                    navController.navigate("Details screen/${entry.type}/${entry.id}?title=$t&poster=$p")
                                 }
                             )
                         }
@@ -430,7 +432,9 @@ fun ProfileScreen(
                                     .background(HimeEveSurfaceSoft)
                                     .clickable {
                                         showFullHistoryDialog = false
-                                        navController.navigate("Details screen/${entry.type}/${entry.id}")
+                                        val t = Uri.encode(entry.title)
+                                        val p = Uri.encode(entry.posterUrl.ifBlank { entry.coverUrl })
+                                        navController.navigate("Details screen/${entry.type}/${entry.id}?title=$t&poster=$p")
                                     }
                                     .padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,

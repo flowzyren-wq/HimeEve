@@ -105,28 +105,11 @@ fun CatalogScreen(
     }
 
     LaunchedEffect(categoryKey) {
-        when (categoryKey.lowercase()) {
-            "anime" -> {
-                movieViewModel.onContentTypeChanged(ContentType.SERIES)
-                movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 101)
-            }
-            "tokusatsu" -> {
-                movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 102)
-            }
-            "film" -> {
-                movieViewModel.onContentTypeChanged(ContentType.MOVIES)
-                movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 103)
-            }
-            "trending" -> {
-                movieViewModel.onCatalogFiltersChanged(FilterType.BY_IMDB, 0)
-            }
-            "new" -> {
-                movieViewModel.onCatalogFiltersChanged(FilterType.BY_YEAR, 0)
-            }
-        }
+        movieViewModel.loadDedicatedCatalog(categoryKey)
     }
 
     val filteredItems = remember(
+        state.catalogItems,
         state.movies,
         state.latestReleases,
         categoryKey,
@@ -134,10 +117,12 @@ fun CatalogScreen(
         brokenPosterKeys.size
     ) {
         val nowMs = System.currentTimeMillis()
-        val pool = if (categoryKey.equals("new", ignoreCase = true)) {
-            state.latestReleases + state.movies
-        } else {
-            state.movies
+        val pool = when {
+            categoryKey.equals("new", ignoreCase = true) ->
+                state.catalogItems + state.latestReleases + state.movies
+            state.catalogItems.isNotEmpty() ->
+                state.catalogItems
+            else -> state.movies
         }
         val base = pool
             .filter {
@@ -193,9 +178,9 @@ fun CatalogScreen(
         }
     }
 
-    LaunchedEffect(shouldLoadMore, state.isLoading) {
-        if (shouldLoadMore && !state.isLoading) {
-            movieViewModel.loadNextItems()
+    LaunchedEffect(shouldLoadMore, state.isCatalogLoading) {
+        if (shouldLoadMore && !state.isCatalogLoading) {
+            movieViewModel.loadMoreDedicatedCatalog()
         }
     }
 
@@ -257,12 +242,48 @@ fun CatalogScreen(
             }
         }
     ) { innerPadding ->
-        if (state.isLoading && filteredItems.isEmpty()) {
+        if (state.isCatalogLoading && filteredItems.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(color = HimeEveAccent)
+            }
+        } else if (filteredItems.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.mascot_hime_splash),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(110.dp)
+                    )
+                    Text(
+                        "Belum ada judul di kategori ini",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = HimeEveInk
+                    )
+                    Text(
+                        "Pastikan koneksi internet aktif lalu muat ulang katalog.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HimeEveMuted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Button(
+                        onClick = { movieViewModel.loadDedicatedCatalog(categoryKey, forceRefresh = true) },
+                        colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Coba Lagi", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         } else {
             LazyVerticalGrid(
@@ -292,7 +313,7 @@ fun CatalogScreen(
                     )
                 }
 
-                if (state.isLoading && filteredItems.isNotEmpty()) {
+                if (state.isCatalogLoading && filteredItems.isNotEmpty()) {
                     item(span = { GridItemSpan(3) }) {
                         Box(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),

@@ -22,9 +22,10 @@ class PaginationFactory<Key, Item>(
         try {
             val response = onRequest(currentKey)
             isMakingRequest = false
-            if (response.isSuccessful && response.body() != null){
-                val items = response.body()!!
-                currentKey = getNextKey(items)!!
+            val items = response.body()
+            if (response.isSuccessful && items != null) {
+                val nextKey = getNextKey(items) ?: currentKey
+                currentKey = nextKey
                 onSuccess(items, currentKey)
                 onLoadUpdated(false)
             } else {

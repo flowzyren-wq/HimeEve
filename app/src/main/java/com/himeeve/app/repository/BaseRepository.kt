@@ -28,31 +28,56 @@ open class BaseRepository {
         const val KITSU_BASE = "https://kitsu.app/api/edge"
         const val TVMAZE_BASE = "https://api.tvmaze.com"
         val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+        private val SANKA_SEMAPHORE = kotlinx.coroutines.sync.Semaphore(2)
+        private val sankaLock = Any()
+        @Volatile
+        private var lastSankaDispatchMs = 0L
+    }
+
+    private suspend fun <T> withHostPacing(url: String, block: suspend () -> T): T {
+        val isSanka = url.contains("sankavollerei.web.id", ignoreCase = true)
+        if (!isSanka) return block()
+        SANKA_SEMAPHORE.acquire()
+        try {
+            val waitMs = synchronized(sankaLock) {
+                val now = System.nanoTime() / 1_000_000L
+                val nextAllowed = lastSankaDispatchMs + 260L
+                val delayNeeded = (nextAllowed - now).coerceAtLeast(0L)
+                lastSankaDispatchMs = now + delayNeeded
+                delayNeeded
+            }
+            if (waitMs > 0L) kotlinx.coroutines.delay(waitMs)
+            return block()
+        } finally {
+            SANKA_SEMAPHORE.release()
+        }
     }
 
     protected suspend fun executeRequestFast(
         primaryUrl: String,
         requestBuilder: (String) -> Request = { Request.Builder().url(it).build() }
     ): String = withContext(Dispatchers.IO) {
-        val request = requestBuilder(primaryUrl)
-        fastClient.newCall(request).execute().use { response ->
-            if (response.code == 429) {
-                val retryAfterMs = (response.header("Retry-After")?.toLongOrNull()?.times(1000L) ?: 950L)
-                    .coerceIn(400L, 1_500L)
-                response.close()
-                kotlinx.coroutines.delay(retryAfterMs)
-                fastClient.newCall(requestBuilder(primaryUrl)).execute().use { retryRes ->
-                    if (!retryRes.isSuccessful) {
-                        throw Exception("HTTP ${retryRes.code} for $primaryUrl")
+        withHostPacing(primaryUrl) {
+            val request = requestBuilder(primaryUrl)
+            fastClient.newCall(request).execute().use { response ->
+                if (response.code == 429) {
+                    val retryAfterMs = (response.header("Retry-After")?.toLongOrNull()?.times(1000L) ?: 950L)
+                        .coerceIn(450L, 1_800L)
+                    response.close()
+                    kotlinx.coroutines.delay(retryAfterMs)
+                    fastClient.newCall(requestBuilder(primaryUrl)).execute().use { retryRes ->
+                        if (!retryRes.isSuccessful) {
+                            throw Exception("HTTP ${retryRes.code} for $primaryUrl")
+                        }
+                        return@withHostPacing retryRes.body?.string()
+                            ?: throw Exception("Empty response body from $primaryUrl")
                     }
-                    return@withContext retryRes.body?.string()
-                        ?: throw Exception("Empty response body from $primaryUrl")
                 }
+                if (!response.isSuccessful) {
+                    throw Exception("HTTP ${response.code} for $primaryUrl")
+                }
+                response.body?.string() ?: throw Exception("Empty response body from $primaryUrl")
             }
-            if (!response.isSuccessful) {
-                throw Exception("HTTP ${response.code} for $primaryUrl")
-            }
-            response.body?.string() ?: throw Exception("Empty response body from $primaryUrl")
         }
     }
 
@@ -60,12 +85,27 @@ open class BaseRepository {
         primaryUrl: String,
         requestBuilder: (String) -> Request = { Request.Builder().url(it).build() }
     ): String = withContext(Dispatchers.IO) {
-        val request = requestBuilder(primaryUrl)
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw Exception("HTTP ${response.code} for $primaryUrl")
+        withHostPacing(primaryUrl) {
+            val request = requestBuilder(primaryUrl)
+            client.newCall(request).execute().use { response ->
+                if (response.code == 429) {
+                    val retryAfterMs = (response.header("Retry-After")?.toLongOrNull()?.times(1000L) ?: 950L)
+                        .coerceIn(450L, 1_800L)
+                    response.close()
+                    kotlinx.coroutines.delay(retryAfterMs)
+                    client.newCall(requestBuilder(primaryUrl)).execute().use { retryRes ->
+                        if (!retryRes.isSuccessful) {
+                            throw Exception("HTTP ${retryRes.code} for $primaryUrl")
+                        }
+                        return@withHostPacing retryRes.body?.string()
+                            ?: throw Exception("Empty response body from $primaryUrl")
+                    }
+                }
+                if (!response.isSuccessful) {
+                    throw Exception("HTTP ${response.code} for $primaryUrl")
+                }
+                response.body?.string() ?: throw Exception("Empty response body from $primaryUrl")
             }
-            response.body?.string() ?: throw Exception("Empty response body from $primaryUrl")
         }
     }
 

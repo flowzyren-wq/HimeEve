@@ -470,7 +470,118 @@ class MovieViewModel : ViewModel() {
         }
     }
 
-    fun loadMovieDetails(id: Int, isSeries: Boolean) {
+    private var catalogJob: Job? = null
+    private var catalogRequestVersion = 0
+
+    fun loadDedicatedCatalog(categoryKey: String, forceRefresh: Boolean = false) {
+        val key = categoryKey.lowercase()
+        if (!forceRefresh && state.catalogCategoryKey == key && state.catalogItems.isNotEmpty()) {
+            return
+        }
+        catalogJob?.cancel()
+        val reqVersion = ++catalogRequestVersion
+        val nowMs = System.currentTimeMillis()
+        val seedPool = (state.latestReleases + state.movies)
+            .filter { it.isAllowedCatalogueItem() }
+            .distinctBy { "${it.type}_${it.id}" }
+        val localSeed = filterForCatalogKey(seedPool, key, nowMs)
+
+        state = state.copy(
+            catalogCategoryKey = key,
+            catalogItems = localSeed,
+            isCatalogLoading = true,
+            isCatalogEndReached = false,
+            catalogPage = 0
+        )
+
+        catalogJob = viewModelScope.launch {
+            runCatching {
+                val fresh = fetchCatalogKeyPage(key, page = 0, forceRefresh = forceRefresh)
+                if (reqVersion != catalogRequestVersion) return@runCatching
+                val merged = deduplicateItems(fresh + localSeed)
+                com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, merged, maxItems = 48)
+                state = state.copy(
+                    catalogItems = merged,
+                    isCatalogLoading = false,
+                    catalogPage = 1,
+                    isCatalogEndReached = fresh.isEmpty()
+                )
+            }.onFailure {
+                if (reqVersion == catalogRequestVersion) {
+                    state = state.copy(isCatalogLoading = false)
+                }
+            }
+        }
+    }
+
+    fun loadMoreDedicatedCatalog() {
+        if (state.isCatalogLoading || state.isCatalogEndReached) return
+        val key = state.catalogCategoryKey.ifBlank { return }
+        val nextPage = state.catalogPage
+        if (nextPage >= 3) {
+            state = state.copy(isCatalogEndReached = true)
+            return
+        }
+        val reqVersion = catalogRequestVersion
+        state = state.copy(isCatalogLoading = true)
+        catalogJob = viewModelScope.launch {
+            runCatching {
+                val more = fetchCatalogKeyPage(key, page = nextPage, forceRefresh = false)
+                if (reqVersion != catalogRequestVersion) return@runCatching
+                val uniqueMore = deduplicateItems(more, existing = state.catalogItems)
+                com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, uniqueMore, maxItems = 24)
+                state = state.copy(
+                    catalogItems = state.catalogItems + uniqueMore,
+                    isCatalogLoading = false,
+                    catalogPage = nextPage + 1,
+                    isCatalogEndReached = uniqueMore.isEmpty() || nextPage + 1 >= 3
+                )
+            }.onFailure {
+                if (reqVersion == catalogRequestVersion) {
+                    state = state.copy(isCatalogLoading = false)
+                }
+            }
+        }
+    }
+
+    private suspend fun fetchCatalogKeyPage(key: String, page: Int, forceRefresh: Boolean): List<Movie> =
+        when (key) {
+            "anime" -> seriesRepository.getSeries(page = page, genreId = 101, filterType = FilterType.DEFAULT)
+                .map { it.toMovie() }
+            "tokusatsu" -> movieRepository.getMovies(page = page, genreId = 102, filterType = FilterType.DEFAULT)
+            "film" -> movieRepository.getMovies(page = page, genreId = 103, filterType = FilterType.DEFAULT)
+            "trending" -> movieRepository.getMovies(page = page, genreId = 0, filterType = FilterType.BY_IMDB)
+            "new" -> if (page == 0) movieRepository.fetchLatestReleases(forceRefresh = forceRefresh) else emptyList()
+            else -> movieRepository.getMovies(page = page, genreId = 0, filterType = FilterType.DEFAULT)
+        }
+
+    private fun filterForCatalogKey(items: List<Movie>, key: String, nowMs: Long): List<Movie> = when (key) {
+        "anime" -> items.filter { m ->
+            m.genres.any { it.id == 101 || it.title.equals("Anime", true) || it.title.equals("Animasi", true) }
+        }
+        "tokusatsu" -> items.filter { m ->
+            val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
+            !isAnime && (
+                m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) } ||
+                    m.title.contains("kamen rider", true) ||
+                    m.title.contains("ultraman", true) ||
+                    m.title.contains("sentai", true) ||
+                    m.title.contains("garo", true) ||
+                    m.title.contains("godzilla", true)
+                )
+        }
+        "film" -> items.filter { m ->
+            val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
+            val isToku = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) }
+            !isAnime && !isToku && (m.genres.any { it.id == 103 || it.title.equals("Film", true) } || m.type == "movie")
+        }
+        "new" -> items.filter { it.isEligibleForRilisBaru(nowMs) }
+            .sortedByDescending { it.effectiveReleaseTimestampMs(nowMs) }
+        "trending" -> items.sortedByDescending { it.imdb }
+        else -> items
+    }
+
+    fun loadMovieDetails(id: Int, isSeries: Boolean, fallbackTitle: String = "") {
         detailsJob?.cancel()
         if (!isSeries) {
             state = state.copy(isDetailsLoading = false, detailsError = null, seasons = emptyList())
@@ -497,7 +608,7 @@ class MovieViewModel : ViewModel() {
                         .findInCatalog(id)
                     com.himeeve.app.providers.VidPrimeAdapter.remember(fromCatalog)
                 }
-                val seasonsList = seasonsRepository.getSeasons(id)
+                val seasonsList = seasonsRepository.getSeasons(id, fallbackTitle)
                 state = state.copy(seasons = seasonsList, isDetailsLoading = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -850,5 +961,10 @@ data class ScreenState(
     val detailsError: String? = null,
     val episodeProgress: Map<String, EpisodeProgress> = emptyMap(),
     val watchHistory: List<WatchHistoryEntry> = emptyList(),
-    val inboxUnreadCount: Int = 0
+    val inboxUnreadCount: Int = 0,
+    val catalogItems: List<Movie> = emptyList(),
+    val catalogCategoryKey: String = "",
+    val isCatalogLoading: Boolean = false,
+    val isCatalogEndReached: Boolean = false,
+    val catalogPage: Int = 0
 )
