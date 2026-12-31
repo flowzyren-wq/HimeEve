@@ -37,6 +37,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,6 +54,47 @@ class MovieViewModel : ViewModel() {
 
     var state by mutableStateOf(ScreenState())
         private set
+
+    private val _selectedCategory = MutableStateFlow(0)
+    val selectedCategory: StateFlow<Int> = _selectedCategory.asStateFlow()
+
+    private val _selectedType = MutableStateFlow(ContentType.MOVIES)
+    val selectedType: StateFlow<ContentType> = _selectedType.asStateFlow()
+
+    private val _homeUiState = MutableStateFlow(state)
+    val homeUiState: StateFlow<ScreenState> = _homeUiState.asStateFlow()
+
+    private fun commitState(next: ScreenState) {
+        state = next
+        _selectedCategory.value = next.selectedGenreId
+        _selectedType.value = next.contentType
+        _homeUiState.value = next
+    }
+
+    private val catalogPool = LinkedHashMap<String, Movie>()
+    private val categoryMoviesCache = mutableMapOf<String, List<Movie>>()
+
+    private fun recordInCatalogPool(items: List<Movie>) {
+        for (item in items) {
+            if (!item.isAllowedCatalogueItem()) continue
+            val key = "${item.type}_${item.id}"
+            catalogPool[key] = item
+        }
+        while (catalogPool.size > 240) {
+            val firstKey = catalogPool.keys.firstOrNull() ?: break
+            catalogPool.remove(firstKey)
+        }
+    }
+
+    private fun applyFilterSort(items: List<Movie>, filterType: FilterType): List<Movie> = when (filterType) {
+        FilterType.BY_IMDB -> items.sortedWith(
+            compareByDescending<Movie> { it.imdb }.thenByDescending { it.year }
+        )
+        FilterType.BY_YEAR -> items.sortedWith(
+            compareByDescending<Movie> { it.effectiveReleaseTimestampMs() }.thenByDescending { it.year }
+        )
+        FilterType.DEFAULT -> items
+    }
 
     @Volatile
     private var appContext: Context? = null
@@ -192,18 +236,78 @@ class MovieViewModel : ViewModel() {
         }
     }
 
+    private var suppressRemoteFetchForTesting = false
+
     private fun resetCatalog(transform: (ScreenState) -> ScreenState) {
         contentRequestVersion++
         consecutiveFilteredPages = 0
         contentJob?.cancel()
-        state = transform(state).copy(
-            movies = emptyList(),
-            page = 0,
-            isEndReached = false,
-            isLoading = false,
-            error = null
+        // Remember current movies inside the pool before switching so instant category filtering works.
+        if (state.movies.isNotEmpty()) {
+            recordInCatalogPool(state.movies)
+            val prevKey = currentCatalogCacheKey(state.contentType, state.selectedGenreId, state.filterType)
+            if (prevKey !in categoryMoviesCache) {
+                categoryMoviesCache[prevKey] = state.movies
+            }
+        }
+        if (state.latestReleases.isNotEmpty()) {
+            recordInCatalogPool(state.latestReleases)
+        }
+        val nextBase = transform(state)
+        val nextKey = currentCatalogCacheKey(nextBase.contentType, nextBase.selectedGenreId, nextBase.filterType)
+        val cachedForKey = categoryMoviesCache[nextKey]
+        val instantPool = if (!cachedForKey.isNullOrEmpty()) {
+            applyFilterSort(cachedForKey, nextBase.filterType)
+        } else {
+            applyFilterSort(
+                catalogPool.values.filter { movie ->
+                    matchesCategory(
+                        movie = movie,
+                        genreId = nextBase.selectedGenreId,
+                        contentType = if (nextBase.selectedGenreId == 0 && nextBase.contentType == ContentType.MOVIES) null else nextBase.contentType
+                    )
+                },
+                nextBase.filterType
+            )
+        }
+        commitState(
+            nextBase.copy(
+                movies = instantPool,
+                page = 0,
+                isEndReached = suppressRemoteFetchForTesting,
+                isLoading = !suppressRemoteFetchForTesting && instantPool.isEmpty(),
+                error = null
+            )
         )
-        loadNextItems()
+        if (!suppressRemoteFetchForTesting) {
+            loadNextItems()
+        }
+    }
+
+    internal fun seedCatalogForTesting(
+        movies: List<Movie>,
+        latestReleases: List<Movie> = emptyList(),
+        genres: List<Genre> = state.genres
+    ) {
+        suppressRemoteFetchForTesting = true
+        contentRequestVersion++
+        contentJob?.cancel()
+        catalogPool.clear()
+        categoryMoviesCache.clear()
+        recordInCatalogPool(movies)
+        recordInCatalogPool(latestReleases)
+        val baseKey = currentCatalogCacheKey(ContentType.MOVIES, 0, FilterType.DEFAULT)
+        categoryMoviesCache[baseKey] = movies
+        commitState(
+            state.copy(
+                movies = movies,
+                latestReleases = latestReleases,
+                genres = genres,
+                isLoading = false,
+                isEndReached = true,
+                error = null
+            )
+        )
     }
 
     fun retryCatalog() {
@@ -212,19 +316,64 @@ class MovieViewModel : ViewModel() {
         if (state.isEndReached || state.page > 0) {
             contentRequestVersion++
             consecutiveFilteredPages = 0
-            state = state.copy(page = 0, isEndReached = false, error = null)
+            commitState(state.copy(page = 0, isEndReached = false, error = null))
         }
         loadNextItems(forceRefresh = true)
     }
 
     companion object {
         internal const val RILIS_BARU_CACHE_KEY = "RILIS_BARU_GLOBAL_V1"
+
+        fun matchesCategory(
+            movie: Movie,
+            genreId: Int,
+            contentType: ContentType? = null
+        ): Boolean {
+            if (contentType == ContentType.SERIES && movie.type != "serie" && movie.episodeCount <= 0) {
+                // Allow episodic anime/toku even if source tagged movie, otherwise require series type
+                val isEpisodicCat = movie.genres.any {
+                    it.id == 101 || it.id == 102 ||
+                        it.title.equals("Anime", ignoreCase = true) ||
+                        it.title.equals("Tokusatsu", ignoreCase = true)
+                }
+                if (!isEpisodicCat) return false
+            }
+            if (contentType == ContentType.MOVIES && genreId == 103) {
+                // Film category explicitly excludes anime/tokusatsu below
+            }
+            if (genreId == 0) return true
+            val isAnime = movie.genres.any {
+                it.id == 101 || it.id == 3 ||
+                    it.title.equals("Anime", ignoreCase = true) ||
+                    it.title.equals("Animasi", ignoreCase = true)
+            }
+            val titleLower = movie.title.lowercase()
+            val isExplicitTokuTitle = titleLower.contains("kamen rider") ||
+                titleLower.contains("ultraman") ||
+                titleLower.contains("super sentai") ||
+                titleLower.contains("sentai") ||
+                titleLower.contains("garo") ||
+                titleLower.contains("godzilla") ||
+                titleLower.contains("gridman") ||
+                titleLower.contains("metal hero") ||
+                titleLower.contains("power rangers")
+            val isTokusatsu = (!isAnime && movie.genres.any { it.id == 102 || it.title.equals("Tokusatsu", ignoreCase = true) }) || isExplicitTokuTitle
+            return when (genreId) {
+                101, 3 -> isAnime
+                102 -> isTokusatsu
+                103 -> !isAnime && !isTokusatsu && (
+                    movie.genres.any { it.id == 103 || it.title.equals("Film", ignoreCase = true) } ||
+                        movie.type == "movie"
+                    )
+                else -> movie.genres.any { it.id == genreId }
+            }
+        }
     }
 
     fun loadNextItems(forceRefresh: Boolean = false) {
         if (state.isLoading || state.isEndReached) return
         if (state.page >= maxHomePages || state.movies.size >= maxHomeItems) {
-            state = state.copy(isEndReached = true, isLoading = false)
+            commitState(state.copy(isEndReached = true, isLoading = false))
             return
         }
 
@@ -237,15 +386,22 @@ class MovieViewModel : ViewModel() {
 
         if (requestedPage == 0 && !forceRefresh) {
             val cached = com.himeeve.app.repository.HomeCatalogDiskCache.load(appContext, cacheKey)
-            val safeCached = cached?.items?.filter { it.isAllowedCatalogueItem() }.orEmpty().take(maxHomeItems)
+            val safeCached = cached?.items
+                ?.filter { it.isAllowedCatalogueItem() && matchesCategory(it, requestedGenre, if (requestedGenre == 0 && requestedType == ContentType.MOVIES) null else requestedType) }
+                .orEmpty()
+                .take(maxHomeItems)
             if (cached != null && safeCached.isNotEmpty()) {
+                recordInCatalogPool(safeCached)
+                categoryMoviesCache[cacheKey] = safeCached
                 safeCached.forEach { com.himeeve.app.providers.VidPrimeAdapter.remember(it) }
                 com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, safeCached, maxItems = 48)
-                state = state.copy(
-                    movies = safeCached,
-                    page = 1,
-                    isLoading = false,
-                    error = null
+                commitState(
+                    state.copy(
+                        movies = safeCached,
+                        page = 1,
+                        isLoading = false,
+                        error = null
+                    )
                 )
                 if (!com.himeeve.app.repository.HomeCatalogDiskCache.isStale(cached)) {
                     return
@@ -260,12 +416,16 @@ class MovieViewModel : ViewModel() {
                                 .map { it.toMovie() }
                         }
                         if (requestVersion != contentRequestVersion) return@runCatching
-                        val mergedFresh = deduplicateItems(freshItems).take(maxHomeItems)
+                        val mergedFresh = deduplicateItems(freshItems)
+                            .filter { matchesCategory(it, requestedGenre, if (requestedGenre == 0 && requestedType == ContentType.MOVIES) null else requestedType) }
+                            .take(maxHomeItems)
                         if (mergedFresh.isNotEmpty()) {
+                            recordInCatalogPool(mergedFresh)
+                            categoryMoviesCache[cacheKey] = mergedFresh
                             com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, cacheKey, mergedFresh)
                             com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, mergedFresh, maxItems = 48)
                             if (state.page <= 1) {
-                                state = state.copy(movies = mergedFresh, page = 1, isLoading = false, error = null)
+                                commitState(state.copy(movies = mergedFresh, page = 1, isLoading = false, error = null))
                             }
                         }
                     }
@@ -275,7 +435,7 @@ class MovieViewModel : ViewModel() {
         }
 
         contentJob = viewModelScope.launch {
-            state = state.copy(isLoading = true, error = null)
+            commitState(state.copy(isLoading = true, error = null))
             try {
                 if (requestedPage == 0) {
                     var finalItems = emptyList<Movie>()
@@ -296,32 +456,42 @@ class MovieViewModel : ViewModel() {
                     }
                     stream.collect { wave ->
                         if (requestVersion != contentRequestVersion) return@collect
-                        val cleanWave = deduplicateItems(wave).take(maxHomeItems)
+                        val cleanWave = deduplicateItems(wave)
+                            .filter { matchesCategory(it, requestedGenre, if (requestedGenre == 0 && requestedType == ContentType.MOVIES) null else requestedType) }
+                            .take(maxHomeItems)
                         if (cleanWave.isNotEmpty()) {
                             finalItems = cleanWave
+                            recordInCatalogPool(cleanWave)
+                            categoryMoviesCache[cacheKey] = cleanWave
                             com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, cleanWave, maxItems = 48)
-                            state = state.copy(
-                                movies = cleanWave,
-                                page = 1,
-                                isLoading = false,
-                                isEndReached = false,
-                                error = null
+                            commitState(
+                                state.copy(
+                                    movies = cleanWave,
+                                    page = 1,
+                                    isLoading = false,
+                                    isEndReached = false,
+                                    error = null
+                                )
                             )
                         }
                     }
                     if (requestVersion != contentRequestVersion) return@launch
                     if (finalItems.isNotEmpty()) {
+                        recordInCatalogPool(finalItems)
+                        categoryMoviesCache[cacheKey] = finalItems
                         com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, cacheKey, finalItems)
                         com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, finalItems, maxItems = 48)
                         consecutiveFilteredPages = 0
-                        state = state.copy(
-                            movies = finalItems,
-                            page = 1,
-                            isLoading = false,
-                            isEndReached = finalItems.size >= maxHomeItems
+                        commitState(
+                            state.copy(
+                                movies = finalItems,
+                                page = 1,
+                                isLoading = false,
+                                isEndReached = finalItems.size >= maxHomeItems
+                            )
                         )
                     } else {
-                        state = state.copy(isLoading = false, isEndReached = true)
+                        commitState(state.copy(isLoading = false, isEndReached = true))
                     }
                     return@launch
                 }
@@ -343,22 +513,27 @@ class MovieViewModel : ViewModel() {
                 if (requestVersion != contentRequestVersion) return@launch
 
                 val uniqueItems = deduplicateItems(newItems, existing = state.movies)
+                    .filter { matchesCategory(it, requestedGenre, if (requestedGenre == 0 && requestedType == ContentType.MOVIES) null else requestedType) }
                 if (uniqueItems.isEmpty() && newItems.isNotEmpty() && consecutiveFilteredPages < maxConsecutiveFilteredPages && requestedPage + 1 < maxHomePages) {
                     consecutiveFilteredPages++
-                    state = state.copy(page = requestedPage + 1, isLoading = false, error = null)
+                    commitState(state.copy(page = requestedPage + 1, isLoading = false, error = null))
                     loadNextItems()
                     return@launch
                 }
 
                 val combined = (state.movies + uniqueItems).take(maxHomeItems)
+                recordInCatalogPool(uniqueItems)
+                categoryMoviesCache[cacheKey] = combined
                 val nextPage = requestedPage + 1
                 val reachedEnd = uniqueItems.isEmpty() || nextPage >= maxHomePages || combined.size >= maxHomeItems
                 consecutiveFilteredPages = 0
-                state = state.copy(
-                    movies = combined,
-                    page = nextPage,
-                    isLoading = false,
-                    isEndReached = reachedEnd
+                commitState(
+                    state.copy(
+                        movies = combined,
+                        page = nextPage,
+                        isLoading = false,
+                        isEndReached = reachedEnd
+                    )
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled

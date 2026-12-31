@@ -100,7 +100,7 @@ import kotlinx.coroutines.launch
  * 2. Profile header: circular avatar + bold username `>` + `X Telah Mengikuti · X Fans`.
  * 3. Watch History card (`🕒 Riwayat Tontonan >`) with horizontal landscape thumbnail carousel
  *    embedding compact `S1:E3` / `%` label + bottom progress bar inside the image.
- * 4. Konten Saya card: `Pengingat`, `Koleksi Saya`, `Unduh`.
+ * 4. Konten Saya card: `Pengingat`, `Unduh`.
  * 5. Preferensi & Komunitas cards: `Pengaturan` and verified community links.
  */
 @Composable

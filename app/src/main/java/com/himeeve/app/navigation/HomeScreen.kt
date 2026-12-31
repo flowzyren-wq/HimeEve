@@ -68,6 +68,7 @@ import com.himeeve.app.ui.components.ShimmerPosterRow
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,6 +77,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.himeeve.app.ui.components.ExpressiveFilterPill
+import com.himeeve.app.ui.components.himeEveBouncySpring
+import com.himeeve.app.ui.components.performExpressiveTick
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,11 +125,15 @@ fun homescreen(
     movieViewModel: MovieViewModel
 ) {
     val context = LocalContext.current
-    val state = movieViewModel.state
+    val uiState by movieViewModel.homeUiState.collectAsState()
+    val activeCategory by movieViewModel.selectedCategory.collectAsState()
+    val activeType by movieViewModel.selectedType.collectAsState()
+    val state = uiState
+    val effectiveTypeFilter: ContentType? = if (activeCategory == 0 && activeType == ContentType.MOVIES) null else activeType
     var showFilters by remember { mutableStateOf(false) }
     var showScheduleSheet by remember { mutableStateOf(false) }
     var pendingFilterType by remember(state.filterType) { mutableStateOf(state.filterType) }
-    var pendingGenreId by remember(state.selectedGenreId) { mutableIntStateOf(state.selectedGenreId) }
+    var pendingGenreId by remember(activeCategory) { mutableIntStateOf(activeCategory) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(Unit) {
@@ -136,17 +144,18 @@ fun homescreen(
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
-    var visibleGridCount by remember(state.contentType, state.filterType, state.selectedGenreId) {
+    var visibleGridCount by remember(activeType, activeCategory, state.filterType) {
         mutableIntStateOf(16)
     }
 
     val brokenPosterKeys = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
-    val distinctMovies = remember(state.movies, state.brokenPosterIds, brokenPosterKeys.size) {
+    val distinctMovies = remember(state.movies, state.brokenPosterIds, brokenPosterKeys.size, activeCategory, activeType) {
         val seenKeys = mutableSetOf<String>()
         val seenTitles = mutableSetOf<String>()
         state.movies.filter {
             val key = "${it.type}_${it.id}"
             it.isAllowedCatalogueItem() &&
+                MovieViewModel.matchesCategory(it, activeCategory, effectiveTypeFilter) &&
                 (it.image.isNotBlank() || it.cover.isNotBlank()) &&
                 brokenPosterKeys[key] != true &&
                 key !in state.brokenPosterIds
@@ -156,12 +165,13 @@ fun homescreen(
             seenKeys.add(key) && (normTitle.isBlank() || seenTitles.add(normTitle))
         }
     }
-    val freshMovies = remember(state.latestReleases, distinctMovies, state.brokenPosterIds, brokenPosterKeys.size) {
+    val freshMovies = remember(state.latestReleases, distinctMovies, state.brokenPosterIds, brokenPosterKeys.size, activeCategory, activeType) {
         val nowMs = System.currentTimeMillis()
         val combined = (state.latestReleases + distinctMovies)
             .filter {
                 val key = "${it.type}_${it.id}"
                 it.isAllowedCatalogueItem() &&
+                    MovieViewModel.matchesCategory(it, activeCategory, effectiveTypeFilter) &&
                     (it.image.isNotBlank() || it.cover.isNotBlank()) &&
                     brokenPosterKeys[key] != true &&
                     key !in state.brokenPosterIds &&
@@ -209,10 +219,15 @@ fun homescreen(
         state.recommendationPool,
         distinctMovies,
         state.watchlistMovies,
-        state.searchResults
+        state.searchResults,
+        activeCategory,
+        activeType
     ) {
         (state.recommendationPool + distinctMovies + state.watchlistMovies + state.searchResults.map { it.toMovie() })
-            .filter { it.isAllowedCatalogueItem() }
+            .filter {
+                it.isAllowedCatalogueItem() &&
+                    MovieViewModel.matchesCategory(it, activeCategory, effectiveTypeFilter)
+            }
             .distinctBy { "${it.type}_${it.id}" }
     }
     val recommendedMovies = remember(state.lastWatchedMovie, recommendationCandidates) {
@@ -223,32 +238,17 @@ fun homescreen(
         )
     }
 
-    val animeSection = remember(distinctMovies) {
-        distinctMovies.filter { m ->
-            m.genres.any { it.id == 101 || it.title.equals("Anime", ignoreCase = true) || it.title.equals("Animasi", ignoreCase = true) }
-        }.take(12)
+    val animeSection = remember(distinctMovies, activeCategory) {
+        if (activeCategory != 0 && activeCategory != 101) emptyList()
+        else distinctMovies.filter { MovieViewModel.matchesCategory(it, 101) }.take(12)
     }
-    val filmSection = remember(distinctMovies) {
-        distinctMovies.filter { m ->
-            m.genres.any { it.id == 103 || it.title.equals("Film", ignoreCase = true) }
-        }.take(12)
+    val filmSection = remember(distinctMovies, activeCategory) {
+        if (activeCategory != 0 && activeCategory != 103) emptyList()
+        else distinctMovies.filter { MovieViewModel.matchesCategory(it, 103) }.take(12)
     }
-    val tokusatsuSection = remember(distinctMovies) {
-        distinctMovies.filter { m ->
-            val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", ignoreCase = true) }
-            val hasTokuGenre = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", ignoreCase = true) }
-            val titleLower = m.title.lowercase()
-            val isExplicitTokuTitle = titleLower.contains("kamen rider") ||
-                titleLower.contains("ultraman") ||
-                titleLower.contains("super sentai") ||
-                titleLower.contains("sentai") ||
-                titleLower.contains("garo") ||
-                titleLower.contains("godzilla") ||
-                titleLower.contains("gridman") ||
-                titleLower.contains("metal hero") ||
-                titleLower.contains("power rangers")
-            (hasTokuGenre && !isAnime) || isExplicitTokuTitle
-        }.take(12)
+    val tokusatsuSection = remember(distinctMovies, activeCategory) {
+        if (activeCategory != 0 && activeCategory != 102) emptyList()
+        else distinctMovies.filter { MovieViewModel.matchesCategory(it, 102) }.take(12)
     }
 
     val topRated = remember(distinctMovies) {
@@ -257,8 +257,9 @@ fun homescreen(
             .take(12)
     }
     val primaryCategoryIds = remember { setOf(101, 102, 103) }
-    val genreRows = remember(distinctMovies, state.genres) {
-        state.genres
+    val genreRows = remember(distinctMovies, state.genres, activeCategory) {
+        if (activeCategory != 0) emptyList()
+        else state.genres
             .filter { it.id !in primaryCategoryIds }
             .mapNotNull { genre ->
                 val matching = distinctMovies.filter { item -> item.genres.any { it.id == genre.id } }
@@ -325,8 +326,8 @@ fun homescreen(
             }
         ) {
         AnimatedContent(
-            targetState = Triple(state.contentType, state.selectedGenreId, state.filterType),
-            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+            targetState = Triple(activeType, activeCategory, state.filterType),
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
             label = "home-category-crossfade",
             modifier = Modifier.fillMaxSize()
         ) { _ ->
@@ -343,6 +344,7 @@ fun homescreen(
             ) {
             item(key = "top_controls_strip") {
                 val quickCats = listOf(0 to "Semua", 101 to "Anime", 103 to "Film", 102 to "Tokusatsu")
+                val navHaptic = LocalHapticFeedback.current
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -360,17 +362,35 @@ fun homescreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 listOf(ContentType.MOVIES to "Film", ContentType.SERIES to "Serial").forEach { (type, label) ->
-                                    val selected = state.contentType == type
+                                    val selected = activeType == type
+                                    val pillScale by animateFloatAsState(
+                                        targetValue = if (selected) 1.03f else 1f,
+                                        animationSpec = himeEveBouncySpring(),
+                                        label = "type-pill-scale"
+                                    )
+                                    val pillBg by animateColorAsState(
+                                        targetValue = if (selected) HimeEveAccent else Color.Transparent,
+                                        animationSpec = himeEveBouncySpring(),
+                                        label = "type-pill-bg"
+                                    )
                                     Surface(
-                                        onClick = { movieViewModel.onContentTypeChanged(type) },
+                                        onClick = {
+                                            navHaptic.performExpressiveTick()
+                                            movieViewModel.onContentTypeChanged(type)
+                                        },
                                         shape = RoundedCornerShape(50),
-                                        color = if (selected) HimeEveAccent else Color.Transparent
+                                        color = pillBg,
+                                        modifier = Modifier
+                                            .testTag("home_type_${type.name}")
+                                            .graphicsLayer { scaleX = pillScale; scaleY = pillScale }
                                     ) {
                                         Text(
                                             label,
                                             color = if (selected) MaterialTheme.colorScheme.onPrimary else HimeEveMuted,
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                         )
                                     }
@@ -380,26 +400,27 @@ fun homescreen(
                     }
 
                     items(quickCats, key = { it.first }) { (gid, label) ->
-                        FilterChip(
-                            selected = state.selectedGenreId == gid && state.filterType != FilterType.BY_IMDB,
+                        val isSelected = activeCategory == gid && state.filterType != FilterType.BY_IMDB
+                        ExpressiveFilterPill(
+                            label = label,
+                            selected = isSelected,
                             onClick = { movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, gid) },
-                            label = { Text(label, fontWeight = if (state.selectedGenreId == gid && state.filterType != FilterType.BY_IMDB) FontWeight.SemiBold else FontWeight.Normal) },
-                            colors = himeEveFilterChipColors()
+                            modifier = Modifier.testTag("home_cat_$gid")
                         )
                     }
 
                     item(key = "popular_chip") {
                         val popSelected = state.filterType == FilterType.BY_IMDB
-                        FilterChip(
+                        ExpressiveFilterPill(
+                            label = "Populer",
                             selected = popSelected,
                             onClick = {
                                 movieViewModel.onCatalogFiltersChanged(
                                     if (popSelected) FilterType.DEFAULT else FilterType.BY_IMDB,
-                                    state.selectedGenreId
+                                    activeCategory
                                 )
                             },
-                            label = { Text("Populer", fontWeight = if (popSelected) FontWeight.SemiBold else FontWeight.Normal) },
-                            colors = himeEveFilterChipColors()
+                            modifier = Modifier.testTag("home_cat_popular")
                         )
                     }
 
@@ -415,10 +436,10 @@ fun homescreen(
 
                     item(key = "filter_sheet_chip") {
                         FilterChip(
-                            selected = state.filterType != FilterType.DEFAULT || state.selectedGenreId !in setOf(0, 101, 102, 103),
+                            selected = state.filterType != FilterType.DEFAULT || activeCategory !in setOf(0, 101, 102, 103),
                             onClick = {
                                 pendingFilterType = state.filterType
-                                pendingGenreId = state.selectedGenreId
+                                pendingGenreId = activeCategory
                                 showFilters = true
                             },
                             leadingIcon = { Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(16.dp)) },

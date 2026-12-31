@@ -288,11 +288,11 @@ private fun FloatingBottomNavigation(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(50),
-            color = HimeEveSurface,
+            color = HimeEveSurface.copy(alpha = 0.90f),
             contentColor = HimeEveInk,
             shadowElevation = 12.dp,
             tonalElevation = 3.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.7f))
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.85f))
         ) {
             Row(
                 modifier = Modifier

@@ -1,14 +1,16 @@
 # HimeEve — AI Session Handoff
 
 - **Repo:** `https://github.com/flowzyren-wq/HimeEve` (`branch: main`)
-- **Latest Release:** `v2.0.2` (`versionCode = 47`) — `https://github.com/flowzyren-wq/HimeEve/releases/tag/v2.0.2`
+- **Latest Release:** `v2.0.3` (`versionCode = 48`) — `https://github.com/flowzyren-wq/HimeEve/releases/tag/v2.0.3`
 - **Permanent Skills Host:** `https://github.com/flowzyren-wq/himeeve-skills`
   - ZIP: `https://github.com/flowzyren-wq/himeeve-skills/releases/download/v1.0.0/himeeve-all-skills.zip`
 
 ## Current Verified State
 1. **UI/UX (100% Light Theme — Material 3 Expressive):**
    - `Theme.kt` / `Color.kt`: `#FE6F01` primary, `#F02D2C` crimson, `#FEB800` amber, `#F6F7F9` canvas, `#FFFFFF` surface, `#FFF6EE` tonal peach, `HimeEveExpressiveShapes` (`14.dp` poster, `20.dp–24.dp` cards, pill `RoundedCornerShape(50)`).
-   - `HomeScreen.kt`: Collapsible Top Bar (`#FFFFFF` + `4.dp` shadow on scroll), ambient radial `#FE6F01` glow behind `HorizontalPager` (parallax + `0.94f` side scale), multi-stop scrim + frosted glass `+ Koleksi` pill, `Top 10 Hari Ini` (`44.sp` ExtraBold overlapping rank), `2:3` `14.dp` poster cards with `0.95f` spring press + haptic + inner bottom gradient scrim, `ShimmerPosterRow`.
+   - `MovieViewModel.kt`: Reactive `StateFlow` (`selectedCategory`, `selectedType`, `homeUiState`), `matchesCategory(...)` single source of truth, in-memory `catalogPool` + `categoryMoviesCache` for instant tab switching without blank flashes.
+   - `HomeScreen.kt`: Reactive top navbar category pills (`ExpressiveFilterPill` for `Semua`, `Anime`, `Film`, `Tokusatsu`, `Populer` + spring/haptic `Film`/`Serial` toggle pill) filtering Hero Carousel, Top 10 Hari Ini, Baru ditambahkan, Rekomendasi, and category rails strictly. Collapsible Top Bar (`#FFFFFF` + `4.dp` shadow on scroll), ambient radial `#FE6F01` glow behind `HorizontalPager` (parallax + `0.94f` side scale), multi-stop scrim + frosted glass `+ Koleksi` pill, `Top 10 Hari Ini` (`44.sp` ExtraBold overlapping rank), `2:3` `14.dp` poster cards with `0.95f` spring press + haptic + inner bottom gradient scrim, `ShimmerPosterRow`.
+   - `NavHost.kt`: Frosted glass `FloatingBottomNavigation` pill (`HimeEveSurface.copy(alpha = 0.90f)` + subtle white highlight border).
    - `CatalogScreen.kt`: `ShimmerPosterGrid` skeleton loading.
    - `DetailsScreen.kt`: No wide `Tonton Sekarang` button; `★ 0,0 HimeEve ✎` + Genre + `Sinopsis >` aligned on 1 `Row(28.dp)` with `LocalMinimumInteractiveComponentSize provides Dp.Unspecified`; `Rekomendasi Serupa` gated by `StreamingContentFilter`, `ContentDeduplicator`, and `brokenPosterIds`.
    - `ProfileScreen.kt`: `Koleksi Saya` removed (anti-duplication with Bottom Nav).

@@ -760,4 +760,146 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithText("Unduh").assertIsDisplayed()
         composeRule.onNodeWithText("Pengaturan").assertIsDisplayed()
     }
+
+    @Test
+    fun homeScreenNavbarCategoryTabsActuallyFilterContent() {
+        val vm = MovieViewModel()
+        val animeTitle = "Frieren Beyond Journey Test"
+        val filmTitle = "Interstellar Cinema Test"
+        val tokuTitle = "Kamen Rider Gavv Test"
+
+        val animeMovie = com.himeeve.app.models.Movie(
+            id = 910_001,
+            type = "serie",
+            title = animeTitle,
+            description = "Anime fantasy test entry",
+            year = 2026,
+            imdb = 9.1,
+            image = "https://cdn.example.com/frieren.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(101, "Anime")),
+            sources = listOf(com.himeeve.app.models.Source(1, "1080p", "hls", "https://cdn.example.com/frieren.m3u8")),
+            episodeCount = 12,
+            hasPlayableStream = true
+        )
+        val filmMovie = com.himeeve.app.models.Movie(
+            id = 910_002,
+            type = "movie",
+            title = filmTitle,
+            description = "Feature film test entry",
+            year = 2025,
+            imdb = 8.7,
+            image = "https://cdn.example.com/interstellar.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(103, "Film")),
+            sources = listOf(com.himeeve.app.models.Source(2, "1080p", "mp4", "https://cdn.example.com/interstellar.mp4")),
+            hasPlayableStream = true
+        )
+        val tokuMovie = com.himeeve.app.models.Movie(
+            id = 910_003,
+            type = "serie",
+            title = tokuTitle,
+            description = "Tokusatsu hero test entry",
+            year = 2026,
+            imdb = 8.5,
+            image = "https://cdn.example.com/gavv.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(102, "Tokusatsu")),
+            sources = listOf(com.himeeve.app.models.Source(3, "720p", "hls", "https://cdn.example.com/gavv.m3u8")),
+            episodeCount = 8,
+            hasPlayableStream = true
+        )
+
+        vm.seedCatalogForTesting(
+            movies = listOf(animeMovie, filmMovie, tokuMovie),
+            latestReleases = listOf(animeMovie, filmMovie, tokuMovie)
+        )
+
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Home screen") {
+                    composable("Home screen") {
+                        homescreen(navController = nav, movieViewModel = vm)
+                    }
+                    composable("Search screen") {}
+                    composable("Inbox screen") {}
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // 1. Default: Semua (category 0) contains all 3 items in StateFlow
+        assertEquals(0, vm.selectedCategory.value)
+        assertEquals(setOf(animeTitle, filmTitle, tokuTitle), vm.homeUiState.value.movies.map { it.title }.toSet())
+
+        // 2. Click Anime chip -> StateFlow & rendered HomeScreen MUST only contain Anime
+        composeRule.onNodeWithTag("home_cat_101").performClick()
+        composeRule.waitForIdle()
+        assertEquals(101, vm.selectedCategory.value)
+        assertEquals(listOf(animeTitle), vm.homeUiState.value.movies.map { it.title })
+        assertTrue(
+            "Anime title must be rendered when Anime tab is selected",
+            composeRule.onAllNodesWithText(animeTitle).fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            "Film title must NOT be rendered when Anime tab is selected",
+            composeRule.onAllNodesWithText(filmTitle).fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Tokusatsu title must NOT be rendered when Anime tab is selected",
+            composeRule.onAllNodesWithText(tokuTitle).fetchSemanticsNodes().isEmpty()
+        )
+
+        // 3. Click Film chip -> StateFlow & rendered HomeScreen MUST only contain Film
+        composeRule.onNodeWithTag("home_cat_103").performClick()
+        composeRule.waitForIdle()
+        assertEquals(103, vm.selectedCategory.value)
+        assertEquals(listOf(filmTitle), vm.homeUiState.value.movies.map { it.title })
+        assertTrue(
+            "Film title must be rendered when Film tab is selected",
+            composeRule.onAllNodesWithText(filmTitle).fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            "Anime title must NOT be rendered when Film tab is selected",
+            composeRule.onAllNodesWithText(animeTitle).fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Tokusatsu title must NOT be rendered when Film tab is selected",
+            composeRule.onAllNodesWithText(tokuTitle).fetchSemanticsNodes().isEmpty()
+        )
+
+        // 4. Click Tokusatsu chip -> StateFlow & rendered HomeScreen MUST only contain Tokusatsu
+        composeRule.onNodeWithTag("home_cat_102").performClick()
+        composeRule.waitForIdle()
+        assertEquals(102, vm.selectedCategory.value)
+        assertEquals(listOf(tokuTitle), vm.homeUiState.value.movies.map { it.title })
+        assertTrue(
+            "Tokusatsu title must be rendered when Tokusatsu tab is selected",
+            composeRule.onAllNodesWithText(tokuTitle).fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            "Anime title must NOT be rendered when Tokusatsu tab is selected",
+            composeRule.onAllNodesWithText(animeTitle).fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Film title must NOT be rendered when Tokusatsu tab is selected",
+            composeRule.onAllNodesWithText(filmTitle).fetchSemanticsNodes().isEmpty()
+        )
+
+        // 5. Return to Semua & toggle Serial -> updates selectedType StateFlow and excludes non-episodic movie
+        composeRule.onNodeWithTag("home_cat_0").performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, vm.selectedCategory.value)
+        assertEquals(3, vm.homeUiState.value.movies.size)
+
+        composeRule.onNodeWithTag("home_type_SERIES").performClick()
+        composeRule.waitForIdle()
+        assertEquals(com.himeeve.app.models.ContentType.SERIES, vm.selectedType.value)
+        assertTrue(
+            "Serial toggle must exclude standalone non-episodic Film title",
+            vm.homeUiState.value.movies.none { it.title == filmTitle }
+        )
+        assertTrue(
+            "Serial toggle must retain episodic Anime & Tokusatsu titles",
+            vm.homeUiState.value.movies.map { it.title }.containsAll(listOf(animeTitle, tokuTitle))
+        )
+    }
 }
