@@ -261,12 +261,14 @@ class LiveStreamVerificationTest {
         val cndCandidates = (
             OploverzAdapter.search("Class no Daikirai") +
                 AnirakuAdapter.search("Class no Daikirai") +
-                SamehadakuAdapter.search("Class no Daikirai")
-            ).filter { it.image.isNotBlank() }
+                SamehadakuAdapter.search("Class no Daikirai") +
+                ProviderManager.searchAll("Class no Daikirai")
+            ).distinctBy { it.id }.filter { it.image.isNotBlank() }
         assertTrue("Class no Daikirai must be found with a valid poster", cndCandidates.isNotEmpty())
         var cndHttp = 0
         for (item in cndCandidates.take(4)) {
-            val resolved = ProviderManager.resolveSources(item.id)
+            val resolved = ProviderManager.resolveSources(item.id, item.title)
+                .ifEmpty { ProviderManager.resolveEpisodeWithFallback(item.id, item.title, 1) }
             for (src in resolved.take(2)) {
                 val (code, _, _) = probeStreamExoPlayerParity(src)
                 if (code in listOf(200, 206)) {
@@ -415,13 +417,15 @@ class LiveStreamVerificationTest {
                                 epWithSources != null ->
                                     epWithSources.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
                                 eps.lastOrNull()?.let { ProviderManager.ownsId(it.id) } == true ->
-                                    ProviderManager.resolveSources(eps.last().id)
-                                        .ifEmpty { ProviderManager.resolveSources(item.id) }
-                                ProviderManager.ownsId(item.id) -> ProviderManager.resolveSources(item.id)
+                                    ProviderManager.resolveEpisodeWithFallback(eps.last().id, item.title, eps.size)
+                                        .ifEmpty { ProviderManager.resolveSources(item.id, item.title) }
+                                ProviderManager.ownsId(item.id) ->
+                                    ProviderManager.resolveSources(item.id, item.title)
+                                        .ifEmpty { ProviderManager.resolveEpisodeWithFallback(item.id, item.title, 1) }
                                 else -> emptyList()
                             }
                         }
-                        ProviderManager.ownsId(item.id) -> ProviderManager.resolveSources(item.id)
+                        ProviderManager.ownsId(item.id) -> ProviderManager.resolveSources(item.id, item.title)
                         else -> emptyList()
                     }
                 }.getOrDefault(emptyList())
