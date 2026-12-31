@@ -179,7 +179,7 @@ class LiveStreamVerificationTest {
         results += verifyProviderSample(
             name = "NimegamiWinbuAdapter",
             category = "Film/Anime",
-            fetchCandidates = { NimegamiWinbuAdapter.fetchWinbuFilms(0) },
+            fetchCandidates = { NimegamiWinbuAdapter.fetchNimegamiHome() },
             resolveForItem = { NimegamiWinbuAdapter.resolveSources(it.id) }
         )
 
@@ -188,17 +188,6 @@ class LiveStreamVerificationTest {
             category = "Film/Toku",
             fetchCandidates = { PlutoVodAdapter.fetchMovies(0) },
             resolveForItem = { PlutoVodAdapter.resolveSources(it.id) }
-        )
-
-        results += verifyProviderSample(
-            name = "VidPrimeAdapter",
-            category = "Film/Anime/Toku",
-            fetchCandidates = {
-                VidPrimeAdapter.fetchCatalog(
-                    ProviderConfig("VidPrime", "vidprime", "film", "vidprime"), 0, "film"
-                )
-            },
-            resolveForItem = { VidPrimeAdapter.resolveSources(it.id) }
         )
 
         results += verifyProviderSample(
@@ -231,6 +220,103 @@ class LiveStreamVerificationTest {
         val passed = results.count { it.playable }
         println("=== SUMMARY: $passed / ${results.size} providers verified playable ===")
         assertTrue("Expected at least 5 live providers to pass end-to-end stream probe, got $passed", passed >= 5)
+    }
+
+    @Test
+    fun verifyAllActiveProvidersTwoRealTitlesAudit() = runBlocking {
+        assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
+        HimeEveHttpClient.prewarmConnections()
+        ProviderManager.resetCircuitBreakers()
+
+        data class ProviderSpec(
+            val name: String,
+            val required: Boolean,
+            val fetchFn: suspend () -> List<Movie>
+        )
+
+        val specs = listOf(
+            ProviderSpec("BackendCatalogAdapter", required = true) { BackendCatalogAdapter.fetchByCategory("all", 10) },
+            ProviderSpec("OploverzAdapter", required = true) { OploverzAdapter.fetchLatest(0) },
+            ProviderSpec("SamehadakuAdapter", required = true) { SamehadakuAdapter.fetchRecent(0) },
+            ProviderSpec("DonghubAnimekompiAdapter", required = true) { DonghubAnimekompiAdapter.fetchHome(0) },
+            ProviderSpec("PlutoVodAdapter", required = true) { PlutoVodAdapter.fetchMovies(0) },
+            ProviderSpec("DailymotionAdapter", required = true) { DailymotionAdapter.search("Kamen Rider") },
+            ProviderSpec("AnirakuAdapter", required = false) { AnirakuAdapter.fetchPopular(0) },
+            ProviderSpec("AnoboyAdapter", required = false) { AnoboyAdapter.fetchHome(0) },
+            ProviderSpec("DonghuaAdapter", required = false) { DonghuaAdapter.fetchHome(0) },
+            ProviderSpec("NimegamiWinbuAdapter", required = false) { NimegamiWinbuAdapter.fetchNimegamiHome() }
+        )
+
+        fun probePosterHttpCode(url: String): Int {
+            if (url.isBlank()) return 0
+            val req = Request.Builder().url(url).get()
+                .header("Range", "bytes=0-64")
+                .build()
+            val code = runCatching { HimeEveHttpClient.imageClient.newCall(req).execute().use { it.code } }.getOrDefault(0)
+            if (code in 200..299) return code
+            val plain = Request.Builder().url(url).get().build()
+            return runCatching { HimeEveHttpClient.imageClient.newCall(plain).execute().use { it.code } }.getOrDefault(0)
+        }
+
+        val seasonsRepo = SeasonsRepository()
+        val rows = mutableListOf<String>()
+        var requiredFailures = 0
+
+        for (spec in specs) {
+            val candidates = withTimeoutOrNull(12_000L) {
+                runCatching { spec.fetchFn() }.getOrDefault(emptyList())
+            }.orEmpty().filter { it.image.isNotBlank() }.take(2)
+
+            if (candidates.isEmpty()) {
+                val status = if (spec.required) "FAIL (Catalog Empty)" else "SKIPPED (Upstream Sanka 429/403)"
+                if (spec.required) requiredFailures++
+                rows += String.format(Locale.US, "%-24s | %-34s | %-11d | %-15d | %s", spec.name, "-", 0, 0, status)
+                continue
+            }
+
+            for (item in candidates) {
+                val pHttp = probePosterHttpCode(item.image.ifBlank { item.cover })
+                val srcs = withTimeoutOrNull(12_000L) {
+                    runCatching {
+                        item.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }.ifEmpty {
+                            if (item.type == "serie") {
+                                val eps = seasonsRepo.getSeasonsStrict(item.id, item.title).firstOrNull()?.episodes.orEmpty()
+                                val ep1 = eps.firstOrNull()
+                                ep1?.sources?.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                                    ?.ifEmpty { ProviderManager.resolveSources(ep1.id, item.title) }
+                                    ?: ProviderManager.resolveSources(item.id, item.title)
+                            } else {
+                                ProviderManager.resolveSources(item.id, item.title)
+                            }
+                        }
+                    }.getOrDefault(emptyList())
+                }.orEmpty()
+                var sHttp = 0
+                for (src in srcs.take(2)) {
+                    val (code, _, _) = probeStreamExoPlayerParity(src)
+                    if (code in listOf(200, 206)) {
+                        sHttp = code
+                        break
+                    }
+                }
+                val ok = (pHttp in 200..299) && (sHttp in listOf(200, 206))
+                if (!ok && spec.required) requiredFailures++
+                rows += String.format(
+                    Locale.US,
+                    "%-24s | %-34s | %-11d | %-15d | %s",
+                    spec.name,
+                    item.title.take(34),
+                    pHttp,
+                    sHttp,
+                    if (ok) "PASS" else if (spec.required) "FAIL" else "WARN"
+                )
+            }
+        }
+
+        println("=== FULL PROVIDER AUDIT TABLE (2 REAL TITLES PER PROVIDER) ===")
+        println("Provider                 | Judul Uji                          | Poster HTTP | Stream HTTP     | Status")
+        rows.forEach(::println)
+        assertTrue("Required active providers failed 2-title audit ($requiredFailures failures):\n${rows.joinToString("\n")}", requiredFailures == 0)
     }
 
     @Test

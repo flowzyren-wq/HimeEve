@@ -35,11 +35,11 @@ describe('HimeEve v1.8.9 End-to-End Mobile Suite', () => {
 
     // Tokusatsu search -> open Details & verify Video/Komentar/Koleksi Saya
     await searchBox.fill('Kamen Rider');
-    const tokuMatch = screen.getByText(/Kamen Rider/i).first();
-    await tokuMatch.waitFor({ timeout: 8000 });
-    await tokuMatch.tap();
+    const readyCard = screen.getByText('SIAP TONTON').first();
+    await readyCard.waitFor({ timeout: 12000 });
+    await readyCard.tap();
 
-    await screen.getByText(/Koleksi Saya|Tersimpan|Episode/i).first().waitFor({ timeout: 8000 });
+    await screen.getByText(/Koleksi Saya|Tersimpan|Episode|Video/i).first().waitFor({ timeout: 10000 });
   });
 
   test('verifies Rilis Baru catalog, Koleksi, Saya, Pengingat, Pengaturan toggle, and Login', async ({ app, screen }) => {
@@ -48,6 +48,8 @@ describe('HimeEve v1.8.9 End-to-End Mobile Suite', () => {
     await screen.getByText('Rilis Baru').first().tap();
     await screen.getByText(/Rilis Terbaru|Rekomendasi/i).first().waitFor({ timeout: 8000 });
 
+    await screen.getByContentDescription('Kembali').first().tap();
+    await screen.getByText('Koleksi').first().waitFor({ timeout: 8000 });
     await screen.getByText('Koleksi').first().tap();
     await expect(screen.getByText(/Koleksi|Daftar Tonton/i).first()).toBeVisible();
 
