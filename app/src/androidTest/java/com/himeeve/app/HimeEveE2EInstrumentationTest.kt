@@ -81,14 +81,20 @@ class HimeEveE2EInstrumentationTest {
                 composeRule.onAllNodesWithTag("quick_access_Anime").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // 3. Verify Quick Access "Anime" opens CatalogScreen and Back preserves Home
+        // 3. Verify Quick Access "Anime" & Top Bar "Donghua" switch to 3-column Catalog Grid and Back returns to Home
         composeRule.onNodeWithTag("quick_access_Anime").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000L) {
-            composeRule.onAllNodesWithText("Rekomendasi").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("home_category_catalog_grid_anime").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithTag("subfilter_Terbaru").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("home_tab_donghua").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithTag("home_category_catalog_grid_donghua").fetchSemanticsNodes().isNotEmpty()
         }
         androidx.test.espresso.Espresso.pressBack()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithTag("quick_access_Rilis Baru").fetchSemanticsNodes().isNotEmpty()
         }
 
         // 4. Navigate to Cari, run real search via chip, capture screenshot, and open DetailsScreen
