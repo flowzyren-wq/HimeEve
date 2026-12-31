@@ -477,7 +477,7 @@ fun homescreen(
                                         FeaturedMovieCard(
                                             movie = movie,
                                             isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
-                                            onOpen = { openDetails(navController, movie.type, movie.id) },
+                                            onOpen = { openDetails(navController, movie) },
                                             onWatchlist = { movieViewModel.toggleWatchlist(context, movie) }
                                         )
                                     }
@@ -543,14 +543,22 @@ fun homescreen(
                                     Text("Otomatis lanjut dari posisi terakhirmu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                                 }
                             }
-                            LazyRow(
+                        LazyRow(
                                 contentPadding = PaddingValues(horizontal = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 items(state.watchHistory.take(12), key = { "home_hist_${it.key}" }) { entry ->
                                     WatchHistoryThumbnailCard(
                                         entry = entry,
-                                        onClick = { openDetails(navController, entry.type, entry.id) }
+                                        onClick = {
+                                            openDetails(
+                                                navController = navController,
+                                                type = entry.type,
+                                                id = entry.id,
+                                                title = entry.title,
+                                                poster = entry.posterUrl.ifBlank { entry.coverUrl }
+                                            )
+                                        }
                                     )
                                 }
                             }
@@ -575,7 +583,8 @@ fun homescreen(
                         recommendations = recommendedMovies,
                         isLoading = state.isRecommendationLoading,
                         navController = navController,
-                        movieViewModel = movieViewModel
+                        movieViewModel = movieViewModel,
+                        onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
                     )
                 }
 
@@ -586,7 +595,8 @@ fun homescreen(
                             subtitle = "Anime airing populer dan koleksi siap tonton",
                             movies = animeSection,
                             navController = navController,
-                            movieViewModel = movieViewModel
+                            movieViewModel = movieViewModel,
+                            onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
                         )
                     }
                 }
@@ -598,7 +608,8 @@ fun homescreen(
                             subtitle = "Film trending, klasik, dokumenter, dan kanal pilihan",
                             movies = filmSection,
                             navController = navController,
-                            movieViewModel = movieViewModel
+                            movieViewModel = movieViewModel,
+                            onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
                         )
                     }
                 }
@@ -610,7 +621,8 @@ fun homescreen(
                             subtitle = "Kamen Rider, Super Sentai, Ultraman, Garo, dan Kaiju",
                             movies = tokusatsuSection,
                             navController = navController,
-                            movieViewModel = movieViewModel
+                            movieViewModel = movieViewModel,
+                            onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
                         )
                     }
                 }
@@ -622,7 +634,8 @@ fun homescreen(
                             subtitle = "Pilihan berating tinggi lintas kategori",
                             movies = topRated,
                             navController = navController,
-                            movieViewModel = movieViewModel
+                            movieViewModel = movieViewModel,
+                            onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
                         )
                     }
                 }
@@ -634,7 +647,8 @@ fun homescreen(
                             subtitle = "Jelajahi koleksi ${genre.title.lowercase()}",
                             movies = movies,
                             navController = navController,
-                            movieViewModel = movieViewModel
+                            movieViewModel = movieViewModel,
+                            onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
                         )
                     }
                 }
@@ -673,8 +687,9 @@ fun homescreen(
                             MoviePosterCard(
                                 movie = movie,
                                 isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
-                                onOpen = { openDetails(navController, movie.type, movie.id) },
+                                onOpen = { openDetails(navController, movie) },
                                 onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
+                                onPosterFailed = { brokenPosterKeys["${movie.type}_${movie.id}"] = true },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -1245,7 +1260,8 @@ private fun RecommendedForYouSection(
     recommendations: List<Movie>,
     isLoading: Boolean,
     navController: NavController,
-    movieViewModel: MovieViewModel
+    movieViewModel: MovieViewModel,
+    onPosterFailed: (Movie) -> Unit = {}
 ) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -1314,8 +1330,9 @@ private fun RecommendedForYouSection(
                     MoviePosterCard(
                         movie = movie,
                         isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
-                        onOpen = { openDetails(navController, movie.type, movie.id) },
+                        onOpen = { openDetails(navController, movie) },
                         onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
+                        onPosterFailed = { onPosterFailed(movie) },
                         modifier = Modifier.width(145.dp)
                     )
                 }
@@ -1345,7 +1362,7 @@ private fun MovieSection(
                 MoviePosterCard(
                     movie = movie,
                     isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
-                    onOpen = { openDetails(navController, movie.type, movie.id) },
+                    onOpen = { openDetails(navController, movie) },
                     onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
                     onPosterFailed = { onPosterFailed(movie) },
                     modifier = Modifier.width(145.dp)
@@ -1509,7 +1526,7 @@ fun ItemUi(movie: Movie, navController: NavController, movieViewModel: MovieView
     MoviePosterCard(
         movie = movie,
         isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
-        onOpen = { openDetails(navController, movie.type, movie.id) },
+        onOpen = { openDetails(navController, movie) },
         onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
         modifier = Modifier.padding(horizontal = 5.dp, vertical = 8.dp)
     )
@@ -1601,8 +1618,32 @@ private fun HomeEndFooter(
     }
 }
 
-fun openDetails(navController: NavController, type: String, id: Int) {
-    navController.navigate("Details screen/$type/$id")
+fun openDetails(
+    navController: NavController,
+    type: String,
+    id: Int,
+    title: String = "",
+    poster: String = ""
+) {
+    val cleanTitle = title.trim()
+    val cleanPoster = poster.trim()
+    if (cleanTitle.isBlank() && cleanPoster.isBlank()) {
+        navController.navigate("Details screen/$type/$id")
+    } else {
+        val t = android.net.Uri.encode(cleanTitle)
+        val p = android.net.Uri.encode(cleanPoster)
+        navController.navigate("Details screen/$type/$id?title=$t&poster=$p")
+    }
+}
+
+fun openDetails(navController: NavController, movie: Movie) {
+    openDetails(
+        navController = navController,
+        type = movie.type,
+        id = movie.id,
+        title = movie.title,
+        poster = movie.image.ifBlank { movie.cover }
+    )
 }
 
 private data class QuickAccessItem(
@@ -1709,7 +1750,7 @@ private fun Top10RankingSection(
                     MoviePosterCard(
                         movie = movie,
                         isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
-                        onOpen = { openDetails(navController, movie.type, movie.id) },
+                        onOpen = { openDetails(navController, movie) },
                         onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
                         onPosterFailed = { onPosterFailed(movie) },
                         modifier = Modifier.weight(1f)

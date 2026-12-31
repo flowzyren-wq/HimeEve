@@ -353,4 +353,87 @@ class HimeEveHeadlessUiTest {
         assertEquals("Koleksi must remain single-line at 1.3x font scale on 360dp", 1, koleksiLayouts.first().lineCount)
         assertEquals("Tonton must remain single-line at 1.3x font scale on 360dp", 1, tontonLayouts.first().lineCount)
     }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun detailsScreenAt360dpHidesZeroRatingAndEditorialBackdropText() {
+        val vm = MovieViewModel()
+        val eightySix = com.himeeve.app.models.Movie(
+            id = 27_123_456,
+            type = "serie",
+            title = "86 Eighty-Six Part 1",
+            description = "Animasi aksi fiksi ilmiah tentang skuadron Spearhead.",
+            year = 2021,
+            imdb = 0.0,
+            image = "",
+            cover = "",
+            genres = listOf(com.himeeve.app.models.Genre(101, "Anime")),
+            status = "Completed"
+        )
+        vm.setDetailsMovie(eightySix)
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Details screen/serie/27123456") {
+                    composable("Details screen/serie/27123456") {
+                        DetailsScreen(
+                            navController = nav,
+                            type = "serie",
+                            id = 27_123_456,
+                            movieViewModel = vm,
+                            fallbackTitle = eightySix.title
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Nilai HimeEve ✎").assertIsDisplayed()
+        assertTrue(
+            "Zero score ★ 0,0 HimeEve must never be rendered",
+            composeRule.onAllNodesWithText("★ 0,0 HimeEve ✎").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Editorial backdrop badge ANIME must not overlap center player box controls",
+            composeRule.onAllNodesWithText("ANIME").fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun playerScreenPipModeHidesAllControlsAndHud() {
+        com.himeeve.app.utils.PipHelper.setInPipMode(true)
+        try {
+            composeRule.setContent {
+                HimeEveTheme {
+                    val nav = rememberNavController()
+                    NavHost(navController = nav, startDestination = "Player screen") {
+                        composable("Player screen") {
+                            com.himeeve.app.navigation.PlayerScreen(
+                                navController = nav,
+                                encodedTitle = "DanDaDan Episode 1",
+                                encodedUrl = "https://cdn.example.com/v.m3u8",
+                                availableSourcesJson = "[]"
+                            )
+                        }
+                    }
+                }
+            }
+            composeRule.waitForIdle()
+            assertTrue(
+                "+85 dtk Lewati Intro must be hidden in PiP mode",
+                composeRule.onAllNodesWithText("+85 dtk Lewati Intro").fetchSemanticsNodes().isEmpty()
+            )
+            assertTrue(
+                "Menyiapkan tayangan overlay must be hidden in PiP mode",
+                composeRule.onAllNodesWithText("Menyiapkan tayangan…").fetchSemanticsNodes().isEmpty()
+            )
+            assertTrue(
+                "Player back button must be hidden in PiP mode",
+                composeRule.onAllNodesWithText("DanDaDan Episode 1").fetchSemanticsNodes().isEmpty()
+            )
+        } finally {
+            com.himeeve.app.utils.PipHelper.setInPipMode(false)
+        }
+    }
 }

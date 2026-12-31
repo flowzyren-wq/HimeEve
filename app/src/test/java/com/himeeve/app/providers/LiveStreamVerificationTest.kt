@@ -460,6 +460,122 @@ class LiveStreamVerificationTest {
     }
 
     @Test
+    fun verifyFiveRealTitlesPlaybackStressTest() = runBlocking {
+        assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
+        HimeEveHttpClient.prewarmConnections()
+        ProviderManager.resetCircuitBreakers()
+
+        data class StressTarget(val label: String, val query: String?, val categoryHint: String)
+
+        val latestFeed = withTimeoutOrNull(20_000L) {
+            MovieRepository().fetchLatestReleases(forceRefresh = true)
+        }.orEmpty()
+        assertTrue("Rilis Baru feed must not be empty", latestFeed.size >= 2)
+
+        val results = mutableListOf<String>()
+        var failures = 0
+        val seasonsRepo = SeasonsRepository()
+
+        fun probePosterHttp(url: String): Int {
+            if (url.isBlank()) return 0
+            val req = Request.Builder().url(url).get()
+                .header("Range", "bytes=0-64")
+                .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
+                .build()
+            return runCatching {
+                HimeEveHttpClient.fastProbeClient.newCall(req).execute().use { it.code }
+            }.getOrDefault(0)
+        }
+
+        suspend fun runFlow(label: String, candidates: List<Movie>) {
+            val t0 = System.currentTimeMillis()
+            var winnerProvider = "-"
+            var winnerTitle = label
+            var posterHttp = 0
+            var streamHttp = 0
+
+            for (item in candidates.take(4)) {
+                val pCode = probePosterHttp(item.image.ifBlank { item.cover })
+                val srcs = withTimeoutOrNull(18_000L) {
+                    runCatching {
+                        val direct = item.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                        if (direct.isNotEmpty()) direct
+                        else if (item.type == "serie") {
+                            val seasons = seasonsRepo.getSeasonsStrict(item.id, item.title)
+                            val ep1 = seasons.firstOrNull()?.episodes?.firstOrNull()
+                            when {
+                                ep1 != null && ep1.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) } ->
+                                    ep1.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                                ep1 != null ->
+                                    ProviderManager.resolveEpisodeWithFallback(ep1.id, item.title, 1)
+                                else ->
+                                    ProviderManager.resolveEpisodeWithFallback(item.id, item.title, 1)
+                            }
+                        } else {
+                            ProviderManager.resolveSources(item.id, item.title)
+                        }
+                    }.getOrDefault(emptyList())
+                }.orEmpty().filter {
+                    SeasonsRepository.isDirectPlayableVideoUrl(it.url) || it.url.startsWith("https://", ignoreCase = true)
+                }
+
+                for (src in srcs.take(3)) {
+                    val (code, ct, _) = probeStreamExoPlayerParity(src)
+                    val validMime = ct.contains("video", ignoreCase = true) ||
+                        ct.contains("mpegurl", ignoreCase = true) ||
+                        ct.contains("octet-stream", ignoreCase = true) ||
+                        ct.contains("mp4", ignoreCase = true) ||
+                        ct.contains("matroska", ignoreCase = true) ||
+                        ct.contains("vnd.apple", ignoreCase = true) ||
+                        src.url.contains(".m3u8", ignoreCase = true) ||
+                        src.url.contains(".mp4", ignoreCase = true)
+                    if (code in listOf(200, 206) && validMime) {
+                        winnerProvider = ProviderManager.providerNameForId(item.id)
+                            ?: item.status.substringBefore("·").trim().ifBlank { "MultiProvider" }
+                        winnerTitle = item.title
+                        posterHttp = pCode
+                        streamHttp = code
+                        break
+                    }
+                }
+                if (streamHttp in listOf(200, 206)) break
+            }
+
+            val elapsed = System.currentTimeMillis() - t0
+            val passed = streamHttp in listOf(200, 206) && posterHttp in listOf(200, 206)
+            if (!passed) failures++
+            results += String.format(
+                Locale.US,
+                "[%s] %-40s | %-20s | posterHTTP=%d | streamHTTP=%d | resolve=%dms",
+                if (passed) "PASS" else "FAIL",
+                winnerTitle.take(40),
+                winnerProvider.take(20),
+                posterHttp,
+                streamHttp,
+                elapsed
+            )
+        }
+
+        // 1. 86 Eighty-Six (reported screenshot case)
+        runFlow("86 Eighty-Six", OploverzAdapter.search("86 Eighty-Six") + ProviderManager.searchAll("86 Eighty-Six"))
+        // 2. DanDaDan
+        runFlow("DanDaDan", OploverzAdapter.search("Dandadan") + AnirakuAdapter.search("Dandadan"))
+        // 3. Class no Daikirai
+        runFlow("Class no Daikirai", OploverzAdapter.search("Class no Daikirai") + AnirakuAdapter.search("Class no Daikirai"))
+        // 4. Tokusatsu real title
+        runFlow("Kamen Rider", DailymotionAdapter.search("Kamen Rider") + ProviderManager.searchAll("Kamen Rider"))
+        // 5. Film real title
+        runFlow("Film Populer", PlutoVodAdapter.fetchMovies(0) + BackendCatalogAdapter.fetchByCategory("film", 10))
+        // 6 & 7. Top 2 Rilis Baru real items
+        runFlow("Rilis Baru #1", listOf(latestFeed[0]))
+        runFlow("Rilis Baru #2", listOf(latestFeed[1]))
+
+        println("=== 5+ REAL TITLES FULL USER-FLOW STRESS TEST ===")
+        results.forEach(::println)
+        assertTrue("Some real titles failed full playback stress test:\n${results.joinToString("\n")}", failures == 0)
+    }
+
+    @Test
     fun circuitBreakerOpensAfterTwoFailuresAndResetsOnSuccess() {
         ProviderManager.resetCircuitBreakers()
         val key = "test_flaky_provider"

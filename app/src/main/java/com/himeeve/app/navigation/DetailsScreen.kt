@@ -299,8 +299,12 @@ fun DetailsScreen(
     LaunchedEffect(firstPlayableEpisode?.id, retryEpoch, state.seasons) {
         val ep = firstPlayableEpisode ?: return@LaunchedEffect
         if (ep.sources.isEmpty() && ProviderManager.ownsId(ep.id)) {
+            val seriesTitle = currentMovie.title.takeUnless { it == "Title unavailable" }.orEmpty()
+            val epNum = (primaryEpisodeLocation?.episodeIndex ?: 0) + 1
             val resolved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { ProviderManager.resolveSources(ep.id) }.getOrDefault(emptyList())
+                runCatching {
+                    ProviderManager.resolveEpisodeWithFallback(ep.id, seriesTitle, epNum)
+                }.getOrDefault(emptyList())
             }
             if (resolved.isNotEmpty()) {
                 movieViewModel.updateEpisodeSources(ep.id, resolved)
@@ -606,7 +610,7 @@ fun DetailsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(228.dp)
-                        .background(Color.Black)
+                        .background(Color(0xFF13161E))
                         .clickable(enabled = !isLoadingTopPlayer && primarySources.isNotEmpty()) {
                             playSources(primaryPlayTitle, primarySources, primaryEpisodeTracking)
                         }
@@ -619,7 +623,8 @@ fun DetailsScreen(
                         type = currentMovie.type,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
-                        isBackdrop = currentMovie.cover.isNotBlank() && currentMovie.cover != currentMovie.image
+                        isBackdrop = currentMovie.cover.isNotBlank() && currentMovie.cover != currentMovie.image,
+                        showFallbackArtwork = false
                     )
                     Box(
                         modifier = Modifier.fillMaxSize().background(
@@ -695,6 +700,8 @@ fun DetailsScreen(
                                 shape = RoundedCornerShape(16.dp),
                                 color = HimeEveAccent.copy(alpha = 0.9f),
                                 modifier = Modifier.clickable {
+                                    ProviderManager.clearCachedSources(id)
+                                    firstPlayableEpisode?.id?.let(ProviderManager::clearCachedSources)
                                     retryEpoch++
                                     if (isSeries) {
                                         movieViewModel.loadMovieDetails(
@@ -787,8 +794,13 @@ fun DetailsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 item(key = "himeeve_rating_pill") {
-                                    val formatted = com.himeeve.app.utils.HimeEveRatingManager
-                                        .formatIndonesianScore(ratingSummary.average)
+                                    val ratingLabel = if (ratingSummary.average > 0.0) {
+                                        val formatted = com.himeeve.app.utils.HimeEveRatingManager
+                                            .formatIndonesianScore(ratingSummary.average)
+                                        "★ $formatted HimeEve ✎"
+                                    } else {
+                                        "Nilai HimeEve ✎"
+                                    }
                                     Surface(
                                         onClick = {
                                             ratingDraft = ratingSummary.userRating.takeIf { it > 0 } ?: 8
@@ -799,7 +811,7 @@ fun DetailsScreen(
                                         border = BorderStroke(1.dp, HimeEveAccent.copy(alpha = 0.45f))
                                     ) {
                                         Text(
-                                            text = "★ $formatted HimeEve ✎",
+                                            text = ratingLabel,
                                             color = HimeEveAccent,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
@@ -1129,7 +1141,7 @@ fun DetailsScreen(
                     items(suggestedMovies, key = { "rec_${it.type}_${it.id}" }) { rec ->
                         LokLokRecommendationRow(
                             movie = rec,
-                            onClick = { openDetails(navController, rec.type, rec.id) }
+                            onClick = { openDetails(navController, rec) }
                         )
                     }
                 }

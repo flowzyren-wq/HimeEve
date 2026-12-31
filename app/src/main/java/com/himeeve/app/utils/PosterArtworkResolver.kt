@@ -157,7 +157,7 @@ object PosterArtworkResolver {
         try {
             val cat = category.lowercase()
             val primaryVariant = variants.first()
-            val resolved: ResolvedArtwork? = withTimeoutOrNull(2_500L) {
+            val resolved: ResolvedArtwork? = withTimeoutOrNull(4_500L) {
                 coroutineScope {
                     val probes = when {
                         cat.contains("anime") || cat.contains("animasi") -> listOf(
@@ -178,7 +178,7 @@ object PosterArtworkResolver {
                     }
                     probes.awaitAll().firstOrNull { it != null && !isLowQualityVideoThumbnail(it.posterUrl) }
                         ?: variants.drop(1).firstNotNullOfOrNull { alt ->
-                            resolveFromAniList(alt, year) ?: resolveFromCinemeta(alt, year)
+                            resolveFromAniList(alt, year) ?: resolveFromJikan(alt, year) ?: resolveFromCinemeta(alt, year)
                         }
                         ?: resolveFromWikipedia(primaryVariant)
                 }
@@ -206,6 +206,13 @@ object PosterArtworkResolver {
         val parenMatches = Regex("\\(([^)]+)\\)").findAll(raw).map { it.groupValues[1] }.toList()
         val mainClean = cleanSearchTitle(raw)
         if (mainClean.length >= 2) variants.add(mainClean)
+        val strippedSeasonPart = mainClean
+            .replace(Regex("\\b(?:Part|Cour|Season|Musim|S)\\s*\\d+\\b", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (strippedSeasonPart.length >= 2 && strippedSeasonPart != mainClean) {
+            variants.add(strippedSeasonPart)
+        }
         for (inside in parenMatches) {
             if (inside.trim().matches(Regex("(18|19|20)\\d{2}"))) continue
             for (part in inside.split("/", "|")) {

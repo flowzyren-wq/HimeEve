@@ -319,19 +319,30 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
                 }
             }
 
-            coroutineScope {
-                candidates.distinctBy { it.second }.take(4).mapIndexed { idx, (q, embedUrl) ->
+            val rawResolved = coroutineScope {
+                candidates.distinctBy { it.second }.take(6).mapIndexed { idx, (q, embedUrl) ->
                     async {
-                        withTimeoutOrNull(3_800L) {
-                            val direct = extractDirectStreamUrl(embedUrl, "$base/") ?: return@withTimeoutOrNull null
-                            if (SeasonsRepository.isDirectPlayableVideoUrl(direct)) {
-                                val type = if (direct.contains(".m3u8", ignoreCase = true)) "m3u8" else "mp4"
-                                Source(idx + 1, "Oploverz $q", type, direct)
-                            } else null
-                        }
+                        withTimeoutOrNull(5_500L) {
+                            val directUrls = extractDirectStreamUrls(embedUrl, "$base/")
+                            directUrls.mapNotNull { direct ->
+                                if (SeasonsRepository.isDirectPlayableVideoUrl(direct) && isStreamReachable(direct)) {
+                                    val type = if (direct.contains(".m3u8", ignoreCase = true)) "m3u8" else "mp4"
+                                    val label = if (q.isNotBlank()) "Oploverz $q" else "Oploverz HD"
+                                    Source(idx + 1, label, type, direct)
+                                } else null
+                            }
+                        }.orEmpty()
                     }
-                }.awaitAll().filterNotNull().distinctBy { it.url }
+                }.awaitAll().flatten().distinctBy { it.url }
             }
+            // Prefer Blogger / Filedon CDN streams ahead of Pixeldrain (Pixeldrain can be throttled on some ISPs)
+            rawResolved.sortedBy { src ->
+                when {
+                    src.url.contains("googlevideo.com", ignoreCase = true) -> 0
+                    src.url.contains("filedon", ignoreCase = true) || src.url.contains("r2.dev", ignoreCase = true) -> 1
+                    else -> 2
+                }
+            }.mapIndexed { idx, s -> s.copy(id = idx + 1) }
         }.getOrDefault(emptyList())
 
         if (found.isNotEmpty()) {
@@ -340,41 +351,68 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
         return found
     }
 
-    private fun extractDirectStreamUrl(rawUrl: String, referer: String): String? {
+    private fun extractDirectStreamUrls(rawUrl: String, referer: String): List<String> {
         val lower = rawUrl.lowercase()
         if (lower.endsWith(".mp4") || lower.contains(".mp4?") ||
             lower.endsWith(".m3u8") || lower.contains(".m3u8?")
         ) {
-            return rawUrl
+            return listOf(rawUrl)
         }
         if (lower.contains("pixeldrain.com")) {
             val id = Regex("""pixeldrain\.com/(?:u|api/file)/([a-zA-Z0-9]+)""", RegexOption.IGNORE_CASE)
                 .find(rawUrl)?.groupValues?.getOrNull(1)
-            if (id != null) return "https://pixeldrain.com/api/file/$id"
+            if (id != null) return listOf("https://pixeldrain.com/api/file/$id")
         }
         if (lower.contains("filedon.co")) {
             val target = rawUrl.replace("/view/", "/embed/")
-            val html = runCatching { executeGet(target, referer = referer) }.getOrNull() ?: return null
+            val html = runCatching { executeGet(target, referer = referer) }.getOrNull() ?: return emptyList()
             val encoded = Regex("""data-page=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-                .find(html)?.groupValues?.getOrNull(1) ?: return null
+                .find(html)?.groupValues?.getOrNull(1) ?: return emptyList()
             val unescaped = encoded
                 .replace("&quot;", "\"")
                 .replace("&#039;", "'")
                 .replace("&amp;", "&")
                 .replace("\\/", "/")
-            val props = runCatching { JSONObject(unescaped).optJSONObject("props") }.getOrNull() ?: return null
+            val props = runCatching { JSONObject(unescaped).optJSONObject("props") }.getOrNull() ?: return emptyList()
+            val out = mutableListOf<String>()
             val direct = props.optString("url", "").trim()
-            if (direct.startsWith("http", ignoreCase = true)) return direct
+            if (direct.startsWith("http", ignoreCase = true)) out += direct
             val hls = props.optJSONObject("media")?.optString("hls_url", "")?.trim().orEmpty()
-            if (hls.startsWith("http", ignoreCase = true)) return hls
+            if (hls.startsWith("http", ignoreCase = true)) out += hls
+            return out.distinct()
         }
         if (lower.contains("blogger.com/video.g")) {
-            val html = runCatching { executeGet(rawUrl, referer = "https://www.blogger.com/") }.getOrNull() ?: return null
-            val match = Regex("""https?://[^\s"'<>\\]+googlevideo\.com/videoplayback[^\s"'<>\\]+""")
-                .find(html.replace("\\u003d", "=").replace("\\u0026", "&").replace("&amp;", "&"))
-            if (match != null) return match.value
+            val html = runCatching { executeGet(rawUrl, referer = "https://www.blogger.com/") }.getOrNull() ?: return emptyList()
+            val normalized = html
+                .replace("\\u003d", "=")
+                .replace("\\u0026", "&")
+                .replace("\\/", "/")
+                .replace("&amp;", "&")
+            val gvUrls = Regex("""https?://[a-z0-9.-]+\.googlevideo\.com/videoplayback[^\s"'<>\\]+""", RegexOption.IGNORE_CASE)
+                .findAll(normalized)
+                .map { it.value }
+                .filter { !it.contains("blogger.com", ignoreCase = true) }
+                .distinct()
+                .sortedBy { u -> if (u.contains("itag=22")) 0 else 1 }
+                .toList()
+            if (gvUrls.isNotEmpty()) return gvUrls
         }
-        return null
+        return emptyList()
+    }
+
+    private fun isStreamReachable(url: String): Boolean {
+        val req = Request.Builder()
+            .url(url)
+            .get()
+            .header("Range", "bytes=0-1")
+            .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
+            .build()
+        return runCatching {
+            HimeEveHttpClient.fastProbeClient.newCall(req).execute().use { res ->
+                val ct = res.header("Content-Type").orEmpty()
+                res.code in listOf(200, 206) && !ct.contains("text/html", ignoreCase = true)
+            }
+        }.getOrDefault(false)
     }
 
     private suspend fun loadFullSeriesIndex(): List<SeriesMeta> {
@@ -406,6 +444,20 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
         if (lastBaseResolvedAtMs > 0L && (now - lastBaseResolvedAtMs) < 15L * 60_000L) {
             return current
         }
+        for (base in (listOf(current) + FALLBACK_BASES).distinct()) {
+            val ok = runCatching {
+                val req = Request.Builder().url("$base/__data.json").head()
+                    .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
+                    .header("Referer", "$base/")
+                    .build()
+                HimeEveHttpClient.fastProbeClient.newCall(req).execute().use { it.isSuccessful }
+            }.getOrDefault(false)
+            if (ok) {
+                activeBaseUrl = base
+                lastBaseResolvedAtMs = now
+                return base
+            }
+        }
         val entryHtml = runCatching { executeGet(ENTRY_URL) }.getOrNull()
         if (!entryHtml.isNullOrBlank()) {
             val preconnect = Regex("""rel=["']preconnect["']\s+href=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
@@ -417,18 +469,6 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
                 activeBaseUrl = discovered
                 lastBaseResolvedAtMs = now
                 return discovered
-            }
-        }
-        for (base in (listOf(current) + FALLBACK_BASES).distinct()) {
-            val ok = runCatching {
-                val req = Request.Builder().url("$base/__data.json").head()
-                    .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT).build()
-                HimeEveHttpClient.fastProbeClient.newCall(req).execute().use { it.isSuccessful }
-            }.getOrDefault(false)
-            if (ok) {
-                activeBaseUrl = base
-                lastBaseResolvedAtMs = now
-                return base
             }
         }
         return current

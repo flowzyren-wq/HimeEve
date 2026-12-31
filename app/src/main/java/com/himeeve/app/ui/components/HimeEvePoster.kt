@@ -58,6 +58,7 @@ fun HimeEvePoster(
     contentScale: ContentScale = ContentScale.Crop,
     resolveRemoteIfMissing: Boolean = true,
     isBackdrop: Boolean = false,
+    showFallbackArtwork: Boolean = true,
     onPermanentFailure: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -105,10 +106,10 @@ fun HimeEvePoster(
     }
 
     Box(modifier = modifier) {
-        if (resolvedUrl.isNotBlank() && !imageLoaded && !loadFailed) {
+        if (resolvedUrl.isNotBlank() && !imageLoaded && !loadFailed && showFallbackArtwork) {
             val shimmerBrush = rememberHimeEveShimmerBrush()
             Box(modifier = Modifier.fillMaxSize().background(shimmerBrush))
-        } else if (resolvedUrl.isBlank() || loadFailed) {
+        } else if ((resolvedUrl.isBlank() || loadFailed) && showFallbackArtwork) {
             EditorialPosterFallback(
                 title = title,
                 year = year,

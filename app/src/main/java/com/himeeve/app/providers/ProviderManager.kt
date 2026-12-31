@@ -157,6 +157,70 @@ object ProviderManager {
         return emptyList()
     }
 
+    fun clearCachedSources(numericId: Int) {
+        if (numericId > 0) {
+            resolvedSourcesCache.remove(numericId)
+            unavailableIdsCache.remove(numericId)
+        }
+    }
+
+    suspend fun resolveEpisodeWithFallback(
+        episodeId: Int,
+        seriesTitle: String = "",
+        episodeNumber: Int = 1
+    ): List<Source> {
+        val primary = resolveSources(episodeId)
+        if (primary.isNotEmpty()) return primary
+
+        val cleanTitle = seriesTitle
+            .replace(Regex("\\(\\s*(18|19|20)\\d{2}\\s*\\)"), "")
+            .replace(Regex("\\[.*?\\]"), "")
+            .trim()
+        if (cleanTitle.length < 2) return emptyList()
+
+        val failedProvider = providerNameForId(episodeId)
+        val variants = buildList {
+            add(cleanTitle)
+            val stripped = cleanTitle
+                .replace(Regex("\\b(?:Part|Cour|Season|Musim|S)\\s*\\d+\\b", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+            if (stripped.length >= 2 && stripped != cleanTitle) add(stripped)
+        }
+
+        val seasonsRepo = com.himeeve.app.repository.SeasonsRepository()
+        for (q in variants) {
+            val hits = runCatching { searchAll(q) }.getOrDefault(emptyList())
+                .filter { it.type == "serie" }
+                .sortedBy { if (providerNameForId(it.id) == failedProvider) 1 else 0 }
+            for (hit in hits.take(4)) {
+                if (providerNameForId(hit.id) == failedProvider && hit.id == episodeId) continue
+                val seasons = runCatching { seasonsRepo.getSeasonsStrict(hit.id) }.getOrDefault(emptyList())
+                val eps = seasons.flatMap { it.episodes }
+                if (eps.isEmpty()) continue
+                val targetEp = eps.firstOrNull { ep ->
+                    Regex("\\b0*${episodeNumber}\\b").containsMatchIn(ep.title)
+                } ?: eps.getOrNull((episodeNumber - 1).coerceIn(0, eps.lastIndex))
+                    ?: continue
+                val direct = targetEp.sources.filter {
+                    com.himeeve.app.repository.SeasonsRepository.isDirectPlayableVideoUrl(it.url)
+                }
+                if (direct.isNotEmpty()) {
+                    resolvedSourcesCache.put(episodeId, direct)
+                    return direct
+                }
+                if (ownsId(targetEp.id)) {
+                    val resolved = runCatching { resolveSources(targetEp.id) }.getOrDefault(emptyList())
+                    if (resolved.isNotEmpty()) {
+                        resolvedSourcesCache.put(episodeId, resolved)
+                        return resolved
+                    }
+                }
+            }
+        }
+        return emptyList()
+    }
+
     private suspend fun recoverSourcesByTitle(numericId: Int, title: String): List<Source> {
         val adapter = registeredAdapters.firstOrNull { it.ownsId(numericId) }
         if (adapter != null) {

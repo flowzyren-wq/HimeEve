@@ -341,7 +341,15 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                                     SearchPosterCard(
                                         poster = poster,
                                         isInWatchlist = movieViewModel.isInWatchlist(poster.id, poster.type),
-                                        onClick = { openDetails(navController, poster.type, poster.id) },
+                                        onClick = {
+                                            openDetails(
+                                                navController = navController,
+                                                type = poster.type,
+                                                id = poster.id,
+                                                title = poster.title,
+                                                poster = poster.image.ifBlank { poster.cover }
+                                            )
+                                        },
                                         onWatchlist = { movieViewModel.toggleWatchlist(context, poster.toMovie()) }
                                     )
                                 }

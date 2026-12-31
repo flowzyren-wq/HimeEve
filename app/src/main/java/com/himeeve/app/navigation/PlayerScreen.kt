@@ -1263,6 +1263,7 @@ fun PlayerScreen(
             }
         )
 
+        if (!isInPictureInPictureMode) {
         if (isLoading && playbackError == null) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.66f)), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1747,6 +1748,7 @@ fun PlayerScreen(
                     }
                 }
             }
+        }
         }
     }
 

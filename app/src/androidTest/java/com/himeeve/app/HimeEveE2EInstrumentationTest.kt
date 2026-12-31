@@ -37,6 +37,18 @@ class HimeEveE2EInstrumentationTest {
 
     @Test
     fun coldStartToHomeAndNavigationSmokeTest() {
+        val inst = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val shotDir = java.io.File(inst.targetContext.getExternalFilesDir(null), "qa_screenshots").apply { mkdirs() }
+
+        fun captureScreen(filename: String) {
+            composeRule.waitForIdle()
+            val bmp = inst.uiAutomation.takeScreenshot() ?: return
+            java.io.File(shotDir, filename).outputStream().use { out ->
+                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 92, out)
+            }
+            bmp.recycle()
+        }
+
         // 1. 1x Android 12+ SplashScreen -> langsung masuk Home tanpa multi-splash/banner hop
         composeRule.waitUntil(timeoutMillis = 15_000L) {
             runCatching {
@@ -47,17 +59,22 @@ class HimeEveE2EInstrumentationTest {
             "Cold start must go directly to Home without showing Banner Screen",
             composeRule.onAllNodesWithText("Mulai menjelajah").fetchSemanticsNodes().isEmpty()
         )
-
-        // 2. Verify Quick Access "Rilis Baru" opens CatalogScreen and Back preserves Home state
-        composeRule.waitUntil(timeoutMillis = 15_000L) {
+        // Wait briefly for initial posters to settle before taking 360dp Home screenshot
+        composeRule.waitUntil(timeoutMillis = 12_000L) {
             runCatching {
                 composeRule.onAllNodesWithTag("quick_access_Rilis Baru").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
+        android.os.SystemClock.sleep(1_500L)
+        captureScreen("01_home_360dp.png")
+
+        // 2. Verify Quick Access "Rilis Baru" opens CatalogScreen and Back preserves Home state
         composeRule.onNodeWithTag("quick_access_Rilis Baru").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000L) {
             composeRule.onAllNodesWithText("Rilis Terbaru").fetchSemanticsNodes().isNotEmpty()
         }
+        android.os.SystemClock.sleep(1_500L)
+        captureScreen("02_catalog_360dp.png")
         androidx.test.espresso.Espresso.pressBack()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty() &&
@@ -74,7 +91,7 @@ class HimeEveE2EInstrumentationTest {
             composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // 4. Navigate to Cari, run real search via chip, and open DetailsScreen
+        // 4. Navigate to Cari, run real search via chip, capture screenshot, and open DetailsScreen
         composeRule.onNodeWithText("Cari").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Pencarian Populer").fetchSemanticsNodes().isNotEmpty()
@@ -83,11 +100,19 @@ class HimeEveE2EInstrumentationTest {
         composeRule.waitUntil(timeoutMillis = 15_000L) {
             composeRule.onAllNodesWithText("SIAP TONTON").fetchSemanticsNodes().isNotEmpty()
         }
+        android.os.SystemClock.sleep(1_200L)
+        captureScreen("03_search_360dp.png")
         composeRule.onAllNodesWithText("SIAP TONTON").onFirst().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000L) {
             composeRule.onAllNodesWithText("Komentar").fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithText("Video").fetchSemanticsNodes().isNotEmpty()
         }
+        // Wait for stream readiness on DetailsScreen and capture screenshot
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            composeRule.onAllNodesWithText("Memuat").fetchSemanticsNodes().isEmpty()
+        }
+        android.os.SystemClock.sleep(1_000L)
+        captureScreen("04_details_360dp.png")
         composeRule.onNodeWithText("Komentar").performClick()
         composeRule.onNodeWithText("Video").performClick()
         androidx.test.espresso.Espresso.pressBack()
@@ -106,6 +131,7 @@ class HimeEveE2EInstrumentationTest {
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Masuk / Daftar").fetchSemanticsNodes().isNotEmpty()
         }
+        captureScreen("05_profile_360dp.png")
         composeRule.onNodeWithText("Masuk / Daftar").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("0 Telah Mengikuti · 0 Fans").fetchSemanticsNodes().isEmpty()
@@ -134,6 +160,20 @@ class HimeEveE2EInstrumentationTest {
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Notifikasi Rilisan Baru").fetchSemanticsNodes().isNotEmpty()
         }
+        captureScreen("06_settings_360dp.png")
         composeRule.onNodeWithText("Notifikasi Rilisan Baru").performScrollTo().performClick()
+        androidx.test.espresso.Espresso.pressBack()
+
+        // 7. Rapid tab switching stress loop (Home -> Cari -> Koleksi -> Saya -> Home x2)
+        repeat(2) {
+            composeRule.onNodeWithText("Beranda").performClick()
+            composeRule.onNodeWithText("Cari").performClick()
+            composeRule.onNodeWithText("Koleksi").performClick()
+            composeRule.onNodeWithText("Saya").performClick()
+        }
+        composeRule.onNodeWithText("Beranda").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

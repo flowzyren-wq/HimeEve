@@ -383,21 +383,27 @@ private fun CatalogGridPosterCard(
                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                     )
                 }
-                IconButton(
-                    onClick = onWatchlist,
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.Black.copy(alpha = 0.44f))
+                        .clickable(onClick = onWatchlist)
+                        .padding(6.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        contentDescription = null,
-                        tint = if (isInWatchlist) HimeEveAccent else Color.White,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.44f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            contentDescription = if (isInWatchlist) "Hapus dari Koleksi" else "Simpan ke Koleksi",
+                            tint = if (isInWatchlist) HimeEveAccent else Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
                 if (movie.type == "serie" && movie.episodeCount > 0) {
                     Surface(
