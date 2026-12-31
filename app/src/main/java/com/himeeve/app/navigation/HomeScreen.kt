@@ -68,6 +68,7 @@ import com.himeeve.app.ui.components.ShimmerPosterRow
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -291,11 +292,14 @@ fun homescreen(
         }
     }
 
+    var isHeaderScrolled by remember { mutableStateOf(false) }
+
     Scaffold(
         containerColor = HimeEveBackground,
         topBar = {
             HomeHeader(
                 inboxUnreadCount = state.inboxUnreadCount,
+                isScrolled = isHeaderScrolled,
                 onOpenInbox = { navController.navigate("Inbox screen") },
                 onOpenSearch = { navController.navigate("Search screen") }
             )
@@ -327,6 +331,10 @@ fun homescreen(
             modifier = Modifier.fillMaxSize()
         ) { _ ->
             val tabListState = rememberLazyListState()
+            val scrolledNow by remember {
+                derivedStateOf { tabListState.firstVisibleItemIndex > 0 || tabListState.firstVisibleItemScrollOffset > 20 }
+            }
+            LaunchedEffect(scrolledNow) { isHeaderScrolled = scrolledNow }
             LazyColumn(
                 state = tabListState,
                 modifier = Modifier.fillMaxSize(),
@@ -456,34 +464,48 @@ fun homescreen(
                                     Text("${pagerState.currentPage + 1} / ${featuredPicks.size}", style = MaterialTheme.typography.labelMedium, color = HimeEveMuted)
                                 }
                             }
-                            HorizontalPager(
-                                state = pagerState,
-                                modifier = Modifier.fillMaxWidth().height(370.dp),
-                                contentPadding = PaddingValues(horizontal = 20.dp),
-                                pageSpacing = 12.dp,
-                                key = { page -> featuredPicks.getOrNull(page)?.let { "${it.type}_${it.id}" } ?: page }
-                            ) { page ->
-                                val pageOffset = abs(
-                                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                                ).coerceIn(0f, 1f)
-                                val scale = 1f - 0.045f * pageOffset
-                                val cardAlpha = 1f - 0.16f * pageOffset
-                                featuredPicks.getOrNull(page)?.let { movie ->
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .graphicsLayer {
-                                                scaleX = scale
-                                                scaleY = scale
-                                                alpha = cardAlpha
-                                            }
-                                    ) {
-                                        FeaturedMovieCard(
-                                            movie = movie,
-                                            isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
-                                            onOpen = { openDetails(navController, movie) },
-                                            onWatchlist = { movieViewModel.toggleWatchlist(context, movie) }
+                            Box(
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(
+                                            Brush.radialGradient(
+                                                colors = listOf(HimeEveAccent.copy(alpha = 0.14f), Color.Transparent),
+                                                radius = 520f
+                                            )
                                         )
+                                )
+                                HorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier.fillMaxWidth().height(370.dp),
+                                    contentPadding = PaddingValues(horizontal = 20.dp),
+                                    pageSpacing = 12.dp,
+                                    key = { page -> featuredPicks.getOrNull(page)?.let { "${it.type}_${it.id}" } ?: page }
+                                ) { page ->
+                                    val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                    val pageOffset = abs(signedOffset).coerceIn(0f, 1f)
+                                    val scale = 1f - 0.06f * pageOffset
+                                    val cardAlpha = 1f - 0.18f * pageOffset
+                                    featuredPicks.getOrNull(page)?.let { movie ->
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = scale
+                                                    scaleY = scale
+                                                    alpha = cardAlpha
+                                                    translationX = signedOffset * 18f
+                                                }
+                                        ) {
+                                            FeaturedMovieCard(
+                                                movie = movie,
+                                                isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
+                                                onOpen = { openDetails(navController, movie) },
+                                                onWatchlist = { movieViewModel.toggleWatchlist(context, movie) }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -703,8 +725,8 @@ fun homescreen(
 
                 if (state.isLoading) {
                     item(key = "pagination_loading") {
-                        Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = HimeEveAccent, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                            com.himeeve.app.ui.components.ShimmerPosterRow(count = 2)
                         }
                     }
                 } else if (hasMoreLocalItems || canLoadMoreFromApi) {
@@ -935,15 +957,29 @@ private fun WeeklyScheduleSheet(
 @Composable
 private fun HomeHeader(
     inboxUnreadCount: Int = 0,
+    isScrolled: Boolean = false,
     onOpenInbox: () -> Unit = {},
     onOpenSearch: () -> Unit = {}
 ) {
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(HimeEveBackground)
-            .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)
+    val headerBg by animateColorAsState(
+        targetValue = if (isScrolled) Color.White else HimeEveBackground,
+        animationSpec = tween(220),
+        label = "home-header-bg"
+    )
+    val headerElevation by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (isScrolled) 4.dp else 0.dp,
+        animationSpec = tween(220),
+        label = "home-header-elevation"
+    )
+    Surface(
+        color = headerBg,
+        shadowElevation = headerElevation
     ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)
+        ) {
         val compact = maxWidth < 380.dp
         val logoSize = if (compact) 32.dp else 36.dp
         val actionSize = 44.dp
@@ -1029,6 +1065,7 @@ private fun HomeHeader(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -1108,8 +1145,8 @@ internal fun FeaturedMovieCard(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.45f to Color(0xFF111318).copy(alpha = 0.55f),
-                        1f to Color(0xFF111318).copy(alpha = 0.94f)
+                        0.45f to Color.Black.copy(alpha = 0.45f),
+                        1f to Color.Black.copy(alpha = 0.85f)
                     )
                 )
             )
@@ -1222,9 +1259,9 @@ internal fun FeaturedMovieCard(
                             onWatchlist()
                         },
                         shape = RoundedCornerShape(50),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.52f)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color.Black.copy(alpha = 0.32f),
+                            containerColor = Color.White.copy(alpha = 0.22f),
                             contentColor = Color.White
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
@@ -1381,7 +1418,11 @@ private fun MoviePosterCard(
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.975f else 1f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow), label = "poster-scale")
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "poster-scale"
+    )
     var bookmarkPulse by remember { mutableStateOf(false) }
     val bookmarkScale by animateFloatAsState(
         targetValue = if (bookmarkPulse) 1.24f else 1f,
@@ -1390,7 +1431,12 @@ private fun MoviePosterCard(
         label = "card-bookmark-bounce"
     )
     Column(
-        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = interactionSource, indication = null, onClick = onOpen)
+        modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(interactionSource = interactionSource, indication = null) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onOpen()
+            }
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
@@ -1409,6 +1455,17 @@ private fun MoviePosterCard(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     onPermanentFailure = onPosterFailed
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f))
+                            )
+                        )
                 )
                 IconButton(
                     onClick = {
@@ -1730,27 +1787,37 @@ private fun Top10RankingSection(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             itemsIndexed(movies.take(10), key = { idx, it -> "top10_${idx}_${it.type}_${it.id}" }) { index, movie ->
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    modifier = Modifier.width(178.dp)
+                Box(
+                    modifier = Modifier.width(170.dp)
                 ) {
-                    Text(
-                        text = "${index + 1}",
-                        fontSize = 46.sp,
-                        fontWeight = FontWeight.Black,
-                        color = if (index < 3) com.himeeve.app.ui.theme.HimeEveAmber else HimeEveInk.copy(alpha = 0.24f),
-                        lineHeight = 46.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(end = 2.dp, bottom = 26.dp)
-                    )
                     MoviePosterCard(
                         movie = movie,
                         isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
                         onOpen = { openDetails(navController, movie) },
                         onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
                         onPosterFailed = { onPosterFailed(movie) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 18.dp)
+                    )
+                    Text(
+                        text = "${index + 1}",
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (index < 3) com.himeeve.app.ui.theme.HimeEveAmber else Color.White,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            shadow = androidx.compose.ui.graphics.Shadow(
+                                color = Color.Black.copy(alpha = 0.72f),
+                                offset = androidx.compose.ui.geometry.Offset(2f, 3f),
+                                blurRadius = 8f
+                            )
+                        ),
+                        lineHeight = 44.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(bottom = 36.dp)
                     )
                 }
             }
