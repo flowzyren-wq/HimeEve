@@ -110,7 +110,7 @@ fun SettingsScreen(
     }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
-            .getOrDefault("1.9.4")
+            .getOrDefault("1.9.5")
     }
 
     Scaffold(

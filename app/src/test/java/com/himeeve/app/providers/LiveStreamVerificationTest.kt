@@ -473,11 +473,26 @@ class LiveStreamVerificationTest {
         var failures = 0
         val seasonsRepo = SeasonsRepository()
 
+        fun posterRefererForUrl(url: String): String? {
+            val l = url.lowercase()
+            return when {
+                l.contains("otakudesu") -> "https://otakudesu.cloud/"
+                l.contains("anichin") -> "https://anichin.moe/"
+                l.contains("samehadaku") -> "https://samehadaku.casa/"
+                l.contains("oploverz") -> "https://oploverz.xin/"
+                l.contains("winbu") -> "https://winbu.org/"
+                l.contains("nimegami") -> "https://nimegami.id/"
+                else -> null
+            }
+        }
+
         fun probePosterHttp(url: String): Int {
             if (url.isBlank()) return 0
+            val ref = posterRefererForUrl(url)
             val rangeReq = Request.Builder().url(url).get()
                 .header("Range", "bytes=0-64")
                 .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
+                .apply { if (!ref.isNullOrBlank()) header("Referer", ref) }
                 .build()
             val code = runCatching {
                 HimeEveHttpClient.fastProbeClient.newCall(rangeReq).execute().use { it.code }
@@ -485,10 +500,26 @@ class LiveStreamVerificationTest {
             if (code in 200..299) return code
             val plainReq = Request.Builder().url(url).get()
                 .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
+                .apply { if (!ref.isNullOrBlank()) header("Referer", ref) }
                 .build()
             return runCatching {
                 HimeEveHttpClient.fastProbeClient.newCall(plainReq).execute().use { it.code }
             }.getOrDefault(0)
+        }
+
+        suspend fun resolvePlayablePosterHttp(item: Movie): Int {
+            val direct = probePosterHttp(item.image.ifBlank { item.cover })
+            if (direct in 200..299) return direct
+            val catHint = item.genres.joinToString(" ") { it.title }
+            val fallback = runCatching {
+                com.himeeve.app.utils.PosterArtworkResolver.resolveOfficialPoster(
+                    title = item.title,
+                    year = item.year,
+                    category = catHint,
+                    type = item.type
+                )?.posterUrl.orEmpty()
+            }.getOrDefault("")
+            return if (fallback.isNotBlank()) probePosterHttp(fallback) else direct
         }
 
         suspend fun runFlow(label: String, candidates: List<Movie>) {
@@ -499,7 +530,7 @@ class LiveStreamVerificationTest {
             var streamHttp = 0
 
             for (item in candidates.take(4)) {
-                val pCode = probePosterHttp(item.image.ifBlank { item.cover })
+                val pCode = resolvePlayablePosterHttp(item)
                 val srcs = withTimeoutOrNull(18_000L) {
                     runCatching {
                         val direct = item.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }

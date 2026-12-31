@@ -55,6 +55,19 @@ object PosterPreloader {
         return if (isBackdrop) "backdrop_v1:$clean" else "poster_v1:$clean"
     }
 
+    private fun refererForUrl(url: String): String? {
+        val l = url.lowercase()
+        return when {
+            l.contains("otakudesu") -> "https://otakudesu.cloud/"
+            l.contains("anichin") -> "https://anichin.moe/"
+            l.contains("samehadaku") -> "https://samehadaku.casa/"
+            l.contains("oploverz") -> "https://oploverz.xin/"
+            l.contains("winbu") -> "https://winbu.org/"
+            l.contains("nimegami") -> "https://nimegami.id/"
+            else -> null
+        }
+    }
+
     fun buildPosterRequest(
         context: Context,
         url: String,
@@ -64,8 +77,13 @@ object PosterPreloader {
         val clean = url.trim()
         val targetW = if (isBackdrop) BACKDROP_WIDTH_PX else POSTER_WIDTH_PX
         val targetH = if (isBackdrop) BACKDROP_HEIGHT_PX else POSTER_HEIGHT_PX
+        val ref = refererForUrl(clean)
         return ImageRequest.Builder(context)
             .data(clean)
+            .addHeader("User-Agent", com.himeeve.app.network.HimeEveHttpClient.BROWSER_USER_AGENT)
+            .apply {
+                if (!ref.isNullOrBlank()) addHeader("Referer", ref)
+            }
             .size(targetW, targetH)
             .precision(Precision.INEXACT)
             .scale(Scale.FILL)
