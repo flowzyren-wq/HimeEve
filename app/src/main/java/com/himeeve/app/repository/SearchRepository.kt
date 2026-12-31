@@ -38,9 +38,8 @@ class SearchRepository : BaseRepository() {
         }
         var latest = SearchResult(emptyList())
         ProviderManager.searchStreaming(trimmed).collect { movies ->
-            val posters = movies
-                .filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
-                .map { it.toPoster() }
+            val gated = MovieRepository.filterAndEnrichValidMedia(movies)
+            val posters = gated.map { it.toPoster() }
             latest = SearchResult(posters = posters)
             emit(latest)
         }

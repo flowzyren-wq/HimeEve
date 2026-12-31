@@ -140,26 +140,30 @@ fun homescreen(
     }
 
     val brokenPosterKeys = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
-    val distinctMovies = remember(state.movies, brokenPosterKeys.size) {
+    val distinctMovies = remember(state.movies, state.brokenPosterIds, brokenPosterKeys.size) {
         val seenKeys = mutableSetOf<String>()
         val seenTitles = mutableSetOf<String>()
         state.movies.filter {
+            val key = "${it.type}_${it.id}"
             it.isAllowedCatalogueItem() &&
                 (it.image.isNotBlank() || it.cover.isNotBlank()) &&
-                brokenPosterKeys["${it.type}_${it.id}"] != true
+                brokenPosterKeys[key] != true &&
+                key !in state.brokenPosterIds
         }.filter { item ->
             val key = "${item.type}_${item.id}"
             val normTitle = item.title.trim().lowercase()
             seenKeys.add(key) && (normTitle.isBlank() || seenTitles.add(normTitle))
         }
     }
-    val freshMovies = remember(state.latestReleases, distinctMovies, brokenPosterKeys.size) {
+    val freshMovies = remember(state.latestReleases, distinctMovies, state.brokenPosterIds, brokenPosterKeys.size) {
         val nowMs = System.currentTimeMillis()
         val combined = (state.latestReleases + distinctMovies)
             .filter {
+                val key = "${it.type}_${it.id}"
                 it.isAllowedCatalogueItem() &&
                     (it.image.isNotBlank() || it.cover.isNotBlank()) &&
-                    brokenPosterKeys["${it.type}_${it.id}"] != true &&
+                    brokenPosterKeys[key] != true &&
+                    key !in state.brokenPosterIds &&
                     it.isEligibleForRilisBaru(nowMs)
             }
             .distinctBy { "${it.type}_${it.id}" }

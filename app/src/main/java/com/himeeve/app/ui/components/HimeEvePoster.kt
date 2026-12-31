@@ -58,7 +58,7 @@ fun HimeEvePoster(
     contentScale: ContentScale = ContentScale.Crop,
     resolveRemoteIfMissing: Boolean = true,
     isBackdrop: Boolean = false,
-    showFallbackArtwork: Boolean = true,
+    showFallbackArtwork: Boolean = false,
     onPermanentFailure: (() -> Unit)? = null
 ) {
     val context = LocalContext.current

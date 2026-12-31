@@ -11,9 +11,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -507,5 +509,228 @@ class HimeEveHeadlessUiTest {
         assertTrue("Tokusatsu badge must fit inside 360dp viewport (right=$cardRight)", cardRight <= 360.dp)
         composeRule.onNodeWithText("Tonton").assertIsDisplayed()
         composeRule.onNodeWithText("Koleksi").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun detailsScreenRatingGenreAndSinopsisShareSameCenterlineAt360dp() {
+        val vm = MovieViewModel()
+        val sample = com.himeeve.app.models.Movie(
+            id = 27_868_601,
+            type = "serie",
+            title = "86 Eighty-Six Part 1",
+            description = "Skuadron Spearhead bertarung di garis depan Republik San Magnolia.",
+            year = 0,
+            imdb = 0.0,
+            image = "https://backapi.oploverz.ac/uploads/posters/86.jpg",
+            cover = "https://backapi.oploverz.ac/uploads/posters/86.jpg",
+            genres = listOf(
+                com.himeeve.app.models.Genre(101, "Anime"),
+                com.himeeve.app.models.Genre(201, "Action"),
+                com.himeeve.app.models.Genre(202, "Drama")
+            ),
+            status = "Completed"
+        )
+        vm.setDetailsMovie(sample)
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Details screen/serie/27868601") {
+                    composable("Details screen/serie/27868601") {
+                        DetailsScreen(
+                            navController = nav,
+                            type = "serie",
+                            id = 27_868_601,
+                            movieViewModel = vm,
+                            fallbackTitle = sample.title
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val ratingBounds = composeRule.onNodeWithText("Nilai HimeEve ✎").assertIsDisplayed().getBoundsInRoot()
+        val sinopsisBounds = composeRule.onNodeWithText("Sinopsis").assertIsDisplayed().getBoundsInRoot()
+        val metaChildren = composeRule.onNodeWithTag("details_meta_row").fetchSemanticsNode().children
+        assertTrue("Expected at least 2 metadata pills (Nilai HimeEve + Genre)", metaChildren.size >= 2)
+        val genreChipRect = metaChildren[1].boundsInRoot
+
+        val ratingCenter = (ratingBounds.top.value + ratingBounds.bottom.value) / 2f
+        val genreCenter = (genreChipRect.top + genreChipRect.bottom) / 2f / composeRule.density.density
+        val sinopsisCenter = (sinopsisBounds.top.value + sinopsisBounds.bottom.value) / 2f
+
+        val diffRatingGenre = kotlin.math.abs(ratingCenter - genreCenter)
+        val diffRatingSinopsis = kotlin.math.abs(ratingCenter - sinopsisCenter)
+        assertTrue(
+            "Nilai HimeEve and Genre chip must align on same centerline (diff=$diffRatingGenre dp)",
+            diffRatingGenre <= 2.5f
+        )
+        assertTrue(
+            "Nilai HimeEve and Sinopsis must align on same centerline (diff=$diffRatingSinopsis dp)",
+            diffRatingSinopsis <= 2.5f
+        )
+    }
+
+    @Test
+    fun filterAndEnrichValidMediaRejectsEmptyPostersJunkAndDeadStreams() = kotlinx.coroutines.runBlocking {
+        val good = com.himeeve.app.models.Movie(
+            id = 18_100_001,
+            type = "movie",
+            title = "Troy",
+            image = "https://images.metahub.space/poster/medium/tt0332452/img",
+            sources = listOf(com.himeeve.app.models.Source(1, "HD", "m3u8", "https://cdn.example.com/troy.m3u8")),
+            hasPlayableStream = true
+        )
+        val emptyPoster = com.himeeve.app.models.Movie(
+            id = 18_100_002,
+            type = "movie",
+            title = "Unknown Unlisted Film XYZ 9981",
+            image = "",
+            cover = "",
+            sources = listOf(com.himeeve.app.models.Source(1, "HD", "mp4", "https://cdn.example.com/x.mp4")),
+            hasPlayableStream = true
+        )
+        val dmSpam1 = com.himeeve.app.models.Movie(
+            id = 23_100_001,
+            type = "movie",
+            title = "Eighty thousand 1 to 10",
+            image = "https://s2.dmcdn.net/v/VChOK1e8nK4iYTEUX/x720",
+            sources = listOf(com.himeeve.app.models.Source(1, "HD", "m3u8", "https://vod.dmcdn.net/1.m3u8")),
+            hasPlayableStream = true
+        )
+        val dmSpam2 = com.himeeve.app.models.Movie(
+            id = 23_100_002,
+            type = "movie",
+            title = "The Eighties Hustle Complete",
+            image = "https://s2.dmcdn.net/v/i2NFE1hB7daqjeNv6/x720",
+            sources = listOf(com.himeeve.app.models.Source(1, "HD", "m3u8", "https://vod.dmcdn.net/2.m3u8")),
+            hasPlayableStream = true
+        )
+        val deadStream = com.himeeve.app.models.Movie(
+            id = 18_100_003,
+            type = "movie",
+            title = "Dead Stream Film",
+            image = "https://cdn.example.com/dead.jpg",
+            sources = emptyList(),
+            hasPlayableStream = false
+        )
+
+        val gated = com.himeeve.app.repository.MovieRepository.filterAndEnrichValidMedia(
+            listOf(good, emptyPoster, dmSpam1, dmSpam2, deadStream),
+            resolveMissingPosters = false
+        )
+        assertEquals(1, gated.size)
+        assertEquals("Troy", gated.first().title)
+        assertTrue(gated.all { it.image.startsWith("http") && it.hasPlayableStream })
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun brokenPosterIdsHidesFailedCardsAndNeverShowsEditorialFallbackInSearch() {
+        val vm = MovieViewModel()
+        vm.markPosterBroken("movie", 18_100_999)
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Search screen") {
+                    composable("Search screen") {
+                        SearchScreen(navController = nav, movieViewModel = vm)
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue(
+            "brokenPosterIds must contain marked item",
+            "movie_18100999" in vm.state.brokenPosterIds
+        )
+        assertTrue(
+            "EditorialPosterFallback must never render in SearchScreen",
+            composeRule.onAllNodesWithText("FILM · 2026").fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun detailsScreenRekomendasiSerupaNeverRendersEmptyPosterOrVietsubSpam() {
+        val vm = MovieViewModel()
+        val mainMovie = com.himeeve.app.models.Movie(
+            id = 27_100_001,
+            type = "movie",
+            title = "Kimi no Na wa.",
+            image = "https://image.tmdb.org/t/p/w500/q719jXXEzOoYaps6babgKnONONX.jpg",
+            cover = "https://image.tmdb.org/t/p/w500/q719jXXEzOoYaps6babgKnONONX.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(103, "Film")),
+            hasPlayableStream = true
+        )
+        val emptyPosterRec = com.himeeve.app.models.Movie(
+            id = 27_100_002,
+            type = "movie",
+            title = "Poster Kosong Movie",
+            image = "",
+            cover = "",
+            genres = listOf(com.himeeve.app.models.Genre(103, "Film")),
+            hasPlayableStream = true
+        )
+        val vietsubSpamRec = com.himeeve.app.models.Movie(
+            id = 27_100_003,
+            type = "movie",
+            title = "Kamen Rider Drive [Tập 48-48 - VIETSUB] - Tokuvn.Com",
+            image = "https://image.tmdb.org/t/p/w500/dummy.jpg",
+            cover = "https://image.tmdb.org/t/p/w500/dummy.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(102, "Tokusatsu")),
+            hasPlayableStream = true
+        )
+        val dupKamenRec = com.himeeve.app.models.Movie(
+            id = 27_100_004,
+            type = "movie",
+            title = "Kamen Rider  Kamen Rider   Power Rangers",
+            image = "https://image.tmdb.org/t/p/w500/dummy2.jpg",
+            cover = "https://image.tmdb.org/t/p/w500/dummy2.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(102, "Tokusatsu")),
+            hasPlayableStream = true
+        )
+        val validRec = com.himeeve.app.models.Movie(
+            id = 27_100_005,
+            type = "movie",
+            title = "Godzilla vs. Kong (2021)",
+            image = "https://image.tmdb.org/t/p/w500/pgqgaUx1cJb5oZQQ5v0tNARCeBp.jpg",
+            cover = "https://image.tmdb.org/t/p/w500/pgqgaUx1cJb5oZQQ5v0tNARCeBp.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(103, "Film")),
+            hasPlayableStream = true
+        )
+        vm.setDetailsMovie(mainMovie)
+        vm.setMoviesForTest(listOf(mainMovie, emptyPosterRec, vietsubSpamRec, dupKamenRec, validRec))
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Details screen/movie/27100001") {
+                    composable("Details screen/movie/27100001") {
+                        DetailsScreen(
+                            navController = nav,
+                            type = "movie",
+                            id = 27_100_001,
+                            movieViewModel = vm,
+                            fallbackTitle = mainMovie.title
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue(
+            "Empty poster recommendation must never render",
+            composeRule.onAllNodesWithText("Poster Kosong Movie").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "VIETSUB / Tokuvn.Com spam must never render",
+            composeRule.onAllNodesWithText("Kamen Rider Drive [Tập 48-48 - VIETSUB] - Tokuvn.Com").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Duplicate Kamen Rider spam must never render",
+            composeRule.onAllNodesWithText("Kamen Rider  Kamen Rider   Power Rangers").fetchSemanticsNodes().isEmpty()
+        )
+        composeRule.onNodeWithText("Rekomendasi Serupa").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Godzilla vs. Kong (2021)").performScrollTo().assertIsDisplayed()
     }
 }

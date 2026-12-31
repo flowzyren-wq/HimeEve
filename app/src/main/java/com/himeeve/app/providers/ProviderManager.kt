@@ -313,7 +313,6 @@ object ProviderManager {
             // VOD & Tokusatsu adapters
             add(SearchTask("pluto_vod", 3_000L) { PlutoVodAdapter.search(clean) })
             add(SearchTask("dailymotion", 3_000L) { DailymotionAdapter.search(clean) })
-            add(SearchTask("vidprime", 3_000L) { VidPrimeAdapter.search(clean) })
             // Anime / Donghua / Sub-Indo adapters
             add(SearchTask("aniraku", 4_600L) { AnirakuAdapter.search(clean) })
             add(SearchTask("samehadaku_api", 4_600L) { SamehadakuAdapter.search(clean) })

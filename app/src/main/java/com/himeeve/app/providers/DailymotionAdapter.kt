@@ -106,14 +106,8 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
-        val guessedCat = when {
-            isTokusatsu(clean) -> "tokusatsu"
-            clean.contains("anime", ignoreCase = true) || clean.contains("sub indo", ignoreCase = true) ||
-                clean.contains("kimi no", ignoreCase = true) || clean.contains("daikirai", ignoreCase = true) -> "anime"
-            else -> "film"
-        }
-        val minMin = if (guessedCat == "film") 25 else 12
-        fetchQuery(clean, category = guessedCat, minMinutes = minMin, page = 0, limit = 8)
+        if (!isTokusatsu(clean)) return@withContext emptyList()
+        fetchQuery(clean, category = "tokusatsu", minMinutes = 12, page = 0, limit = 8, strictTokusatsuTitle = true)
     }
 
     private suspend fun fetchQuery(

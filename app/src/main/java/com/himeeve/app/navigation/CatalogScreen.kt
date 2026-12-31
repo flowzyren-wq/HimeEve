@@ -114,6 +114,7 @@ fun CatalogScreen(
         state.catalogItems,
         state.movies,
         state.latestReleases,
+        state.brokenPosterIds,
         categoryKey,
         sortOption,
         brokenPosterKeys.size
@@ -128,9 +129,11 @@ fun CatalogScreen(
         }
         val base = pool
             .filter {
+                val key = "${it.type}_${it.id}"
                 it.isAllowedCatalogueItem() &&
                     (it.image.isNotBlank() || it.cover.isNotBlank()) &&
-                    brokenPosterKeys["${it.type}_${it.id}"] != true
+                    brokenPosterKeys[key] != true &&
+                    key !in state.brokenPosterIds
             }
             .distinctBy { "${it.type}_${it.id}" }
 
@@ -311,6 +314,7 @@ fun CatalogScreen(
                         onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
                         onPosterFailed = {
                             brokenPosterKeys["${movie.type}_${movie.id}"] = true
+                            movieViewModel.markPosterBroken(movie.type, movie.id)
                         }
                     )
                 }

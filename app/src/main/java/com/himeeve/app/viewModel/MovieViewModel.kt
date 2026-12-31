@@ -627,6 +627,10 @@ class MovieViewModel : ViewModel() {
         state = state.copy(selectedMovie = movie)
     }
 
+    internal fun setMoviesForTest(items: List<Movie>) {
+        state = state.copy(movies = items)
+    }
+
     /** Remember a VidPrime catalog item so its details screen can resolve streams later. */
     fun rememberVidPrime(movie: Movie) {
         com.himeeve.app.providers.VidPrimeAdapter.remember(movie)
@@ -929,6 +933,13 @@ class MovieViewModel : ViewModel() {
         }
     }
 
+    fun markPosterBroken(type: String, id: Int) {
+        if (id <= 0) return
+        val key = "${type}_$id"
+        if (key in state.brokenPosterIds) return
+        state = state.copy(brokenPosterIds = state.brokenPosterIds + key)
+    }
+
     fun isInWatchlist(movieId: Int, type: String? = null): Boolean = state.watchlistMovies.any { saved ->
         saved.id == movieId && (type == null || saved.type == type)
     }
@@ -967,5 +978,6 @@ data class ScreenState(
     val catalogCategoryKey: String = "",
     val isCatalogLoading: Boolean = false,
     val isCatalogEndReached: Boolean = false,
-    val catalogPage: Int = 0
+    val catalogPage: Int = 0,
+    val brokenPosterIds: Set<String> = emptySet()
 )

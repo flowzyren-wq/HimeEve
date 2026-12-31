@@ -11,10 +11,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +76,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -85,7 +88,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import com.himeeve.app.ui.components.AppText as Text
 import com.himeeve.app.ui.components.HimeEvePoster
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -167,9 +172,10 @@ fun DetailsScreen(
     val isSeries = type == "serie"
 
     val currentMovie = remember(
-        state.movies, state.latestReleases, state.catalogItems, state.resolvedMovies, state.watchlistMovies, state.searchResults, state.recommendationPool, id, type, fallbackTitle, fallbackPoster
+        state.selectedMovie, state.movies, state.latestReleases, state.catalogItems, state.resolvedMovies, state.watchlistMovies, state.searchResults, state.recommendationPool, id, type, fallbackTitle, fallbackPoster
     ) {
-        state.movies.firstOrNull { it.id == id && it.type == type }
+        state.selectedMovie?.takeIf { it.id == id && it.type == type }
+            ?: state.movies.firstOrNull { it.id == id && it.type == type }
             ?: state.latestReleases.firstOrNull { it.id == id && it.type == type }
             ?: state.catalogItems.firstOrNull { it.id == id && it.type == type }
             ?: state.resolvedMovies.firstOrNull { it.id == id && it.type == type }
@@ -588,13 +594,24 @@ fun DetailsScreen(
         }
     }
 
-    val suggestedMovies = remember(state.movies, currentMovie.id, currentMovie.type, currentMovie.genres) {
-        val sameType = state.movies.filter { it.id != currentMovie.id && it.type == currentMovie.type && it.hasPlayableStream }
+    val suggestedMovies = remember(state.movies, state.brokenPosterIds, currentMovie.id, currentMovie.type, currentMovie.genres) {
+        val sameType = state.movies.filter { movie ->
+            val poster = movie.cover.ifBlank { movie.image }.trim()
+            val hasValidPoster = poster.startsWith("http://", ignoreCase = true) || poster.startsWith("https://", ignoreCase = true)
+            movie.id != currentMovie.id &&
+                movie.type == currentMovie.type &&
+                movie.hasPlayableStream &&
+                hasValidPoster &&
+                "${movie.type}_${movie.id}" !in state.brokenPosterIds &&
+                com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(movie)
+        }
         val genreIds = currentMovie.genres.mapTo(mutableSetOf()) { it.id }
         val matching = if (genreIds.isEmpty()) emptyList() else sameType.filter { movie ->
             movie.genres.any { it.id in genreIds }
         }
-        (matching + sameType.filterNot { it in matching }).distinctBy { it.id }.take(12)
+        com.himeeve.app.utils.ContentDeduplicator.deduplicate(matching + sameType.filterNot { it in matching })
+            .distinctBy { it.id }
+            .take(12)
     }
 
     val isLoadingTopPlayer = isResolvingStreams || (isSeries && state.isDetailsLoading)
@@ -785,79 +802,85 @@ fun DetailsScreen(
                             overflow = TextOverflow.Ellipsis
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            LazyRow(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                item(key = "himeeve_rating_pill") {
-                                    val ratingLabel = if (ratingSummary.average > 0.0) {
-                                        val formatted = com.himeeve.app.utils.HimeEveRatingManager
-                                            .formatIndonesianScore(ratingSummary.average)
-                                        "★ $formatted HimeEve ✎"
-                                    } else {
-                                        "Nilai HimeEve ✎"
+                                LazyRow(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("details_meta_row"),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    item(key = "himeeve_rating_pill") {
+                                        val ratingLabel = if (ratingSummary.average > 0.0) {
+                                            val formatted = com.himeeve.app.utils.HimeEveRatingManager
+                                                .formatIndonesianScore(ratingSummary.average)
+                                            "★ $formatted HimeEve ✎"
+                                        } else {
+                                            "Nilai HimeEve ✎"
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .height(28.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(HimeEveAccentSoft)
+                                                .border(1.dp, HimeEveAccent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    ratingDraft = ratingSummary.userRating.takeIf { it > 0 } ?: 8
+                                                    showRatingDialog = true
+                                                }
+                                                .padding(horizontal = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = ratingLabel,
+                                                color = HimeEveAccent,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = HimeEveAccentSoft,
-                                        border = BorderStroke(1.dp, HimeEveAccent.copy(alpha = 0.45f)),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .clickable {
-                                                ratingDraft = ratingSummary.userRating.takeIf { it > 0 } ?: 8
-                                                showRatingDialog = true
-                                            }
-                                    ) {
-                                        Text(
-                                            text = ratingLabel,
-                                            color = HimeEveAccent,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
+                                    if (currentMovie.imdb > 0.0 && currentMovie.imdb < 10.0) {
+                                        item {
+                                            MetaPillBadge(
+                                                text = "★ ${String.format(java.util.Locale.US, "%.1f", currentMovie.imdb)}",
+                                                textColor = HimeEveRating,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
-                                }
-                                if (currentMovie.imdb > 0.0 && currentMovie.imdb < 10.0) {
+                                    if (currentMovie.year > 0) {
+                                        item { MetaPillBadge(text = currentMovie.year.toString()) }
+                                    }
                                     item {
                                         MetaPillBadge(
-                                            text = "★ ${String.format(java.util.Locale.US, "%.1f", currentMovie.imdb)}",
-                                            textColor = HimeEveRating,
-                                            fontWeight = FontWeight.Bold
+                                            text = when (officialCategory) {
+                                                "tokusatsu" -> "Tokusatsu"
+                                                "anime" -> "Anime"
+                                                else -> "Film"
+                                            }
                                         )
                                     }
+                                    items(currentMovie.genres.filter { it.id !in setOf(101, 102, 103) }.take(2), key = { it.id }) { g ->
+                                        MetaPillBadge(text = g.title)
+                                    }
                                 }
-                                if (currentMovie.year > 0) {
-                                    item { MetaPillBadge(text = currentMovie.year.toString()) }
+                                Spacer(Modifier.width(8.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .height(28.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { showSynopsisSheet = true }
+                                        .padding(horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Sinopsis", color = HimeEveInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = HimeEveMuted, modifier = Modifier.size(16.dp))
                                 }
-                                item {
-                                    MetaPillBadge(
-                                        text = when (officialCategory) {
-                                            "tokusatsu" -> "Tokusatsu"
-                                            "anime" -> "Anime"
-                                            else -> "Film"
-                                        }
-                                    )
-                                }
-                                items(currentMovie.genres.filter { it.id !in setOf(101, 102, 103) }.take(2), key = { it.id }) { g ->
-                                    MetaPillBadge(text = g.title)
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showSynopsisSheet = true }
-                                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Sinopsis", color = HimeEveInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = HimeEveMuted, modifier = Modifier.size(16.dp))
                             }
                         }
 
@@ -1131,7 +1154,12 @@ fun DetailsScreen(
                 }
 
                 // 6. Rekomendasi Serupa (Vertical list of horizontal landscape cards per LokLok screenshot)
-                if (suggestedMovies.isNotEmpty()) {
+                val visibleSuggested = suggestedMovies.filter { rec ->
+                    val poster = rec.cover.ifBlank { rec.image }.trim()
+                    val hasValidPoster = poster.startsWith("http://", ignoreCase = true) || poster.startsWith("https://", ignoreCase = true)
+                    hasValidPoster && "${rec.type}_${rec.id}" !in state.brokenPosterIds
+                }
+                if (visibleSuggested.isNotEmpty()) {
                     item(key = "loklok_reco_heading") {
                         Text(
                             "Rekomendasi Serupa",
@@ -1142,10 +1170,11 @@ fun DetailsScreen(
                             modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp)
                         )
                     }
-                    items(suggestedMovies, key = { "rec_${it.type}_${it.id}" }) { rec ->
+                    items(visibleSuggested, key = { "rec_${it.type}_${it.id}" }) { rec ->
                         LokLokRecommendationRow(
                             movie = rec,
-                            onClick = { openDetails(navController, rec) }
+                            onClick = { openDetails(navController, rec) },
+                            onPosterFailed = { movieViewModel.markPosterBroken(rec.type, rec.id) }
                         )
                     }
                 }
@@ -1702,18 +1731,21 @@ private fun MetaPillBadge(
     textColor: Color = HimeEveMuted,
     fontWeight: FontWeight = FontWeight.Medium
 ) {
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = HimeEveSurfaceSoft,
-        border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.55f))
+    Box(
+        modifier = Modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(HimeEveSurfaceSoft)
+            .border(1.dp, HimeEveLine.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             color = textColor,
             fontSize = 11.sp,
             fontWeight = fontWeight,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            maxLines = 1
         )
     }
 }
@@ -1751,7 +1783,11 @@ private fun LokLokActionButton(
 }
 
 @Composable
-private fun LokLokRecommendationRow(movie: Movie, onClick: () -> Unit) {
+private fun LokLokRecommendationRow(
+    movie: Movie,
+    onClick: () -> Unit,
+    onPosterFailed: () -> Unit = {}
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1778,7 +1814,9 @@ private fun LokLokRecommendationRow(movie: Movie, onClick: () -> Unit) {
                 category = movie.genres.firstOrNull()?.title.orEmpty(),
                 type = movie.type,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                showFallbackArtwork = false,
+                onPermanentFailure = onPosterFailed
             )
             Surface(
                 modifier = Modifier.align(Alignment.BottomStart).padding(5.dp),

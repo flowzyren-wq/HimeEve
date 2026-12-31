@@ -63,20 +63,14 @@ class MovieRepository : BaseRepository() {
         } else {
             CuratedCatalogAdapter.getByCategory(cat)
         }
-        val fastSeed = (curated + runCatching {
-            withTimeoutOrNull(1_800L) {
-                BackendCatalogAdapter.fetchByCategory(cat, limitPerProvider = 12)
-            }.orEmpty()
-        }.getOrDefault(emptyList()))
-            .filter {
-                it.id > 0 &&
-                    it.title.isNotBlank() &&
-                    it.hasPlayableStream &&
-                    !ProviderManager.isMarkedUnavailable(it.id) &&
-                    com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description) &&
-                    com.himeeve.app.utils.PosterPreloader.isValidPosterUrl(it.image.ifBlank { it.cover })
-            }
-            .distinctBy { "${it.type}_${it.id}" }
+        val fastSeed = filterAndEnrichValidMedia(
+            curated + runCatching {
+                withTimeoutOrNull(1_800L) {
+                    BackendCatalogAdapter.fetchByCategory(cat, limitPerProvider = 12)
+                }.orEmpty()
+            }.getOrDefault(emptyList()),
+            resolveMissingPosters = false
+        )
 
         if (fastSeed.isNotEmpty()) {
             send(fastSeed)
@@ -116,15 +110,7 @@ class MovieRepository : BaseRepository() {
             }
 
             items.filter { VidPrimeAdapter.ownsId(it.id) }.forEach { VidPrimeAdapter.remember(it) }
-            val deduped = ContentDeduplicator.deduplicate(
-                items.filter {
-                    it.id > 0 &&
-                        it.title.isNotBlank() &&
-                        it.hasPlayableStream &&
-                        !ProviderManager.isMarkedUnavailable(it.id) &&
-                        com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description)
-                }
-            )
+            val deduped = filterAndEnrichValidMedia(items)
 
             when (filterType) {
                 FilterType.BY_YEAR -> deduped.sortedWith(
@@ -247,7 +233,7 @@ class MovieRepository : BaseRepository() {
                     liveDef.await()
                 )
             ).filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
-            return@coroutineScope enforceValidPosters(merged)
+            return@coroutineScope filterAndEnrichValidMedia(merged)
         }
 
         val samehadakuRecentDef = async { withTimeoutOrNull(3_800L) { runCatching { SamehadakuAdapter.fetchRecent(page).take(8) }.getOrDefault(emptyList()) }.orEmpty() }
@@ -264,7 +250,7 @@ class MovieRepository : BaseRepository() {
                 anoboyPageDef.await()
             )
         ).filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
-        enforceValidPosters(mergedMore)
+        filterAndEnrichValidMedia(mergedMore)
     }
 
     private suspend fun fetchCategoryCatalog(
@@ -349,7 +335,7 @@ class MovieRepository : BaseRepository() {
 
         val filtered = (categoryExtrasDef.await() + backendDef.await() + liveDef.await())
             .filter { com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) }
-        enforceValidPosters(filtered)
+        filterAndEnrichValidMedia(filtered)
     }
 
     /**
@@ -383,58 +369,9 @@ class MovieRepository : BaseRepository() {
         ).flatten()
 
         val nowMs = System.currentTimeMillis()
-        val eligible = ContentDeduplicator.deduplicate(
-            rawCombined.filter {
-                it.id > 0 &&
-                    it.title.isNotBlank() &&
-                    !ProviderManager.isMarkedUnavailable(it.id) &&
-                    com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it) &&
-                    it.isEligibleForRilisBaru(nowMs)
-            }
-        )
-        enforceValidPosters(eligible)
-            .sortedByDescending { it.effectiveReleaseTimestampMs(nowMs) }
-    }
-
-    /**
-     * Hard Gate Anti Poster Kosong (Layer Data):
-     * Resolves missing or low-quality video-frame posters via TMDB/AniList/Jikan.
-     * Drops any item that still lacks a valid poster URL so blank cards never reach the UI.
-     */
-    private suspend fun enforceValidPosters(items: List<Movie>): List<Movie> = coroutineScope {
-        if (items.isEmpty()) return@coroutineScope emptyList()
-        items.map { item ->
-            async {
-                val rawImg = item.image.trim()
-                val rawCover = item.cover.trim()
-                val best = rawImg.ifBlank { rawCover }
-                val isValid = best.startsWith("http", ignoreCase = true) &&
-                    !com.himeeve.app.utils.PosterArtworkResolver.isLowQualityVideoThumbnail(best)
-                if (isValid) {
-                    if (rawImg.isBlank()) item.copy(image = best) else item
-                } else {
-                    val cached = com.himeeve.app.utils.PosterArtworkResolver.getCached(item.title, item.year)
-                    val resolvedUrl = cached?.posterUrl?.trim().takeIf { !it.isNullOrBlank() } ?: run {
-                        val cat = item.genres.firstOrNull()?.title.orEmpty()
-                        withTimeoutOrNull(1_200L) {
-                            runCatching {
-                                com.himeeve.app.utils.PosterArtworkResolver.resolveOfficialPoster(
-                                    title = item.title,
-                                    year = item.year,
-                                    category = cat,
-                                    type = item.type
-                                )?.posterUrl?.trim()
-                            }.getOrNull()
-                        }.orEmpty()
-                    }
-                    if (resolvedUrl.startsWith("http", ignoreCase = true)) {
-                        item.copy(image = resolvedUrl, cover = rawCover.ifBlank { resolvedUrl })
-                    } else {
-                        null
-                    }
-                }
-            }
-        }.mapNotNull { it.await() }
+        filterAndEnrichValidMedia(
+            rawCombined.filter { it.isEligibleForRilisBaru(nowMs) }
+        ).sortedByDescending { it.effectiveReleaseTimestampMs(nowMs) }
     }
 
     private fun <T> interleave(lists: List<List<T>>): List<T> {
@@ -446,6 +383,68 @@ class MovieRepository : BaseRepository() {
                     if (i < l.size) add(l[i])
                 }
             }
+        }
+    }
+
+    companion object {
+        /**
+         * Global Data Gate (Zero Broken Poster & Zero Dead Stream):
+         * 1. Rejects non-streaming spam, dead hosts, unavailable IDs, and items without playable streams.
+         * 2. Deduplicates entries.
+         * 3. Validates `posterUrl` (`http`/`https` & not a low-quality video frame); resolves missing
+         *    artwork via AniList / Jikan / Kitsu / Cinemeta / TVMaze and drops any item still lacking
+         *    a valid poster URL so blank/fallback cards never reach the UI.
+         */
+        suspend fun filterAndEnrichValidMedia(
+            items: List<Movie>,
+            resolveMissingPosters: Boolean = true
+        ): List<Movie> = coroutineScope {
+            if (items.isEmpty()) return@coroutineScope emptyList()
+            val validStreamItems = ContentDeduplicator.deduplicate(
+                items.filter {
+                    it.id > 0 &&
+                        it.title.isNotBlank() &&
+                        !ProviderManager.isMarkedUnavailable(it.id) &&
+                        com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(it)
+                }
+            )
+            if (validStreamItems.isEmpty()) return@coroutineScope emptyList()
+
+            validStreamItems.map { item ->
+                async {
+                    val rawImg = item.image.trim()
+                    val rawCover = item.cover.trim()
+                    val best = rawImg.ifBlank { rawCover }
+                    val isValid = best.startsWith("http", ignoreCase = true) &&
+                        !com.himeeve.app.utils.PosterArtworkResolver.isLowQualityVideoThumbnail(best)
+                    if (isValid) {
+                        if (rawImg.isBlank()) item.copy(image = best) else item
+                    } else {
+                        val cached = com.himeeve.app.utils.PosterArtworkResolver.getCached(item.title, item.year)
+                        val resolvedUrl = cached?.posterUrl?.trim().takeIf { !it.isNullOrBlank() } ?: if (resolveMissingPosters) {
+                            val cat = item.genres.firstOrNull()?.title.orEmpty()
+                            withTimeoutOrNull(1_400L) {
+                                runCatching {
+                                    com.himeeve.app.utils.PosterArtworkResolver.resolveOfficialPoster(
+                                        title = item.title,
+                                        year = item.year,
+                                        category = cat,
+                                        type = item.type
+                                    )?.posterUrl?.trim()
+                                }.getOrNull()
+                            }.orEmpty()
+                        } else ""
+
+                        if (resolvedUrl.startsWith("http", ignoreCase = true) &&
+                            !com.himeeve.app.utils.PosterArtworkResolver.isLowQualityVideoThumbnail(resolvedUrl)
+                        ) {
+                            item.copy(image = resolvedUrl, cover = rawCover.ifBlank { resolvedUrl })
+                        } else {
+                            null
+                        }
+                    }
+                }
+            }.mapNotNull { it.await() }
         }
     }
 }

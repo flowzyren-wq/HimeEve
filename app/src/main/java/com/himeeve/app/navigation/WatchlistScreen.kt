@@ -92,8 +92,9 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
     val context = LocalContext.current
     val backStackEntry by navController.currentBackStackEntryAsState()
     val saved = movieViewModel.state.watchlistMovies
-    val movies = remember(saved) { saved.filter { it.type == "movie" } }
-    val series = remember(saved) { saved.filter { it.type == "serie" } }
+    val brokenIds = movieViewModel.state.brokenPosterIds
+    val movies = remember(saved, brokenIds) { saved.filter { it.type == "movie" && "${it.type}_${it.id}" !in brokenIds } }
+    val series = remember(saved, brokenIds) { saved.filter { it.type == "serie" && "${it.type}_${it.id}" !in brokenIds } }
     var selectedTab by rememberSaveable { mutableStateOf(LibraryTab.WATCHLIST.name) }
     var collections by remember { mutableStateOf(CustomCollectionManager.getCollections(context)) }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }

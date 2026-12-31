@@ -56,13 +56,14 @@ class SeriesRepository : BaseRepository() {
             else -> "anime"
         }
         val curated = CuratedCatalogAdapter.getByCategory(cat)
-        val fastSeed = (curated + runCatching {
-            withTimeoutOrNull(1_800L) {
-                BackendCatalogAdapter.fetchByCategory(cat, limitPerProvider = 12)
-            }.orEmpty()
-        }.getOrDefault(emptyList()))
-            .filter { it.id > 0 && it.title.isNotBlank() && it.hasPlayableStream }
-            .distinctBy { "${it.type}_${it.id}" }
+        val fastSeed = MovieRepository.filterAndEnrichValidMedia(
+            curated + runCatching {
+                withTimeoutOrNull(1_800L) {
+                    BackendCatalogAdapter.fetchByCategory(cat, limitPerProvider = 12)
+                }.orEmpty()
+            }.getOrDefault(emptyList()),
+            resolveMissingPosters = false
+        )
             .map { m ->
                 Series(
                     id = m.id,
@@ -258,9 +259,9 @@ class SeriesRepository : BaseRepository() {
                             curated + dynamicAnime.await() + dynamicToku.await() + liveAnim.await()
                     }
                 }
-            }.filter { it.hasPlayableStream }
+            }.let { MovieRepository.filterAndEnrichValidMedia(it) }
             movies.filter { VidPrimeAdapter.ownsId(it.id) }.forEach { VidPrimeAdapter.remember(it) }
-            val result = ContentDeduplicator.deduplicate(movies)
+            val result = movies
                 .map { m ->
                     Series(
                         id = m.id,

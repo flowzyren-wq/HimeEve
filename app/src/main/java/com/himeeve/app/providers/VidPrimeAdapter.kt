@@ -133,8 +133,9 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
 
     // ---------------------------------------------------------------- catalog
 
-    override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> =
-        when (category.lowercase()) {
+    override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> {
+        if (!ENABLED) return emptyList()
+        return when (category.lowercase()) {
             "anime" -> catalogFor("anime", page)
             "tokusatsu" -> catalogFor("tokusatsu", page)
             "film" -> catalogFor("film", page)
@@ -151,6 +152,7 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
             if (badge != null) movie.copy(genres = (listOf(badge) + movie.genres).distinctBy { it.id })
             else movie
         }
+    }
 
     override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
 
@@ -277,7 +279,10 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
         }.getOrDefault(emptyList())
     }
 
+    private const val ENABLED = false
+
     suspend fun fetchLatestNowPlayingMovies(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        if (!ENABLED) return@withContext emptyList()
         val cacheKey = "now_playing:$page"
         catalogCache[cacheKey]?.let { return@withContext it }
         val nowMs = System.currentTimeMillis()
@@ -311,6 +316,7 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
     }
 
     suspend fun fetchLatestOnTheAirSeries(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        if (!ENABLED) return@withContext emptyList()
         val cacheKey = "on_the_air:$page"
         catalogCache[cacheKey]?.let { return@withContext it }
         val nowMs = System.currentTimeMillis()

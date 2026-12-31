@@ -100,12 +100,14 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
 
     androidx.compose.runtime.LaunchedEffect(Unit) { movieViewModel.loadWatchlist(context) }
 
-    val filteredResults = remember(state.searchResults, selectedType, selectedGenreId, state.genres) {
+    val filteredResults = remember(state.searchResults, state.brokenPosterIds, selectedType, selectedGenreId, state.genres) {
         val selectedGenreTitle = state.genres.firstOrNull { it.id == selectedGenreId }?.title.orEmpty().lowercase()
         state.searchResults
             .filter {
                 it.hasPlayableStream &&
-                    com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description)
+                    "${it.type}_${it.id}" !in state.brokenPosterIds &&
+                    com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description) &&
+                    com.himeeve.app.utils.PosterPreloader.isValidPosterUrl(it.image.ifBlank { it.cover })
             }
             .filter { poster ->
                 val matchesType = when (selectedType) {
@@ -350,7 +352,8 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                                                 poster = poster.image.ifBlank { poster.cover }
                                             )
                                         },
-                                        onWatchlist = { movieViewModel.toggleWatchlist(context, poster.toMovie()) }
+                                        onWatchlist = { movieViewModel.toggleWatchlist(context, poster.toMovie()) },
+                                        onPosterFailed = { movieViewModel.markPosterBroken(poster.type, poster.id) }
                                     )
                                 }
                             }
@@ -422,7 +425,13 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
 }
 
 @Composable
-private fun SearchPosterCard(poster: Poster, isInWatchlist: Boolean, onClick: () -> Unit, onWatchlist: () -> Unit) {
+private fun SearchPosterCard(
+    poster: Poster,
+    isInWatchlist: Boolean,
+    onClick: () -> Unit,
+    onWatchlist: () -> Unit,
+    onPosterFailed: () -> Unit = {}
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val cardScale by animateFloatAsState(
@@ -450,7 +459,9 @@ private fun SearchPosterCard(poster: Poster, isInWatchlist: Boolean, onClick: ()
                     category = poster.genres.firstOrNull()?.title.orEmpty(),
                     type = poster.type,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Crop,
+                    showFallbackArtwork = false,
+                    onPermanentFailure = onPosterFailed
                 )
                 Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp),

@@ -75,7 +75,15 @@ object StreamingContentFilter {
             "bobby\\s+bumps",
             "american\\s+scrapbook",
             "\\bmanchukuo\\b",
-            "miku\\s+kaiju"
+            "miku\\s+kaiju",
+            "\\b\\d+\\s+to\\s+\\d+\\b",
+            "eighty\\s+thousand",
+            "eighties\\s+hustle",
+            "eighties\\s+superstar",
+            "vietsub",
+            "tokuvn\\.com",
+            "tập\\s*\\d+",
+            "kamen\\s+rider\\s+kamen\\s+rider"
         ).joinToString("|"),
         option = RegexOption.IGNORE_CASE
     )
