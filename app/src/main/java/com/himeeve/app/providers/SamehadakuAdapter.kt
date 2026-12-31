@@ -682,7 +682,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         listOf(Season(id = 1, title = "Episode (Samehadaku Sub Indo)", episodes = updated))
     }.getOrDefault(emptyList())
 
-    private fun resolveDirectWebEpisode(epUrl: String): List<Source> = runCatching {
+    private suspend fun resolveDirectWebEpisode(epUrl: String): List<Source> = runCatching {
         val html = executeWebGet(epUrl)
         val out = mutableListOf<Source>()
         var idx = 1
