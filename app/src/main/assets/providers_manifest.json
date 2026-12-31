@@ -1,7 +1,7 @@
 [
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -17,7 +17,7 @@
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -33,7 +33,7 @@
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -51,7 +51,7 @@
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -69,7 +69,7 @@
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -86,7 +86,7 @@
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -103,7 +103,7 @@
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -120,7 +120,7 @@
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",

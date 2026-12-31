@@ -14,8 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -141,7 +144,17 @@ fun SettingsScreen(
             ) {
                 Column {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = autoNext,
+                                role = Role.Switch,
+                                onValueChange = {
+                                    autoNext = it
+                                    AppSettingsManager.setAutoNextEnabled(context, it)
+                                }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -150,10 +163,11 @@ fun SettingsScreen(
                             Text("Putar episode berikutnya otomatis", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = HimeEveInk)
                             Text("Lanjutkan ke episode selanjutnya saat selesai", fontSize = 12.sp, color = HimeEveMuted)
                         }
-                        Switch(checked = autoNext, onCheckedChange = {
-                            autoNext = it
-                            AppSettingsManager.setAutoNextEnabled(context, it)
-                        })
+                        Switch(
+                            checked = autoNext,
+                            onCheckedChange = null,
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
                     }
                     HorizontalDivider(color = HimeEveLine.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
                     Row(
@@ -178,8 +192,28 @@ fun SettingsScreen(
                 color = HimeEveSurface,
                 border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.7f))
             ) {
+                val toggleNewReleaseNotif: (Boolean) -> Unit = { wantEnable ->
+                    if (wantEnable && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(
+                            context,
+                            android.Manifest.permission.POST_NOTIFICATIONS
+                        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        newReleaseNotifEnabled = wantEnable
+                        com.himeeve.app.utils.NewReleaseNotificationManager.setEnabled(context, wantEnable)
+                    }
+                }
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = newReleaseNotifEnabled,
+                            role = Role.Switch,
+                            onValueChange = toggleNewReleaseNotif
+                        )
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -188,19 +222,11 @@ fun SettingsScreen(
                         Text("Notifikasi Rilisan Baru", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = HimeEveInk)
                         Text("Beri tahu otomatis saat anime, film, atau tokusatsu baru rilis", fontSize = 12.sp, color = HimeEveMuted)
                     }
-                    Switch(checked = newReleaseNotifEnabled, onCheckedChange = { wantEnable ->
-                        if (wantEnable && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-                            androidx.core.content.ContextCompat.checkSelfPermission(
-                                context,
-                                android.Manifest.permission.POST_NOTIFICATIONS
-                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            newReleaseNotifEnabled = wantEnable
-                            com.himeeve.app.utils.NewReleaseNotificationManager.setEnabled(context, wantEnable)
-                        }
-                    })
+                    Switch(
+                        checked = newReleaseNotifEnabled,
+                        onCheckedChange = null,
+                        modifier = Modifier.clearAndSetSemantics {}
+                    )
                 }
             }
 

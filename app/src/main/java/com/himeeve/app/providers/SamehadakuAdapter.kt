@@ -696,7 +696,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             it.title.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 9999.0
         }
         val firstResolved = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
-            resolveDirectWebEpisode(episodeIdCache[sorted.first().id]!!.removePrefix("web:"))
+            episodeIdCache[sorted.first().id]?.removePrefix("web:")?.let { resolveDirectWebEpisode(it) }.orEmpty()
         }.orEmpty()
         val updated = sorted.mapIndexed { idx, ep ->
             if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep

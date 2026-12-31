@@ -146,13 +146,21 @@ fun ShareCardDialog(
                         Text("Share this title", color = HimeEveInk, fontWeight = FontWeight.Bold)
                         Text("A card, composed by HimeEve", color = HimeEveMuted)
                     }
-                    Surface(
-                        modifier = Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onDismiss),
-                        color = HimeEveBackground,
-                        shape = CircleShape
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(onClickLabel = "Tutup", onClick = onDismiss),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("×", color = HimeEveInk, fontWeight = FontWeight.Medium)
+                        Surface(
+                            modifier = Modifier.size(36.dp),
+                            color = HimeEveBackground,
+                            shape = CircleShape
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("×", color = HimeEveInk, fontWeight = FontWeight.Medium)
+                            }
                         }
                     }
                 }
@@ -167,10 +175,11 @@ fun ShareCardDialog(
                 ) {
                     val previewAspectRatio = selectedFormat.width.toFloat() / selectedFormat.height.toFloat()
                     val previewWidth = minOf(maxWidth, 380.dp * previewAspectRatio)
+                    val safePreview = preview
                     when {
                         isRendering -> CircularProgressIndicator(color = HimeEveAccent, strokeWidth = 2.5.dp)
-                        preview != null -> Image(
-                            bitmap = preview!!.asImageBitmap(),
+                        safePreview != null -> Image(
+                            bitmap = safePreview.asImageBitmap(),
                             contentDescription = "${movie.title} share card preview",
                             modifier = Modifier.width(previewWidth).aspectRatio(previewAspectRatio),
                             contentScale = ContentScale.Fit

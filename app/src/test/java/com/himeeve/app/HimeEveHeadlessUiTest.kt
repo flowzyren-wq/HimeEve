@@ -298,6 +298,59 @@ class HimeEveHeadlessUiTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Notifikasi Rilisan Baru").performScrollTo().assertIsDisplayed()
+        val notifRow = composeRule.onNodeWithText("Notifikasi Rilisan Baru").performScrollTo().assertIsDisplayed()
+        notifRow.performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun heroBannerSurvives130PercentFontScaleAt360dp() {
+        val sample = com.himeeve.app.models.Movie(
+            id = 8802,
+            type = "serie",
+            title = "Majutsu wo Kiwamete Tabi ni Deta Tensei Elf",
+            description = "Uji skala font aksesibilitas 1.3x pada layar sempit 360dp.",
+            year = 2026,
+            imdb = 8.4,
+            image = "https://cdn.example.com/elf.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(101, "Anime")),
+            sources = listOf(com.himeeve.app.models.Source(1, "1080p", "hls", "https://cdn.example.com/elf.m3u8")),
+            releaseDate = "Hari ini"
+        )
+        composeRule.setContent {
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                    density = baseDensity.density,
+                    fontScale = 1.3f
+                )
+            ) {
+                HimeEveTheme {
+                    Box(modifier = androidx.compose.ui.Modifier.width(360.dp).height(320.dp)) {
+                        com.himeeve.app.navigation.FeaturedMovieCard(
+                            movie = sample,
+                            isInWatchlist = false,
+                            onOpen = {},
+                            onWatchlist = {}
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val koleksiLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        val tontonLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeRule.onNodeWithText("Koleksi", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(koleksiLayouts)
+        composeRule.onNodeWithText("Tonton", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(tontonLayouts)
+
+        assertEquals("Koleksi must remain single-line at 1.3x font scale on 360dp", 1, koleksiLayouts.first().lineCount)
+        assertEquals("Tonton must remain single-line at 1.3x font scale on 360dp", 1, tontonLayouts.first().lineCount)
     }
 }
