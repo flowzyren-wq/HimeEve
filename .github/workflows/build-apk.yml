@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-ci
+  cancel-in-progress: true
+
 jobs:
   build-debug:
     name: Build Debug APK

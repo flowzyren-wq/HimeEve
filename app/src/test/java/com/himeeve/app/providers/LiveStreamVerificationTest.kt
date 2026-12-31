@@ -258,11 +258,14 @@ class LiveStreamVerificationTest {
 
         // 2. Class no Daikirai (Aniraku/Otakudesu + Samehadaku fallback) -> Poster + HTTP 200/206 Stream
         kotlinx.coroutines.delay(1_500L)
-        val cndCandidates = (AnirakuAdapter.search("Class no Daikirai") + SamehadakuAdapter.search("Class no Daikirai"))
-            .filter { it.image.isNotBlank() }
+        val cndCandidates = (
+            OploverzAdapter.search("Class no Daikirai") +
+                AnirakuAdapter.search("Class no Daikirai") +
+                SamehadakuAdapter.search("Class no Daikirai")
+            ).filter { it.image.isNotBlank() }
         assertTrue("Class no Daikirai must be found with a valid poster", cndCandidates.isNotEmpty())
         var cndHttp = 0
-        for (item in cndCandidates.take(3)) {
+        for (item in cndCandidates.take(4)) {
             val resolved = ProviderManager.resolveSources(item.id)
             for (src in resolved.take(2)) {
                 val (code, _, _) = probeStreamExoPlayerParity(src)

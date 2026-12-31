@@ -37,6 +37,9 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
     private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
     private val recentCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<Int, List<Movie>>(6, 12L * 60_000L)
 
+    @Volatile
+    private var apiCooldownUntilMs: Long = 0L
+
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
     override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> =
@@ -106,7 +109,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         val verified = coroutineScope {
             combined.take(5).map { candidate ->
                 async {
-                    val resolved = kotlinx.coroutines.withTimeoutOrNull(2_800L) {
+                    val resolved = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
                         runCatching { resolveSources(candidate.id) }.getOrDefault(emptyList())
                     }.orEmpty()
                     if (resolved.isNotEmpty()) {
@@ -286,15 +289,24 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             }
             slug
         } else rawId
-        val fromApi = runCatching {
-            val raw = executeRequest("$BASE/anime/$animeId")
-            val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
-            val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
-            if (epArr.length() == 0) return@runCatching emptyList()
-            val epObj = epArr.optJSONObject(epArr.length() - 1) ?: return@runCatching emptyList()
-            val epIdStr = epObj.optString("episodeId", "").trim().ifBlank { return@runCatching emptyList() }
-            fetchEpisodeStreamsBySlug(epIdStr)
-        }.getOrDefault(emptyList())
+        val now = System.currentTimeMillis()
+        val fromApi = if (now < apiCooldownUntilMs) {
+            emptyList()
+        } else {
+            runCatching {
+                val raw = executeRequest("$BASE/anime/$animeId")
+                val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
+                val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
+                if (epArr.length() == 0) return@runCatching emptyList()
+                val epObj = epArr.optJSONObject(epArr.length() - 1) ?: return@runCatching emptyList()
+                val epIdStr = epObj.optString("episodeId", "").trim().ifBlank { return@runCatching emptyList() }
+                fetchEpisodeStreamsBySlug(epIdStr)
+            }.onFailure { err ->
+                if (err.message?.contains("429") == true) {
+                    apiCooldownUntilMs = System.currentTimeMillis() + 60_000L
+                }
+            }.getOrDefault(emptyList())
+        }
         val found = if (fromApi.isNotEmpty()) {
             fromApi
         } else if (rawId.startsWith("web:")) {
