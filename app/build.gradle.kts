@@ -19,8 +19,8 @@ android {
         applicationId = "com.himeeve.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 31
-        versionName = "1.8.9"
+        versionCode = 32
+        versionName = "1.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

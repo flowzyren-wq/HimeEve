@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,20 +33,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.request.CachePolicy
-import coil.request.ImageRequest
-import coil.size.Precision
-import coil.size.Scale
 import com.himeeve.app.R
 import com.himeeve.app.utils.PosterArtworkResolver
+import com.himeeve.app.utils.PosterPreloader
 import com.himeeve.app.ui.components.AppText as Text
 
 /**
  * Unified poster artwork component used across Home, Search, Details, Watchlist,
  * Collections, and Downloads.
  *
- * - Downsamples remote posters strictly to the card's pixel dimensions via Coil [ImageRequest].
- * - Uses RAM + Disk caching and eliminates SubcomposeAsyncImage overhead during fast scrolling.
+ * - Uses canonical [PosterPreloader] MemoryCache + DiskCache keys & normalized dimensions so
+ *   pre-warmed posters display instantaneously on frame 0 without flashing shimmer.
+ * - Eliminates SubcomposeAsyncImage / BoxWithConstraints overhead during fast scrolling.
  * - Rejects raw video-frame thumbnails and asynchronously upgrades them via [PosterArtworkResolver].
  */
 @Composable
@@ -60,15 +57,13 @@ fun HimeEvePoster(
     type: String = "movie",
     contentScale: ContentScale = ContentScale.Crop,
     resolveRemoteIfMissing: Boolean = true,
+    isBackdrop: Boolean = false,
     onPermanentFailure: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val cleanInitial = remember(posterUrl) {
         posterUrl?.takeIf { !PosterArtworkResolver.isLowQualityVideoThumbnail(it) }.orEmpty()
     }
-    var loadFailed by remember(cleanInitial) { mutableStateOf(false) }
-    var imageLoaded by remember(cleanInitial) { mutableStateOf(false) }
-    var remoteFallbackTried by remember(title, year, cleanInitial) { mutableStateOf(false) }
     var resolvedUrl by remember(title, year, cleanInitial) {
         mutableStateOf(
             cleanInitial.ifBlank {
@@ -76,6 +71,12 @@ fun HimeEvePoster(
             }
         )
     }
+    val initiallyInMemory = remember(resolvedUrl, isBackdrop) {
+        PosterPreloader.isCachedInMemory(context, resolvedUrl, isBackdrop = isBackdrop)
+    }
+    var loadFailed by remember(resolvedUrl) { mutableStateOf(false) }
+    var imageLoaded by remember(resolvedUrl, initiallyInMemory) { mutableStateOf(initiallyInMemory) }
+    var remoteFallbackTried by remember(title, year, cleanInitial) { mutableStateOf(false) }
 
     LaunchedEffect(title, year, category, type, cleanInitial, loadFailed, resolveRemoteIfMissing) {
         val needsRemote = resolveRemoteIfMissing && (cleanInitial.isBlank() && resolvedUrl.isBlank() || loadFailed)
@@ -94,7 +95,7 @@ fun HimeEvePoster(
             if (found != null && found.posterUrl.isNotBlank() && found.posterUrl != resolvedUrl) {
                 resolvedUrl = found.posterUrl
                 loadFailed = false
-                imageLoaded = false
+                imageLoaded = PosterPreloader.isCachedInMemory(context, found.posterUrl, isBackdrop = isBackdrop)
             } else if (resolvedUrl.isBlank() || loadFailed) {
                 onPermanentFailure?.invoke()
             }
@@ -103,17 +104,9 @@ fun HimeEvePoster(
         }
     }
 
-    BoxWithConstraints(modifier = modifier) {
-        val targetWidthPx = if (constraints.hasBoundedWidth && constraints.maxWidth > 0) {
-            constraints.maxWidth.coerceAtMost(960)
-        } else 420
-        val targetHeightPx = if (constraints.hasBoundedHeight && constraints.maxHeight > 0) {
-            constraints.maxHeight.coerceAtMost(1280)
-        } else 630
-
-        val shimmerBrush = rememberHimeEveShimmerBrush()
-
+    Box(modifier = modifier) {
         if (resolvedUrl.isNotBlank() && !imageLoaded && !loadFailed) {
+            val shimmerBrush = rememberHimeEveShimmerBrush()
             Box(modifier = Modifier.fillMaxSize().background(shimmerBrush))
         } else if (resolvedUrl.isBlank() || loadFailed) {
             EditorialPosterFallback(
@@ -125,17 +118,13 @@ fun HimeEvePoster(
         }
 
         if (resolvedUrl.isNotBlank()) {
-            val imageRequest = remember(resolvedUrl, targetWidthPx, targetHeightPx) {
-                ImageRequest.Builder(context)
-                    .data(resolvedUrl)
-                    .size(targetWidthPx, targetHeightPx)
-                    .precision(Precision.INEXACT)
-                    .scale(Scale.FILL)
-                    .memoryCachePolicy(CachePolicy.ENABLED)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .allowRgb565(true)
-                    .crossfade(180)
-                    .build()
+            val imageRequest = remember(resolvedUrl, isBackdrop, initiallyInMemory) {
+                PosterPreloader.buildPosterRequest(
+                    context = context,
+                    url = resolvedUrl,
+                    isBackdrop = isBackdrop,
+                    allowCrossfade = !initiallyInMemory
+                )
             }
             AsyncImage(
                 model = imageRequest,

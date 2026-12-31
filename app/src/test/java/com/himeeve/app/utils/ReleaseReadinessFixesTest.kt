@@ -57,4 +57,51 @@ class ReleaseReadinessFixesTest {
         assertEquals("", copied.icon)
         assertTrue(copied.disabled)
     }
+
+    @Test
+    fun `poster preloader prioritizes hero then rilis baru and skips invalid thumbnails`() {
+        val hero = com.himeeve.app.models.Movie(
+            id = 1,
+            type = "movie",
+            title = "Hero Film",
+            image = "https://image.tmdb.org/t/p/w500/hero.jpg",
+            cover = "https://image.tmdb.org/t/p/w780/hero-backdrop.jpg"
+        )
+        val junkThumb = com.himeeve.app.models.Movie(
+            id = 2,
+            type = "movie",
+            title = "Valid Title Bad Thumb",
+            image = "https://s1.dmcdn.net/v/12345/x720"
+        )
+        val rilisBaru = com.himeeve.app.models.Movie(
+            id = 3,
+            type = "serie",
+            title = "Anime Baru",
+            image = "https://backapi.oploverz.ac/uploads/posters/new.jpg"
+        )
+
+        val urls = PosterPreloader.extractPriorityUrls(
+            movies = listOf(hero, junkThumb),
+            latestReleases = listOf(rilisBaru),
+            fallbackCurated = emptyList(),
+            maxCount = 10
+        )
+
+        assertEquals(
+            listOf(
+                "https://image.tmdb.org/t/p/w500/hero.jpg",
+                "https://image.tmdb.org/t/p/w780/hero-backdrop.jpg",
+                "https://backapi.oploverz.ac/uploads/posters/new.jpg"
+            ),
+            urls
+        )
+        assertEquals(
+            "poster_v1:https://image.tmdb.org/t/p/w500/hero.jpg",
+            PosterPreloader.memoryCacheKey("https://image.tmdb.org/t/p/w500/hero.jpg")
+        )
+        assertEquals(
+            "backdrop_v1:https://image.tmdb.org/t/p/w780/hero-backdrop.jpg",
+            PosterPreloader.memoryCacheKey("https://image.tmdb.org/t/p/w780/hero-backdrop.jpg", isBackdrop = true)
+        )
+    }
 }

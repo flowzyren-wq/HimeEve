@@ -28,6 +28,10 @@ class HimeEveApplication : Application(), ImageLoaderFactory {
         runCatching {
             com.himeeve.app.utils.NewReleaseNotificationManager.schedulePeriodicCheck(this)
         }
+        // Pre-warm Coil's ImageLoader and DiskCache journal on a background worker before first Compose frame.
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+            runCatching { coil.Coil.imageLoader(this) }
+        }
     }
 
     override fun newImageLoader(): ImageLoader {
@@ -50,7 +54,7 @@ class HimeEveApplication : Application(), ImageLoaderFactory {
                     .maxSizeBytes(256L * 1024L * 1024L)
                     .build()
             }
-            .crossfade(180)
+            .crossfade(90)
             .build()
     }
 }

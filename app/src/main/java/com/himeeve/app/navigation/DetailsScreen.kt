@@ -611,7 +611,8 @@ fun DetailsScreen(
                         category = officialCategory,
                         type = currentMovie.type,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Crop,
+                        isBackdrop = currentMovie.cover.isNotBlank() && currentMovie.cover != currentMovie.image
                     )
                     Box(
                         modifier = Modifier.fillMaxSize().background(

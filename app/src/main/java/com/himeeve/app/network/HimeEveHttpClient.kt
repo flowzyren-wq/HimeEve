@@ -56,11 +56,21 @@ object HimeEveHttpClient {
         .callTimeout(5, TimeUnit.SECONDS)
         .build()
 
-    /** Image loader client sharing the warm connection pool for Coil poster fetching. */
-    val imageClient: OkHttpClient = coreClient.newBuilder()
+    private val imageConnectionPool = ConnectionPool(24, 5, TimeUnit.MINUTES)
+
+    private val imageDispatcher = Dispatcher().apply {
+        maxRequests = 48
+        maxRequestsPerHost = 20
+    }
+
+    /** Image loader client with a dedicated high-concurrency pool so poster loading never waits behind catalog scrapers. */
+    val imageClient: OkHttpClient = OkHttpClient.Builder()
+        .connectionPool(imageConnectionPool)
+        .dispatcher(imageDispatcher)
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .callTimeout(8, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .addInterceptor { chain ->
             val original = chain.request()
             val host = original.url.host.lowercase()
@@ -148,16 +158,33 @@ object HimeEveHttpClient {
     fun prewarmConnections() {
         if (prewarmed) return
         prewarmed = true
-        val hosts = listOf(
+        val apiHosts = listOf(
             "https://api.jikan.moe/",
             "https://api.themoviedb.org/",
             "https://service-api.pluto.tv/",
-            "https://api.dailymotion.com/",
-            "https://video.blender.org/"
+            "https://api.dailymotion.com/"
         )
-        hosts.forEach { url ->
+        apiHosts.forEach { url ->
             val req = okhttp3.Request.Builder().url(url).head().build()
             fastProbeClient.newCall(req).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {}
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    response.close()
+                }
+            })
+        }
+        val posterCdns = listOf(
+            "https://image.tmdb.org/",
+            "https://backapi.oploverz.ac/",
+            "https://s4.anilist.co/",
+            "https://cdn.myanimelist.net/",
+            "https://samehadaku.casa/",
+            "https://images.metahub.space/",
+            "https://static.tvmaze.com/"
+        )
+        posterCdns.forEach { url ->
+            val req = okhttp3.Request.Builder().url(url).head().build()
+            imageClient.newCall(req).enqueue(object : okhttp3.Callback {
                 override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {}
                 override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
                     response.close()

@@ -1082,7 +1082,8 @@ internal fun FeaturedMovieCard(
                 category = movie.genres.firstOrNull()?.title.orEmpty(),
                 type = movie.type,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                isBackdrop = movie.cover.isNotBlank() && movie.cover != movie.image
             )
             Box(
                 Modifier.fillMaxSize().background(

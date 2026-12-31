@@ -89,25 +89,49 @@ class MovieViewModel : ViewModel() {
                 .orEmpty()
             if (safeLatest.isNotEmpty()) {
                 state = state.copy(latestReleases = safeLatest)
+                com.himeeve.app.utils.PosterPreloader.preloadBackground(ctx, safeLatest, maxItems = 24)
             }
             if (latestSnap == null || com.himeeve.app.repository.HomeCatalogDiskCache.isRilisBaruStale(latestSnap)) {
                 loadLatestReleases(forceRefresh = false)
             }
-            if (state.movies.isEmpty() && state.page == 0) {
-                val key = currentCatalogCacheKey()
-                val cached = com.himeeve.app.repository.HomeCatalogDiskCache.load(ctx, key)
-                val safeCached = cached?.items?.filter { it.isAllowedCatalogueItem() }.orEmpty().take(maxHomeItems)
-                if (cached != null && safeCached.isNotEmpty()) {
-                    safeCached.forEach { com.himeeve.app.providers.VidPrimeAdapter.remember(it) }
-                    if (!com.himeeve.app.repository.HomeCatalogDiskCache.isStale(cached)) {
-                        contentJob?.cancel()
+            val key = currentCatalogCacheKey()
+            val cached = com.himeeve.app.repository.HomeCatalogDiskCache.load(ctx, key)
+            val safeCached = cached?.items?.filter { it.isAllowedCatalogueItem() }.orEmpty().take(maxHomeItems)
+            if (cached != null && safeCached.isNotEmpty() && state.movies.size < safeCached.size) {
+                safeCached.forEach { com.himeeve.app.providers.VidPrimeAdapter.remember(it) }
+                val isStale = com.himeeve.app.repository.HomeCatalogDiskCache.isStale(cached)
+                contentJob?.cancel()
+                state = state.copy(
+                    movies = safeCached,
+                    page = 1,
+                    isLoading = false,
+                    error = null
+                )
+                com.himeeve.app.utils.PosterPreloader.preloadBackground(ctx, safeCached, maxItems = 48)
+                if (isStale) {
+                    val reqVersion = ++contentRequestVersion
+                    val reqType = state.contentType
+                    val reqGenre = state.selectedGenreId
+                    val reqFilter = state.filterType
+                    contentJob = viewModelScope.launch {
+                        runCatching {
+                            val freshItems = if (reqType == ContentType.MOVIES) {
+                                movieRepository.getMovies(page = 0, genreId = reqGenre, filterType = reqFilter)
+                            } else {
+                                seriesRepository.getSeries(page = 0, genreId = reqGenre, filterType = reqFilter)
+                                    .map { it.toMovie() }
+                            }
+                            if (reqVersion != contentRequestVersion) return@runCatching
+                            val mergedFresh = deduplicateItems(freshItems).take(maxHomeItems)
+                            if (mergedFresh.isNotEmpty()) {
+                                com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, key, mergedFresh)
+                                com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, mergedFresh, maxItems = 48)
+                                if (state.page <= 1) {
+                                    state = state.copy(movies = mergedFresh, page = 1, isLoading = false, error = null)
+                                }
+                            }
+                        }
                     }
-                    state = state.copy(
-                        movies = safeCached,
-                        page = 1,
-                        isLoading = false,
-                        error = null
-                    )
                 }
             }
         }
@@ -119,6 +143,7 @@ class MovieViewModel : ViewModel() {
                 val items = movieRepository.fetchLatestReleases(forceRefresh = forceRefresh)
                 if (items.isNotEmpty()) {
                     com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, RILIS_BARU_CACHE_KEY, items)
+                    com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, items, maxItems = 24)
                     withContext(Dispatchers.Main) {
                         state = state.copy(latestReleases = items)
                     }
@@ -192,7 +217,7 @@ class MovieViewModel : ViewModel() {
     }
 
     companion object {
-        private const val RILIS_BARU_CACHE_KEY = "RILIS_BARU_GLOBAL_V1"
+        internal const val RILIS_BARU_CACHE_KEY = "RILIS_BARU_GLOBAL_V1"
     }
 
     fun loadNextItems(forceRefresh: Boolean = false) {
@@ -214,6 +239,7 @@ class MovieViewModel : ViewModel() {
             val safeCached = cached?.items?.filter { it.isAllowedCatalogueItem() }.orEmpty().take(maxHomeItems)
             if (cached != null && safeCached.isNotEmpty()) {
                 safeCached.forEach { com.himeeve.app.providers.VidPrimeAdapter.remember(it) }
+                com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, safeCached, maxItems = 48)
                 state = state.copy(
                     movies = safeCached,
                     page = 1,
@@ -236,6 +262,7 @@ class MovieViewModel : ViewModel() {
                         val mergedFresh = deduplicateItems(freshItems).take(maxHomeItems)
                         if (mergedFresh.isNotEmpty()) {
                             com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, cacheKey, mergedFresh)
+                            com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, mergedFresh, maxItems = 48)
                             if (state.page <= 1) {
                                 state = state.copy(movies = mergedFresh, page = 1, isLoading = false, error = null)
                             }
@@ -271,6 +298,7 @@ class MovieViewModel : ViewModel() {
                         val cleanWave = deduplicateItems(wave).take(maxHomeItems)
                         if (cleanWave.isNotEmpty()) {
                             finalItems = cleanWave
+                            com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, cleanWave, maxItems = 48)
                             state = state.copy(
                                 movies = cleanWave,
                                 page = 1,
@@ -283,6 +311,7 @@ class MovieViewModel : ViewModel() {
                     if (requestVersion != contentRequestVersion) return@launch
                     if (finalItems.isNotEmpty()) {
                         com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, cacheKey, finalItems)
+                        com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, finalItems, maxItems = 48)
                         consecutiveFilteredPages = 0
                         state = state.copy(
                             movies = finalItems,
@@ -395,9 +424,11 @@ class MovieViewModel : ViewModel() {
 
         // Instant hit from in-memory TTL cache without flashing spinner
         searchRepository.getCachedSearch(trimmed)?.let { cached ->
+            val allowed = cached.posters.filter { it.isAllowedCatalogueItem() }
+            com.himeeve.app.utils.PosterPreloader.preloadSearchResults(appContext, allowed)
             state = state.copy(
                 searchQuery = query,
-                searchResults = cached.posters.filter { it.isAllowedCatalogueItem() },
+                searchResults = allowed,
                 isSearchLoading = false,
                 searchError = null
             )
@@ -415,8 +446,10 @@ class MovieViewModel : ViewModel() {
             try {
                 searchRepository.searchStreaming(trimmed).collect { result ->
                     if (state.searchQuery.trim() != trimmed) return@collect
+                    val allowed = result.posters.filter { it.isAllowedCatalogueItem() }
+                    com.himeeve.app.utils.PosterPreloader.preloadSearchResults(appContext, allowed)
                     state = state.copy(
-                        searchResults = result.posters.filter { it.isAllowedCatalogueItem() },
+                        searchResults = allowed,
                         isSearchLoading = true,
                         searchError = null
                     )
@@ -511,6 +544,7 @@ class MovieViewModel : ViewModel() {
 
     fun loadWatchlist(context: Context) {
         val local = WatchlistManager.getWatchlist(context)
+        com.himeeve.app.utils.PosterPreloader.preloadBackground(context, local, maxItems = 24)
         state = state.copy(watchlistMovies = local)
         syncCloudIfSignedIn(context)
     }
@@ -717,6 +751,7 @@ class MovieViewModel : ViewModel() {
                 if (movieRequestSucceeded || seriesRequestSucceeded) {
                     recommendationPoolLoaded = true
                 }
+                com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, fetched, maxItems = 24)
                 state = state.copy(
                     recommendationPool = fetched,
                     isRecommendationLoading = false

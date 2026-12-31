@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
 import com.himeeve.app.navigation.navigation
 import com.himeeve.app.providers.CuratedCatalogAdapter
 import com.himeeve.app.providers.IptvOrgAdapter
@@ -38,11 +39,14 @@ import com.himeeve.app.providers.ProviderRegistry
 import com.himeeve.app.ui.theme.HimeEveTheme
 import com.himeeve.app.utils.AppReleaseInfo
 import com.himeeve.app.utils.AppUpdateChecker
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     private var warmDeepLinkIntent by mutableStateOf<Intent?>(null)
+    @Volatile
+    private var isInitialPreloadReady = false
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -53,7 +57,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
+        splashScreen.setKeepOnScreenCondition { !isInitialPreloadReady }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
@@ -75,6 +80,64 @@ class MainActivity : ComponentActivity() {
         ) { granted ->
             if (granted) {
                 com.himeeve.app.utils.NewReleaseNotificationManager.schedulePeriodicCheck(applicationContext)
+            }
+        }
+
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                com.himeeve.app.network.HimeEveHttpClient.prewarmConnections()
+                com.himeeve.app.utils.PosterArtworkResolver.warmFromDisk(applicationContext)
+                CuratedCatalogAdapter.warmFromLocal(applicationContext)
+                IptvOrgAdapter.warmFromLocal(applicationContext)
+                ProviderRegistry.warmCache(applicationContext)
+
+                val defaultHomeKey = com.himeeve.app.repository.HomeCatalogDiskCache.key("MOVIES", 0, "DEFAULT")
+                val homeSnap = com.himeeve.app.repository.HomeCatalogDiskCache.load(applicationContext, defaultHomeKey)
+                val latestSnap = com.himeeve.app.repository.HomeCatalogDiskCache.load(
+                    applicationContext,
+                    com.himeeve.app.viewModel.MovieViewModel.RILIS_BARU_CACHE_KEY
+                )
+
+                var homeItems = homeSnap?.items.orEmpty()
+                var latestItems = latestSnap?.items.orEmpty()
+
+                if (homeItems.isEmpty() && latestItems.isEmpty()) {
+                    kotlinx.coroutines.withTimeoutOrNull(850L) {
+                        val backendDef = async {
+                            runCatching {
+                                com.himeeve.app.providers.BackendCatalogAdapter.fetchByCategory("all", limitPerProvider = 12)
+                            }.getOrDefault(emptyList())
+                        }
+                        val oploverzDef = async {
+                            runCatching {
+                                com.himeeve.app.providers.OploverzAdapter.fetchLatest(0).take(10)
+                            }.getOrDefault(emptyList())
+                        }
+                        homeItems = backendDef.await()
+                        latestItems = oploverzDef.await()
+                    }
+                }
+
+                val curatedItems = CuratedCatalogAdapter.getBalancedHome()
+                val priorityUrls = com.himeeve.app.utils.PosterPreloader.extractPriorityUrls(
+                    movies = homeItems,
+                    latestReleases = latestItems,
+                    fallbackCurated = curatedItems,
+                    maxCount = 16
+                )
+                com.himeeve.app.utils.PosterPreloader.preloadPriorityAndWait(
+                    context = applicationContext,
+                    urls = priorityUrls,
+                    maxItems = 16,
+                    timeoutMs = 1_250L
+                )
+                com.himeeve.app.utils.PosterPreloader.preloadBackground(
+                    context = applicationContext,
+                    items = latestItems + homeItems + curatedItems,
+                    maxItems = 48
+                )
+            } finally {
+                isInitialPreloadReady = true
             }
         }
 
@@ -101,13 +164,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching {
-                        com.himeeve.app.network.HimeEveHttpClient.prewarmConnections()
-                        com.himeeve.app.utils.PosterArtworkResolver.warmFromDisk(applicationContext)
-                        CuratedCatalogAdapter.warmFromLocal(applicationContext)
-                        IptvOrgAdapter.warmFromLocal(applicationContext)
-                        ProviderRegistry.warmCache(applicationContext)
-                    }
                     runCatching {
                         CuratedCatalogAdapter.syncRemoteIfStale(applicationContext)
                         IptvOrgAdapter.syncRemoteIfStale(applicationContext)

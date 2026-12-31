@@ -73,7 +73,8 @@ class MovieRepository : BaseRepository() {
                     it.title.isNotBlank() &&
                     it.hasPlayableStream &&
                     !ProviderManager.isMarkedUnavailable(it.id) &&
-                    com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description)
+                    com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description) &&
+                    com.himeeve.app.utils.PosterPreloader.isValidPosterUrl(it.image.ifBlank { it.cover })
             }
             .distinctBy { "${it.type}_${it.id}" }
 
