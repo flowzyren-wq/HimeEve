@@ -317,9 +317,6 @@ object ProviderManager {
             add(SearchTask("aniraku", 4_600L) { AnirakuAdapter.search(clean) })
             add(SearchTask("samehadaku_api", 4_600L) { SamehadakuAdapter.search(clean) })
             add(SearchTask("donghub_kompi", 3_200L) { DonghubAnimekompiAdapter.search(clean) })
-            add(SearchTask("donghua", 3_000L) { DonghuaAdapter.search(clean) })
-            add(SearchTask("nimegami_winbu", 3_000L) { NimegamiWinbuAdapter.search(clean) })
-            add(SearchTask("anoboy_api", 3_000L) { AnoboyAdapter.search(clean) })
             ProviderRegistry.getCachedBySourceType("custom_json").forEach { cfg ->
                 add(SearchTask("custom_json_${cfg.value}", 2_800L) { CustomJsonProviderAdapter.search(cfg, clean) })
             }

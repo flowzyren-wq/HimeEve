@@ -241,10 +241,7 @@ class LiveStreamVerificationTest {
             ProviderSpec("DonghubAnimekompiAdapter", required = true) { DonghubAnimekompiAdapter.fetchHome(0) },
             ProviderSpec("PlutoVodAdapter", required = true) { PlutoVodAdapter.fetchMovies(0) },
             ProviderSpec("DailymotionAdapter", required = true) { DailymotionAdapter.search("Kamen Rider") },
-            ProviderSpec("AnirakuAdapter", required = false) { AnirakuAdapter.fetchPopular(0) },
-            ProviderSpec("AnoboyAdapter", required = false) { AnoboyAdapter.fetchHome(0) },
-            ProviderSpec("DonghuaAdapter", required = false) { DonghuaAdapter.fetchHome(0) },
-            ProviderSpec("NimegamiWinbuAdapter", required = false) { NimegamiWinbuAdapter.fetchNimegamiHome() }
+            ProviderSpec("AnirakuAdapter", required = false) { AnirakuAdapter.fetchPopular(0) }
         )
 
         fun probePosterHttpCode(url: String): Int {

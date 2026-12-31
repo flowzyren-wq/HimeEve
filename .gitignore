@@ -26,3 +26,4 @@ __pycache__/
 *.pyc
 graphify-out/cache/
 .agents/skills/design-taste-frontend/assets/
+.skills/

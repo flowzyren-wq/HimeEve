@@ -249,10 +249,9 @@ fun CatalogScreen(
     ) { innerPadding ->
         if (state.isCatalogLoading && filteredItems.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentAlignment = Alignment.Center
+                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                CircularProgressIndicator(color = HimeEveAccent)
+                com.himeeve.app.ui.components.ShimmerPosterGrid(columns = 3, rows = 3)
             }
         } else if (filteredItems.isEmpty()) {
             Box(

@@ -876,8 +876,8 @@ private fun WeeklyScheduleSheet(
                 }
             }
             when {
-                isLoadingSchedule -> Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = HimeEveAccent)
+                isLoadingSchedule -> Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+                    com.himeeve.app.ui.components.ShimmerPosterRow(count = 3)
                 }
                 scheduleItems.isEmpty() -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                     Text("Jadwal tayang hari ini belum tersedia", color = HimeEveMuted, style = MaterialTheme.typography.bodyMedium)
@@ -1088,9 +1088,9 @@ internal fun FeaturedMovieCard(
 ) {
     Card(
         modifier = Modifier.fillMaxSize().clickable(onClick = onOpen),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFEAECEF)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Box(Modifier.fillMaxSize().background(Color(0xFF171A20))) {
             // Soft full-bleed backdrop (uses landscape cover or portrait poster softly tinted)
@@ -1106,34 +1106,22 @@ internal fun FeaturedMovieCard(
             )
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.horizontalGradient(
-                        0f to Color(0xFF111318).copy(alpha = 0.94f),
-                        0.55f to Color(0xFF111318).copy(alpha = 0.78f),
-                        1f to Color(0xFF111318).copy(alpha = 0.56f)
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.45f to Color(0xFF111318).copy(alpha = 0.55f),
+                        1f to Color(0xFF111318).copy(alpha = 0.94f)
                     )
                 )
             )
-            // Framed sharp portrait poster on the right so aspect ratio is always true 2:3
-            androidx.compose.material3.Surface(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 16.dp, top = 52.dp)
-                    .width(114.dp)
-                    .height(171.dp),
-                shape = RoundedCornerShape(12.dp),
-                shadowElevation = 10.dp,
-                color = Color(0xFF22262E)
-            ) {
-                com.himeeve.app.ui.components.HimeEvePoster(
-                    title = movie.title,
-                    posterUrl = movie.image.ifEmpty { movie.cover },
-                    year = movie.year,
-                    category = movie.genres.firstOrNull()?.title.orEmpty(),
-                    type = movie.type,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.horizontalGradient(
+                        0f to Color(0xFF111318).copy(alpha = 0.88f),
+                        0.55f to Color(0xFF111318).copy(alpha = 0.50f),
+                        1f to Color.Transparent
+                    )
                 )
-            }
+            )
             val haptic = LocalHapticFeedback.current
             var bookmarkPulse by remember { mutableStateOf(false) }
             val bookmarkScale by animateFloatAsState(
@@ -1406,7 +1394,7 @@ private fun MoviePosterCard(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             color = HimeEveSurfaceSoft,
             shadowElevation = 2.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine)
