@@ -791,7 +791,8 @@ fun DetailsScreen(
                         ) {
                             LazyRow(
                                 modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 item(key = "himeeve_rating_pill") {
                                     val ratingLabel = if (ratingSummary.average > 0.0) {
@@ -802,19 +803,22 @@ fun DetailsScreen(
                                         "Nilai HimeEve ✎"
                                     }
                                     Surface(
-                                        onClick = {
-                                            ratingDraft = ratingSummary.userRating.takeIf { it > 0 } ?: 8
-                                            showRatingDialog = true
-                                        },
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(6.dp),
                                         color = HimeEveAccentSoft,
-                                        border = BorderStroke(1.dp, HimeEveAccent.copy(alpha = 0.45f))
+                                        border = BorderStroke(1.dp, HimeEveAccent.copy(alpha = 0.45f)),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable {
+                                                ratingDraft = ratingSummary.userRating.takeIf { it > 0 } ?: 8
+                                                showRatingDialog = true
+                                            }
                                     ) {
                                         Text(
                                             text = ratingLabel,
                                             color = HimeEveAccent,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -1763,9 +1767,13 @@ private fun LokLokRecommendationRow(movie: Movie, onClick: () -> Unit) {
                 .clip(RoundedCornerShape(9.dp))
                 .background(HimeEveSurfaceSoft)
         ) {
+            val recPosterUrl = movie.cover
+                .takeUnless { com.himeeve.app.utils.PosterArtworkResolver.isLowQualityVideoThumbnail(it) }
+                ?.ifBlank { movie.image }
+                ?: movie.image.ifBlank { movie.cover }
             HimeEvePoster(
                 title = movie.title,
-                posterUrl = movie.cover.ifBlank { movie.image },
+                posterUrl = recPosterUrl,
                 year = movie.year,
                 category = movie.genres.firstOrNull()?.title.orEmpty(),
                 type = movie.type,

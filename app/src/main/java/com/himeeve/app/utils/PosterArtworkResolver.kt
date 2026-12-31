@@ -206,11 +206,18 @@ object PosterArtworkResolver {
         val parenMatches = Regex("\\(([^)]+)\\)").findAll(raw).map { it.groupValues[1] }.toList()
         val mainClean = cleanSearchTitle(raw)
         if (mainClean.length >= 2) variants.add(mainClean)
-        val strippedSeasonPart = mainClean
+        val dedupedWords = mainClean
+            .replace(Regex("\\b(\\w+(?:\\s+\\w+)?)\\s+\\1\\b", RegexOption.IGNORE_CASE), "$1")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (dedupedWords.length >= 2 && dedupedWords != mainClean) {
+            variants.add(dedupedWords)
+        }
+        val strippedSeasonPart = dedupedWords
             .replace(Regex("\\b(?:Part|Cour|Season|Musim|S)\\s*\\d+\\b", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\s+"), " ")
             .trim()
-        if (strippedSeasonPart.length >= 2 && strippedSeasonPart != mainClean) {
+        if (strippedSeasonPart.length >= 2 && strippedSeasonPart != dedupedWords) {
             variants.add(strippedSeasonPart)
         }
         for (inside in parenMatches) {
@@ -226,6 +233,10 @@ object PosterArtworkResolver {
                 if (c.length >= 2) variants.add(c)
             }
         }
+        val lower = raw.lowercase()
+        listOf("kamen rider", "power rangers", "super sentai", "ultraman", "godzilla").forEach { franchise ->
+            if (lower.contains(franchise)) variants.add(franchise)
+        }
         return variants.toList()
     }
 
@@ -234,6 +245,7 @@ object PosterArtworkResolver {
             .replace(Regex("\\(\\s*(18|19|20)\\d{2}\\s*\\)"), "")
             .replace(Regex("\\([^)]*(?:Your Name|Sub Indo|Subtitle|Full Movie|Dub|HD)[^)]*\\)", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\[.*?\\]"), "")
+            .replace(Regex("\\b(?:Tokuvn\\.Com|VIETSUB|ENGSUB|INDO\\s*SUB|RAW)\\b", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\b(HD|4K|1080p|720p|480p|Public Domain|Restored|Full Movie|fullmovie|Sub Indo|Subtitle Indonesia|Remastered|OVA|Live|Episode\\s*\\d+|Ep\\.?\\s*\\d+|Tập\\s*\\d+[-–]\\d+|Part\\s*\\d+|Cour\\s*\\d+|(?:Final|\\d+(?:st|nd|rd|th))?\\s*Season\\s*\\d*|S\\d{1,2})\\b", RegexOption.IGNORE_CASE), "")
             .replace(Regex("[-_|~]+"), " ")
             .replace(Regex("\\s+"), " ")

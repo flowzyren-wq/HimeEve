@@ -388,7 +388,20 @@ class HimeEveHeadlessUiTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Nilai HimeEve ✎").assertIsDisplayed()
+        val ratingBounds = composeRule.onNodeWithText("Nilai HimeEve ✎").assertIsDisplayed().getBoundsInRoot()
+        val animeBounds = composeRule.onNodeWithText("Anime").assertIsDisplayed().getBoundsInRoot()
+        val ratingCenterY = (ratingBounds.top.value + ratingBounds.bottom.value) / 2f
+        val animeCenterY = (animeBounds.top.value + animeBounds.bottom.value) / 2f
+        assertTrue(
+            "Nilai HimeEve pill must align vertically with Anime MetaPillBadge (ratingCenterY=$ratingCenterY, animeCenterY=$animeCenterY)",
+            kotlin.math.abs(ratingCenterY - animeCenterY) <= 2.5f
+        )
+        val ratingH = ratingBounds.bottom.value - ratingBounds.top.value
+        val animeH = animeBounds.bottom.value - animeBounds.top.value
+        assertTrue(
+            "Nilai HimeEve pill height must match MetaPillBadge height (ratingH=$ratingH, animeH=$animeH)",
+            kotlin.math.abs(ratingH - animeH) <= 4f
+        )
         assertTrue(
             "Zero score ★ 0,0 HimeEve must never be rendered",
             composeRule.onAllNodesWithText("★ 0,0 HimeEve ✎").fetchSemanticsNodes().isEmpty()

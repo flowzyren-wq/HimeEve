@@ -97,6 +97,13 @@ fun HimeEvePoster(
                 resolvedUrl = found.posterUrl
                 loadFailed = false
                 imageLoaded = PosterPreloader.isCachedInMemory(context, found.posterUrl, isBackdrop = isBackdrop)
+            } else if (resolvedUrl.isBlank() &&
+                !posterUrl.isNullOrBlank() &&
+                (posterUrl.startsWith("https://", ignoreCase = true) || posterUrl.startsWith("http://", ignoreCase = true)) &&
+                !posterUrl.contains("animegg-logo", ignoreCase = true)
+            ) {
+                resolvedUrl = posterUrl.trim()
+                loadFailed = false
             } else if (resolvedUrl.isBlank() || loadFailed) {
                 onPermanentFailure?.invoke()
             }
