@@ -300,12 +300,6 @@ object ProviderManager {
                     clean
                 )
             })
-            add(SearchTask("iptv_org", 900L) {
-                IptvOrgAdapter.search(
-                    ProviderConfig(displayName = "IPTV", value = "iptv", type = "film", sourceType = "iptv_org"),
-                    clean
-                )
-            })
             // Fast centralized Cloudflare Worker catalog
             add(SearchTask("backend_catalog", 2_500L) { BackendCatalogAdapter.search(clean) })
             // Oploverz (1,000+ series index + direct filedon/blogger MP4)

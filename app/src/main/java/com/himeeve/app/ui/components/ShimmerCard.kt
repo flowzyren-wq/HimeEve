@@ -52,14 +52,14 @@ fun rememberHimeEveShimmerBrush(): Brush {
 
 @Composable
 fun ShimmerPosterCard(modifier: Modifier = Modifier) {
-    val brush = rememberHimeEveShimmerBrush()
-    Column(modifier = modifier) {
+    val blockColor = Color(0xFFE8EBF0)
+    Column(modifier = modifier.himeEveShimmer()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(14.dp))
-                .background(brush)
+                .background(blockColor)
         )
         Spacer(Modifier.height(8.dp))
         Box(
@@ -67,7 +67,7 @@ fun ShimmerPosterCard(modifier: Modifier = Modifier) {
                 .fillMaxWidth(0.78f)
                 .height(12.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(brush)
+                .background(blockColor)
         )
         Spacer(Modifier.height(5.dp))
         Box(
@@ -75,7 +75,7 @@ fun ShimmerPosterCard(modifier: Modifier = Modifier) {
                 .fillMaxWidth(0.45f)
                 .height(10.dp)
                 .clip(RoundedCornerShape(5.dp))
-                .background(brush)
+                .background(blockColor)
         )
     }
 }

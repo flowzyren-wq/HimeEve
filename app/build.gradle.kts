@@ -19,8 +19,8 @@ android {
         applicationId = "com.himeeve.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 47
-        versionName = "2.0.2"
+        versionCode = 48
+        versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -119,6 +119,10 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("dev.chrisbanes.haze:haze:1.3.1")
+    implementation("com.valentinilk.shimmer:compose-shimmer:1.3.2")
+    implementation("androidx.palette:palette-ktx:1.0.0")
+    implementation("com.airbnb.android:lottie-compose:6.6.2")
     implementation(libs.androidx.work.runtime.ktx)
 
     implementation("androidx.media3:media3-exoplayer:1.4.1")

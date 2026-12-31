@@ -32,6 +32,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.himeEveGlass
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -108,6 +111,8 @@ fun navigation(
         movieViewModel.attachContext(context)
     }
 
+    val navHazeState = remember { HazeState() }
+
     Scaffold(
         containerColor = HimeEveBackground,
         contentWindowInsets = if (isPlayerRoute) {
@@ -120,6 +125,7 @@ fun navigation(
                 FloatingBottomNavigation(
                     destinations = destinations,
                     selectedRoute = currentRoute,
+                    hazeState = navHazeState,
                     onSelect = { route ->
                         if (route != currentRoute) {
                             navController.navigate(route) {
@@ -166,6 +172,7 @@ fun navigation(
             },
             modifier = Modifier
                 .fillMaxSize()
+                .hazeSource(state = navHazeState)
                 .then(
                     if (isPlayerRoute) Modifier
                     else Modifier
@@ -274,6 +281,7 @@ fun navigation(
 private fun FloatingBottomNavigation(
     destinations: List<MainDestination>,
     selectedRoute: String?,
+    hazeState: dev.chrisbanes.haze.HazeState? = null,
     onSelect: (String) -> Unit
 ) {
     Box(
@@ -286,13 +294,19 @@ private fun FloatingBottomNavigation(
     ) {
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .himeEveGlass(
+                    hazeState = hazeState,
+                    shape = RoundedCornerShape(50),
+                    tintColor = HimeEveSurface.copy(alpha = 0.84f),
+                    borderColor = Color.White.copy(alpha = 0.65f)
+                ),
             shape = RoundedCornerShape(50),
-            color = HimeEveSurface,
+            color = Color.Transparent,
             contentColor = HimeEveInk,
             shadowElevation = 12.dp,
-            tonalElevation = 3.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.7f))
+            tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier

@@ -83,7 +83,39 @@ object StreamingContentFilter {
             "vietsub",
             "tokuvn\\.com",
             "tập\\s*\\d+",
-            "kamen\\s+rider\\s+kamen\\s+rider"
+            "kamen\\s+rider\\s+kamen\\s+rider",
+            "\\bbrtv\\b",
+            "\\biptv\\b",
+            "\\bcgtn\\b",
+            "\\bcctv[-\\s]*\\d+",
+            "siaran\\s+tv",
+            "live\\s+tv\\s+channel",
+            "news\\s+channel"
+        ).joinToString("|"),
+        option = RegexOption.IGNORE_CASE
+    )
+
+    private val DONGHUA_TITLE_REGEX = Regex(
+        pattern = listOf(
+            "soul\\s*land",
+            "douluo\\s*dalu",
+            "battle\\s+through\\s+the\\s+heavens",
+            "\\bbtth\\b",
+            "perfect\\s*world",
+            "swallowed\\s*star",
+            "renegade\\s*immortal",
+            "throne\\s*of\\s*seal",
+            "martial\\s*universe",
+            "wu\\s+dong\\s+qian\\s+kun",
+            "jade\\s*dynasty",
+            "a\\s+record\\s+of\\s+a\\s+mortal",
+            "shrouding\\s+the\\s+heavens",
+            "tales\\s+of\\s+demons",
+            "\\bdonghua\\b",
+            "stellar\\s+transformation",
+            "big\\s+brother",
+            "apotheosis",
+            "warriors\\s+brisk\\s+in\\s+snow"
         ).joinToString("|"),
         option = RegexOption.IGNORE_CASE
     )
@@ -94,8 +126,32 @@ object StreamingContentFilter {
         "commons.wikimedia.org",
         "loc.gov",
         "exode.me",
-        "virtual-girls-are"
+        "virtual-girls-are",
+        "iptv-org.github.io"
     )
+
+    fun isDonghua(movie: Movie): Boolean {
+        if (com.himeeve.app.providers.DonghubAnimekompiAdapter.ownsId(movie.id) ||
+            com.himeeve.app.providers.DonghuaAdapter.ownsId(movie.id)
+        ) {
+            return true
+        }
+        if (movie.genres.any {
+                it.id == 104 ||
+                    it.title.equals("Donghua", ignoreCase = true) ||
+                    it.title.equals("Chinese", ignoreCase = true) ||
+                    it.title.equals("CN", ignoreCase = true)
+            }
+        ) {
+            return true
+        }
+        if (movie.status.contains("donghua", ignoreCase = true) ||
+            movie.description.contains("donghua", ignoreCase = true)
+        ) {
+            return true
+        }
+        return DONGHUA_TITLE_REGEX.containsMatchIn(movie.title)
+    }
 
     fun isValidStreamingEntry(title: String, description: String = ""): Boolean {
         val cleanTitle = title.trim()
@@ -104,7 +160,9 @@ object StreamingContentFilter {
         if (description.isNotBlank() && (
                 description.contains("archive.org", ignoreCase = true) ||
                     description.contains("blender", ignoreCase = true) ||
-                    description.contains("godot", ignoreCase = true)
+                    description.contains("godot", ignoreCase = true) ||
+                    description.contains("iptv-org", ignoreCase = true) ||
+                    description.contains("siaran tv publik", ignoreCase = true)
                 )
         ) return false
         if (cleanTitle.equals("Spring", ignoreCase = true) && description.isBlank()) return false
@@ -112,6 +170,7 @@ object StreamingContentFilter {
     }
 
     fun isValidStreamingMovie(movie: Movie): Boolean {
+        if (com.himeeve.app.providers.IptvOrgAdapter.ownsId(movie.id)) return false
         if (!isValidStreamingEntry(movie.title, movie.description)) return false
         if (!movie.hasPlayableStream) return false
         if (movie.streamHealth.equals("unavailable", ignoreCase = true) ||

@@ -13,6 +13,14 @@ enum class ContentType {
     SERIES
 }
 
+enum class MediaCategory(val genreId: Int, val catalogKey: String, val label: String) {
+    ALL(0, "all", "Semua"),
+    ANIME(101, "anime", "Anime"),
+    DONGHUA(104, "donghua", "Donghua"),
+    FILM(103, "film", "Film"),
+    TOKUSATSU(102, "tokusatsu", "Tokusatsu")
+}
+
 @Immutable
 data class Genre(
     val id: Int,

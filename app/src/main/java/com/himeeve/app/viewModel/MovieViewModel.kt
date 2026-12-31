@@ -12,6 +12,7 @@ import com.himeeve.app.data.SocialRepository
 import com.himeeve.app.models.ContentType
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
+import com.himeeve.app.models.MediaCategory
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Poster
 import com.himeeve.app.models.Season
@@ -190,6 +191,25 @@ class MovieViewModel : ViewModel() {
         resetCatalog {
             it.copy(filterType = filterType, selectedGenreId = genreId)
         }
+    }
+
+    fun onHomeCategorySelected(category: MediaCategory) {
+        if (state.selectedHomeCategory == category) return
+        state = state.copy(
+            selectedHomeCategory = category,
+            selectedGenreId = category.genreId,
+            selectedHomeSubFilter = "Terbaru"
+        )
+        if (category != MediaCategory.ALL) {
+            loadDedicatedCatalog(category.catalogKey)
+        } else if (state.movies.isEmpty() && !state.isLoading) {
+            loadNextItems()
+        }
+    }
+
+    fun onHomeSubFilterSelected(subFilter: String) {
+        if (state.selectedHomeSubFilter == subFilter) return
+        state = state.copy(selectedHomeSubFilter = subFilter)
     }
 
     private fun resetCatalog(transform: (ScreenState) -> ScreenState) {
@@ -549,6 +569,8 @@ class MovieViewModel : ViewModel() {
         when (key) {
             "anime" -> seriesRepository.getSeries(page = page, genreId = 101, filterType = FilterType.DEFAULT)
                 .map { it.toMovie() }
+            "donghua" -> seriesRepository.getSeries(page = page, genreId = 104, filterType = FilterType.DEFAULT)
+                .map { it.toMovie() }
             "tokusatsu" -> movieRepository.getMovies(page = page, genreId = 102, filterType = FilterType.DEFAULT)
             "film" -> movieRepository.getMovies(page = page, genreId = 103, filterType = FilterType.DEFAULT)
             "trending" -> movieRepository.getMovies(page = page, genreId = 0, filterType = FilterType.BY_IMDB)
@@ -558,7 +580,11 @@ class MovieViewModel : ViewModel() {
 
     private fun filterForCatalogKey(items: List<Movie>, key: String, nowMs: Long): List<Movie> = when (key) {
         "anime" -> items.filter { m ->
-            m.genres.any { it.id == 101 || it.title.equals("Anime", true) || it.title.equals("Animasi", true) }
+            !com.himeeve.app.utils.StreamingContentFilter.isDonghua(m) &&
+                m.genres.any { it.id == 101 || it.title.equals("Anime", true) || it.title.equals("Animasi", true) }
+        }
+        "donghua" -> items.filter { m ->
+            com.himeeve.app.utils.StreamingContentFilter.isDonghua(m)
         }
         "tokusatsu" -> items.filter { m ->
             val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
@@ -574,7 +600,8 @@ class MovieViewModel : ViewModel() {
         "film" -> items.filter { m ->
             val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
             val isToku = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) }
-            !isAnime && !isToku && (m.genres.any { it.id == 103 || it.title.equals("Film", true) } || m.type == "movie")
+            !isAnime && !isToku && !com.himeeve.app.utils.StreamingContentFilter.isDonghua(m) &&
+                (m.genres.any { it.id == 103 || it.title.equals("Film", true) } || m.type == "movie")
         }
         "new" -> items.filter { it.isEligibleForRilisBaru(nowMs) }
             .sortedByDescending { it.effectiveReleaseTimestampMs(nowMs) }
@@ -979,5 +1006,7 @@ data class ScreenState(
     val isCatalogLoading: Boolean = false,
     val isCatalogEndReached: Boolean = false,
     val catalogPage: Int = 0,
+    val selectedHomeCategory: MediaCategory = MediaCategory.ALL,
+    val selectedHomeSubFilter: String = "Terbaru",
     val brokenPosterIds: Set<String> = emptySet()
 )

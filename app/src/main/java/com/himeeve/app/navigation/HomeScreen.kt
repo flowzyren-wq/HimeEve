@@ -41,6 +41,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -63,8 +68,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import com.himeeve.app.models.MediaCategory
 import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.ShimmerPosterGrid
 import com.himeeve.app.ui.components.ShimmerPosterRow
+import com.himeeve.app.ui.components.bounceClick
+import com.himeeve.app.ui.components.himeEveGlass
+import com.himeeve.app.ui.components.rememberPosterDominantColor
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -274,7 +286,9 @@ fun homescreen(
     }
 
     androidx.activity.compose.BackHandler(enabled = true) {
-        if (state.selectedGenreId != 0 || state.filterType != FilterType.DEFAULT || state.contentType != ContentType.MOVIES) {
+        if (state.selectedHomeCategory != MediaCategory.ALL) {
+            movieViewModel.onHomeCategorySelected(MediaCategory.ALL)
+        } else if (state.selectedGenreId != 0 || state.filterType != FilterType.DEFAULT || state.contentType != ContentType.MOVIES) {
             movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, 0)
             movieViewModel.onContentTypeChanged(ContentType.MOVIES)
         } else {
@@ -293,6 +307,7 @@ fun homescreen(
     }
 
     var isHeaderScrolled by remember { mutableStateOf(false) }
+    val homeHazeState = remember { HazeState() }
 
     Scaffold(
         containerColor = HimeEveBackground,
@@ -300,6 +315,9 @@ fun homescreen(
             HomeHeader(
                 inboxUnreadCount = state.inboxUnreadCount,
                 isScrolled = isHeaderScrolled,
+                selectedCategory = state.selectedHomeCategory,
+                hazeState = homeHazeState,
+                onSelectCategory = movieViewModel::onHomeCategorySelected,
                 onOpenInbox = { navController.navigate("Inbox screen") },
                 onOpenSearch = { navController.navigate("Search screen") }
             )
@@ -310,7 +328,11 @@ fun homescreen(
             isRefreshing = isPullRefreshing,
             onRefresh = {
                 isPullRefreshing = true
-                movieViewModel.retryCatalog()
+                if (state.selectedHomeCategory == MediaCategory.ALL) {
+                    movieViewModel.retryCatalog()
+                } else {
+                    movieViewModel.loadDedicatedCatalog(state.selectedHomeCategory.catalogKey, forceRefresh = true)
+                }
             },
             state = pullRefreshState,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
@@ -325,11 +347,26 @@ fun homescreen(
             }
         ) {
         AnimatedContent(
-            targetState = Triple(state.contentType, state.selectedGenreId, state.filterType),
-            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+            targetState = state.selectedHomeCategory,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
             label = "home-category-crossfade",
             modifier = Modifier.fillMaxSize()
-        ) { _ ->
+        ) { activeCategory ->
+            if (activeCategory != MediaCategory.ALL) {
+                HomeCategoryCatalogGrid(
+                    category = activeCategory,
+                    state = state,
+                    brokenPosterKeys = brokenPosterKeys,
+                    hazeState = homeHazeState,
+                    onScrolledChanged = { isHeaderScrolled = it },
+                    onSubFilterSelected = movieViewModel::onHomeSubFilterSelected,
+                    onOpenMovie = { openDetails(navController, it) },
+                    onToggleWatchlist = { movieViewModel.toggleWatchlist(context, it) },
+                    isInWatchlist = { movieViewModel.isInWatchlist(it.id, it.type) },
+                    onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true },
+                    onLoadMore = movieViewModel::loadMoreDedicatedCatalog
+                )
+            } else {
             val tabListState = rememberLazyListState()
             val scrolledNow by remember {
                 derivedStateOf { tabListState.firstVisibleItemIndex > 0 || tabListState.firstVisibleItemScrollOffset > 20 }
@@ -337,12 +374,11 @@ fun homescreen(
             LaunchedEffect(scrolledNow) { isHeaderScrolled = scrolledNow }
             LazyColumn(
                 state = tabListState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().hazeSource(state = homeHazeState),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
             item(key = "top_controls_strip") {
-                val quickCats = listOf(0 to "Semua", 101 to "Anime", 103 to "Film", 102 to "Tokusatsu")
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -377,15 +413,6 @@ fun homescreen(
                                 }
                             }
                         }
-                    }
-
-                    items(quickCats, key = { it.first }) { (gid, label) ->
-                        FilterChip(
-                            selected = state.selectedGenreId == gid && state.filterType != FilterType.BY_IMDB,
-                            onClick = { movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, gid) },
-                            label = { Text(label, fontWeight = if (state.selectedGenreId == gid && state.filterType != FilterType.BY_IMDB) FontWeight.SemiBold else FontWeight.Normal) },
-                            colors = himeEveFilterChipColors()
-                        )
                     }
 
                     item(key = "popular_chip") {
@@ -464,6 +491,13 @@ fun homescreen(
                                     Text("${pagerState.currentPage + 1} / ${featuredPicks.size}", style = MaterialTheme.typography.labelMedium, color = HimeEveMuted)
                                 }
                             }
+                            val activeHeroPoster = featuredPicks.getOrNull(pagerState.currentPage)?.let {
+                                it.cover.ifEmpty { it.image }
+                            }
+                            val ambientColor by rememberPosterDominantColor(
+                                imageUrl = activeHeroPoster,
+                                fallback = HimeEveAccent
+                            )
                             Box(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -472,8 +506,8 @@ fun homescreen(
                                         .matchParentSize()
                                         .background(
                                             Brush.radialGradient(
-                                                colors = listOf(HimeEveAccent.copy(alpha = 0.14f), Color.Transparent),
-                                                radius = 520f
+                                                colors = listOf(ambientColor.copy(alpha = 0.22f), Color.Transparent),
+                                                radius = 580f
                                             )
                                         )
                                 )
@@ -486,8 +520,8 @@ fun homescreen(
                                 ) { page ->
                                     val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                                     val pageOffset = abs(signedOffset).coerceIn(0f, 1f)
-                                    val scale = 1f - 0.06f * pageOffset
-                                    val cardAlpha = 1f - 0.18f * pageOffset
+                                    val scale = 1f - 0.08f * pageOffset
+                                    val cardAlpha = 1f - 0.35f * pageOffset
                                     featuredPicks.getOrNull(page)?.let { movie ->
                                         Box(
                                             modifier = Modifier
@@ -496,12 +530,13 @@ fun homescreen(
                                                     scaleX = scale
                                                     scaleY = scale
                                                     alpha = cardAlpha
-                                                    translationX = signedOffset * 18f
+                                                    translationX = signedOffset * 22f
                                                 }
                                         ) {
                                             FeaturedMovieCard(
                                                 movie = movie,
                                                 isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
+                                                hazeState = homeHazeState,
                                                 onOpen = { openDetails(navController, movie) },
                                                 onWatchlist = { movieViewModel.toggleWatchlist(context, movie) }
                                             )
@@ -540,9 +575,10 @@ fun homescreen(
                     QuickAccessStrip(
                         onSelectTrending = { navController.navigate("Catalog screen/trending?title=${android.net.Uri.encode("Trending")}") },
                         onSelectNew = { navController.navigate("Catalog screen/new?title=${android.net.Uri.encode("Rilis Baru")}") },
-                        onSelectAnime = { navController.navigate("Catalog screen/anime?title=${android.net.Uri.encode("Anime")}") },
-                        onSelectTokusatsu = { navController.navigate("Catalog screen/tokusatsu?title=${android.net.Uri.encode("Tokusatsu")}") },
-                        onSelectFilm = { navController.navigate("Catalog screen/film?title=${android.net.Uri.encode("Film")}") }
+                        onSelectAnime = { movieViewModel.onHomeCategorySelected(MediaCategory.ANIME) },
+                        onSelectDonghua = { movieViewModel.onHomeCategorySelected(MediaCategory.DONGHUA) },
+                        onSelectTokusatsu = { movieViewModel.onHomeCategorySelected(MediaCategory.TOKUSATSU) },
+                        onSelectFilm = { movieViewModel.onHomeCategorySelected(MediaCategory.FILM) }
                     )
                 }
 
@@ -774,6 +810,7 @@ fun homescreen(
                     )
                 }
             }
+            }
         }
         }
         }
@@ -958,11 +995,14 @@ private fun WeeklyScheduleSheet(
 private fun HomeHeader(
     inboxUnreadCount: Int = 0,
     isScrolled: Boolean = false,
+    selectedCategory: MediaCategory = MediaCategory.ALL,
+    hazeState: HazeState? = null,
+    onSelectCategory: (MediaCategory) -> Unit = {},
     onOpenInbox: () -> Unit = {},
     onOpenSearch: () -> Unit = {}
 ) {
     val headerBg by animateColorAsState(
-        targetValue = if (isScrolled) Color.White else HimeEveBackground,
+        targetValue = if (isScrolled) Color.White.copy(alpha = 0.88f) else HimeEveBackground,
         animationSpec = tween(220),
         label = "home-header-bg"
     )
@@ -971,10 +1011,22 @@ private fun HomeHeader(
         animationSpec = tween(220),
         label = "home-header-elevation"
     )
+    val haptic = LocalHapticFeedback.current
     Surface(
-        color = headerBg,
-        shadowElevation = headerElevation
+        color = if (isScrolled && hazeState != null) Color.Transparent else headerBg,
+        shadowElevation = headerElevation,
+        modifier = if (isScrolled && hazeState != null) {
+            Modifier.himeEveGlass(
+                hazeState = hazeState,
+                shape = RoundedCornerShape(0.dp),
+                tintColor = Color.White.copy(alpha = 0.86f),
+                borderColor = HimeEveLine.copy(alpha = 0.45f)
+            )
+        } else {
+            Modifier
+        }
     ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1055,7 +1107,7 @@ private fun HomeHeader(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        if (compact) "Cari judul…" else "Cari anime, film, toku…",
+                        if (compact) "Cari judul…" else "Cari anime, donghua, film…",
                         color = HimeEveMuted,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
@@ -1065,6 +1117,48 @@ private fun HomeHeader(
             }
         }
     }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items(MediaCategory.entries, key = { it.catalogKey }) { cat ->
+                val selected = selectedCategory == cat
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) HimeEveAccent else HimeEveSurface,
+                    animationSpec = tween(200),
+                    label = "top-cat-bg"
+                )
+                val pillFg by animateColorAsState(
+                    targetValue = if (selected) Color.White else HimeEveInk,
+                    animationSpec = tween(200),
+                    label = "top-cat-fg"
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = pillBg,
+                    border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.75f)),
+                    shadowElevation = if (selected) 3.dp else 0.dp,
+                    modifier = Modifier
+                        .testTag("home_tab_${cat.catalogKey}")
+                        .bounceClick(scaleDown = 0.94f) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectCategory(cat)
+                        }
+                ) {
+                    Text(
+                        text = cat.label,
+                        color = pillFg,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+        }
     }
 }
 
@@ -1120,6 +1214,7 @@ private fun ContentTypeOption(text: String, icon: ImageVector, selected: Boolean
 internal fun FeaturedMovieCard(
     movie: Movie,
     isInWatchlist: Boolean,
+    hazeState: HazeState? = null,
     onOpen: () -> Unit,
     onWatchlist: () -> Unit
 ) {
@@ -1145,8 +1240,8 @@ internal fun FeaturedMovieCard(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.45f to Color.Black.copy(alpha = 0.45f),
-                        1f to Color.Black.copy(alpha = 0.85f)
+                        0.42f to Color.Black.copy(alpha = 0.35f),
+                        1f to Color.Black.copy(alpha = 0.88f)
                     )
                 )
             )
@@ -1259,13 +1354,21 @@ internal fun FeaturedMovieCard(
                             onWatchlist()
                         },
                         shape = RoundedCornerShape(50),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        border = null,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.22f),
+                            containerColor = Color.Transparent,
                             contentColor = Color.White
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                        modifier = Modifier.weight(1f).height(40.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .himeEveGlass(
+                                hazeState = hazeState,
+                                shape = RoundedCornerShape(50),
+                                tintColor = Color.White.copy(alpha = 0.22f),
+                                borderColor = Color.White.copy(alpha = 0.38f)
+                            )
                     ) {
                         Icon(
                             if (isInWatchlist) Icons.Rounded.Check else Icons.Rounded.Add,
@@ -1713,6 +1816,7 @@ private fun QuickAccessStrip(
     onSelectTrending: () -> Unit,
     onSelectNew: () -> Unit,
     onSelectAnime: () -> Unit,
+    onSelectDonghua: () -> Unit,
     onSelectTokusatsu: () -> Unit,
     onSelectFilm: () -> Unit
 ) {
@@ -1720,6 +1824,7 @@ private fun QuickAccessStrip(
         QuickAccessItem("Trending", Icons.Rounded.LocalFireDepartment, Color(0xFFFE6F01), Color(0xFFFFF0E3), onSelectTrending),
         QuickAccessItem("Rilis Baru", Icons.Rounded.NewReleases, Color(0xFF2563EB), Color(0xFFEFF6FF), onSelectNew),
         QuickAccessItem("Anime", Icons.Rounded.AutoAwesome, Color(0xFFDB2777), Color(0xFFFDF2F8), onSelectAnime),
+        QuickAccessItem("Donghua", Icons.Rounded.BrightnessHigh, Color(0xFFEA580C), Color(0xFFFFF7ED), onSelectDonghua),
         QuickAccessItem("Tokusatsu", Icons.Rounded.Bolt, Color(0xFF7C3AED), Color(0xFFF5F3FF), onSelectTokusatsu),
         QuickAccessItem("Film", Icons.Rounded.Movie, Color(0xFF059669), Color(0xFFECFDF5), onSelectFilm)
     )
@@ -1729,12 +1834,13 @@ private fun QuickAccessStrip(
     ) {
         items(items, key = { it.label }) { item ->
             Surface(
-                onClick = item.onClick,
                 shape = RoundedCornerShape(14.dp),
                 color = HimeEveSurface,
                 shadowElevation = 1.dp,
                 border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine),
-                modifier = Modifier.testTag("quick_access_${item.label}")
+                modifier = Modifier
+                    .testTag("quick_access_${item.label}")
+                    .bounceClick(scaleDown = 0.94f) { item.onClick() }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1755,7 +1861,8 @@ private fun QuickAccessStrip(
                         style = MaterialTheme.typography.labelLarge,
                         color = HimeEveInk,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -1779,7 +1886,7 @@ private fun Top10RankingSection(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Top 10 Hari Ini", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                Text("Paling banyak diminati lintas Anime, Film, dan Tokusatsu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                Text("Paling banyak diminati lintas Anime, Donghua, Film & Tokusatsu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
             }
         }
         LazyRow(
@@ -1788,7 +1895,7 @@ private fun Top10RankingSection(
         ) {
             itemsIndexed(movies.take(10), key = { idx, it -> "top10_${idx}_${it.type}_${it.id}" }) { index, movie ->
                 Box(
-                    modifier = Modifier.width(170.dp)
+                    modifier = Modifier.width(172.dp)
                 ) {
                     MoviePosterCard(
                         movie = movie,
@@ -1798,27 +1905,244 @@ private fun Top10RankingSection(
                         onPosterFailed = { onPosterFailed(movie) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 18.dp)
+                            .padding(start = 20.dp)
                     )
-                    Text(
-                        text = "${index + 1}",
-                        fontSize = 44.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (index < 3) com.himeeve.app.ui.theme.HimeEveAmber else Color.White,
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            shadow = androidx.compose.ui.graphics.Shadow(
-                                color = Color.Black.copy(alpha = 0.72f),
-                                offset = androidx.compose.ui.geometry.Offset(2f, 3f),
-                                blurRadius = 8f
-                            )
-                        ),
-                        lineHeight = 44.sp,
-                        maxLines = 1,
-                        softWrap = false,
+                    val rankLabel = "${index + 1}"
+                    val rankGradient = if (index < 3) {
+                        Brush.verticalGradient(listOf(HimeEveAccent, com.himeeve.app.ui.theme.HimeEveAmber))
+                    } else {
+                        Brush.verticalGradient(listOf(Color.White, Color(0xFFE5E7EB)))
+                    }
+                    Box(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(bottom = 36.dp)
+                            .padding(bottom = 34.dp)
+                    ) {
+                        Text(
+                            text = rankLabel,
+                            fontSize = 46.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 7f)
+                            ),
+                            lineHeight = 46.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = rankLabel,
+                            fontSize = 46.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                brush = rankGradient,
+                                shadow = androidx.compose.ui.graphics.Shadow(
+                                    color = Color.Black.copy(alpha = 0.55f),
+                                    offset = androidx.compose.ui.geometry.Offset(2f, 3f),
+                                    blurRadius = 6f
+                                )
+                            ),
+                            lineHeight = 46.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCategoryCatalogGrid(
+    category: MediaCategory,
+    state: com.himeeve.app.viewModel.ScreenState,
+    brokenPosterKeys: Map<String, Boolean>,
+    hazeState: HazeState,
+    onScrolledChanged: (Boolean) -> Unit,
+    onSubFilterSelected: (String) -> Unit,
+    onOpenMovie: (Movie) -> Unit,
+    onToggleWatchlist: (Movie) -> Unit,
+    isInWatchlist: (Movie) -> Boolean,
+    onPosterFailed: (Movie) -> Unit,
+    onLoadMore: () -> Unit
+) {
+    val subFilters = remember { listOf("Terbaru", "Populer", "Ongoing", "Completed", "Genre") }
+    var selectedGenreChip by remember(category) { mutableStateOf("Semua") }
+    val gridState = rememberLazyGridState()
+    val scrolledNow by remember {
+        derivedStateOf { gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 20 }
+    }
+    LaunchedEffect(scrolledNow) { onScrolledChanged(scrolledNow) }
+
+    val baseItems = remember(state.catalogItems, brokenPosterKeys.size, category) {
+        state.catalogItems
+            .filter { "${it.type}_${it.id}" !in brokenPosterKeys }
+            .filter { it.image.isNotBlank() || it.cover.isNotBlank() }
+            .let { list ->
+                if (category == MediaCategory.ANIME) {
+                    list.filter { !com.himeeve.app.utils.StreamingContentFilter.isDonghua(it) }
+                } else if (category == MediaCategory.DONGHUA) {
+                    list.filter { com.himeeve.app.utils.StreamingContentFilter.isDonghua(it) }
+                } else {
+                    list
+                }
+            }
+    }
+
+    val availableGenres = remember(baseItems) {
+        listOf("Semua") + baseItems
+            .flatMap { it.genres }
+            .map { it.title.trim() }
+            .filter { it.isNotBlank() && !it.equals("Anime", true) && !it.equals("Film", true) && !it.equals("Tokusatsu", true) && !it.equals("Donghua", true) }
+            .distinct()
+            .take(10)
+    }
+
+    val displayedItems = remember(baseItems, state.selectedHomeSubFilter, selectedGenreChip) {
+        val subFiltered = when (state.selectedHomeSubFilter) {
+            "Populer" -> baseItems.sortedByDescending { it.imdb }
+            "Ongoing" -> baseItems.filter {
+                it.status.contains("ongoing", true) ||
+                    it.status.contains("airing", true) ||
+                    it.status.contains("new", true) ||
+                    it.status.contains("ep", true)
+            }.ifEmpty { baseItems }
+            "Completed" -> baseItems.filter {
+                it.status.contains("completed", true) ||
+                    it.status.contains("tamat", true) ||
+                    it.status.contains("end", true) ||
+                    it.type == "movie"
+            }.ifEmpty { baseItems }
+            else -> baseItems
+        }
+        if (state.selectedHomeSubFilter == "Genre" && selectedGenreChip != "Semua") {
+            subFiltered.filter { m -> m.genres.any { it.title.equals(selectedGenreChip, ignoreCase = true) } }
+        } else {
+            subFiltered
+        }
+    }
+
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            displayedItems.isNotEmpty() && lastVisible >= (displayedItems.size - 6)
+        }
+    }
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore && !state.isCatalogLoading && !state.isCatalogEndReached) {
+            onLoadMore()
+        }
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        state = gridState,
+        modifier = Modifier
+            .fillMaxSize()
+            .hazeSource(state = hazeState)
+            .testTag("home_category_catalog_grid_${category.catalogKey}"),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(span = { GridItemSpan(3) }, key = "cat_subfilters") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(subFilters, key = { it }) { sub ->
+                        val selected = state.selectedHomeSubFilter == sub
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (selected) HimeEveAccent else HimeEveSurface,
+                            border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine),
+                            modifier = Modifier
+                                .testTag("subfilter_$sub")
+                                .bounceClick(scaleDown = 0.94f) { onSubFilterSelected(sub) }
+                        ) {
+                            Text(
+                                text = sub,
+                                color = if (selected) Color.White else HimeEveInk,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+                if (state.selectedHomeSubFilter == "Genre" && availableGenres.size > 1) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(availableGenres, key = { it }) { gName ->
+                            val selected = selectedGenreChip == gName
+                            FilterChip(
+                                selected = selected,
+                                onClick = { selectedGenreChip = gName },
+                                label = { Text(gName, maxLines = 1, softWrap = false) },
+                                colors = himeEveFilterChipColors()
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = "Katalog ${category.label} · ${displayedItems.size} judul",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HimeEveMuted
+                )
+            }
+        }
+
+        if (state.isCatalogLoading && displayedItems.isEmpty()) {
+            item(span = { GridItemSpan(3) }, key = "cat_shimmer_loading") {
+                ShimmerPosterGrid(columns = 3, rows = 3)
+            }
+        } else if (displayedItems.isEmpty()) {
+            item(span = { GridItemSpan(3) }, key = "cat_empty") {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp, horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Belum ada judul ${category.label}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = HimeEveInk,
+                        fontWeight = FontWeight.Bold
                     )
+                    Text(
+                        text = "Coba ubah sub-filter atau tarik ke bawah untuk memuat ulang.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HimeEveMuted
+                    )
+                    Button(
+                        onClick = { onSubFilterSelected("Terbaru") },
+                        colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text("Tampilkan Semua", maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        } else {
+            gridItems(
+                items = displayedItems,
+                key = { "grid_${category.catalogKey}_${it.type}_${it.id}" }
+            ) { movie ->
+                MoviePosterCard(
+                    movie = movie,
+                    isInWatchlist = isInWatchlist(movie),
+                    onOpen = { onOpenMovie(movie) },
+                    onWatchlist = { onToggleWatchlist(movie) },
+                    onPosterFailed = { onPosterFailed(movie) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (state.isCatalogLoading) {
+                item(span = { GridItemSpan(3) }, key = "cat_more_shimmer") {
+                    ShimmerPosterGrid(columns = 3, rows = 1)
                 }
             }
         }

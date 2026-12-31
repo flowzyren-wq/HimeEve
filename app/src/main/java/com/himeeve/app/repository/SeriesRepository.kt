@@ -13,6 +13,7 @@ import com.himeeve.app.providers.DonghuaAdapter
 import com.himeeve.app.providers.DonghubAnimekompiAdapter
 import com.himeeve.app.providers.IptvOrgAdapter
 import com.himeeve.app.providers.NimegamiWinbuAdapter
+import com.himeeve.app.providers.OploverzAdapter
 import com.himeeve.app.providers.PeerTubeFederatedAdapter
 import com.himeeve.app.providers.PlutoVodAdapter
 import com.himeeve.app.providers.ProviderConfig
@@ -53,6 +54,7 @@ class SeriesRepository : BaseRepository() {
             101, 3 -> "anime"
             102 -> "tokusatsu"
             103 -> "film"
+            104 -> "donghua"
             else -> "anime"
         }
         val curated = CuratedCatalogAdapter.getByCategory(cat)
@@ -112,7 +114,7 @@ class SeriesRepository : BaseRepository() {
                                 }.getOrDefault(emptyList())
                             }.orEmpty()
                         }
-                        val donghubKompiDef = async { withTimeoutOrNull(3_800L) { runCatching { DonghubAnimekompiAdapter.fetchHome(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                        val oploverzDef = async { withTimeoutOrNull(3_800L) { runCatching { OploverzAdapter.fetchLatest(page) }.getOrDefault(emptyList()) }.orEmpty() }
                         val dmAnimeDef = async { withTimeoutOrNull(3_800L) { runCatching { DailymotionAdapter.fetchAnimeCatalog(page) }.getOrDefault(emptyList()) }.orEmpty() }
                         val plutoAnimeDef = async { withTimeoutOrNull(3_800L) { runCatching { PlutoVodAdapter.fetchAnime(page) }.getOrDefault(emptyList()) }.orEmpty() }
                         val backendAnimeDef = async {
@@ -127,8 +129,26 @@ class SeriesRepository : BaseRepository() {
                                 }.getOrDefault(emptyList())
                             }.orEmpty()
                         }
-                        vidPrimeDef.await() + anirakuDef.await() + samehadakuDef.await() + donghubKompiDef.await() +
-                            dmAnimeDef.await() + plutoAnimeDef.await() + backendAnimeDef.await() + curated + dynamicAnimeDef.await()
+                        (vidPrimeDef.await() + oploverzDef.await() + anirakuDef.await() + samehadakuDef.await() +
+                            dmAnimeDef.await() + plutoAnimeDef.await() + backendAnimeDef.await() + curated + dynamicAnimeDef.await())
+                            .filter { !com.himeeve.app.utils.StreamingContentFilter.isDonghua(it) }
+                    }
+                    104 -> {
+                        val donghubKompiDef = async { withTimeoutOrNull(4_000L) { runCatching { DonghubAnimekompiAdapter.fetchHome(page) }.getOrDefault(emptyList()) }.orEmpty() }
+                        val backendDonghuaDef = async {
+                            if (page == 0) withTimeoutOrNull(3_800L) {
+                                runCatching {
+                                    BackendCatalogAdapter.fetchByCategory("donghua", 20) +
+                                        BackendCatalogAdapter.fetchByCategory("anime", 20)
+                                            .filter { com.himeeve.app.utils.StreamingContentFilter.isDonghua(it) }
+                                }.getOrDefault(emptyList())
+                            }.orEmpty()
+                            else emptyList()
+                        }
+                        (donghubKompiDef.await() + backendDonghuaDef.await()).map { m ->
+                            val cleanedGenres = m.genres.filterNot { it.id == 101 || it.title.equals("Anime", ignoreCase = true) }
+                            m.copy(genres = (listOf(Genre(104, "Donghua")) + cleanedGenres).distinctBy { it.id })
+                        }
                     }
                     102 -> {
                         val curated = if (page == 0) CuratedCatalogAdapter.getByCategory("tokusatsu") else emptyList()
@@ -219,13 +239,6 @@ class SeriesRepository : BaseRepository() {
                         }
                         val dynamicAnime = async { fetchCategoryDynamic("anime", Genre(101, "Anime"), page) }
                         val dynamicToku = async { fetchCategoryDynamic("tokusatsu", Genre(102, "Tokusatsu"), page) }
-                        val liveAnim = async {
-                            withTimeoutOrNull(3_500L) {
-                                runCatching {
-                                    IptvOrgAdapter.fetchCatalog(ProviderConfig("IPTV", "iptv", type = "anime", sourceType = "iptv_org"), page, "anime")
-                                }.getOrDefault(emptyList())
-                            }.orEmpty()
-                        }
                         val vidPrimeAll = async {
                             withTimeoutOrNull(4_000L) {
                                 runCatching {
@@ -236,7 +249,7 @@ class SeriesRepository : BaseRepository() {
                         vidPrimeAll.await() + anirakuDef.await() + samehadakuDef.await() + donghubKompiDef.await() +
                             plutoTokuDef.await() +
                             backendAnimeDef.await() + backendTokuDef.await() +
-                            curated + dynamicAnime.await() + dynamicToku.await() + liveAnim.await()
+                            curated + dynamicAnime.await() + dynamicToku.await()
                     }
                 }
             }.let { MovieRepository.filterAndEnrichValidMedia(it) }

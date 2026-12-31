@@ -760,4 +760,65 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithText("Unduh").assertIsDisplayed()
         composeRule.onNodeWithText("Pengaturan").assertIsDisplayed()
     }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun homeTopBarTabsSwitchToThreeColumnCatalogAndSeparateDonghua() {
+        val vm = MovieViewModel()
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Home screen") {
+                    composable("Home screen") {
+                        com.himeeve.app.navigation.homescreen(navController = nav, movieViewModel = vm)
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Click Anime -> must switch to 3-column Anime catalog grid with sub-filters
+        composeRule.onNodeWithTag("home_tab_anime").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_category_catalog_grid_anime").assertIsDisplayed()
+        composeRule.onNodeWithTag("subfilter_Terbaru").assertIsDisplayed()
+        composeRule.onNodeWithTag("subfilter_Populer").assertIsDisplayed()
+
+        // Click Donghua -> must switch to 3-column Donghua catalog grid
+        composeRule.onNodeWithTag("home_tab_donghua").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_category_catalog_grid_donghua").assertIsDisplayed()
+
+        // Click Film -> must switch to 3-column Film catalog grid
+        composeRule.onNodeWithTag("home_tab_film").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_category_catalog_grid_film").assertIsDisplayed()
+
+        // Click Tokusatsu -> must switch to 3-column Tokusatsu catalog grid
+        composeRule.onNodeWithTag("home_tab_tokusatsu").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_category_catalog_grid_tokusatsu").assertIsDisplayed()
+
+        // Click Semua -> back to Home
+        composeRule.onNodeWithTag("home_tab_all").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_category_catalog_grid_tokusatsu").assertDoesNotExist()
+    }
+
+    @Test
+    fun streamingContentFilterBlocksBrtvAndSeparatesDonghua() {
+        org.junit.Assert.assertFalse(
+            com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry("BRTV")
+        )
+        org.junit.Assert.assertFalse(
+            com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry("BRTV Beijing Satellite TV")
+        )
+        val donghuaItem = com.himeeve.app.models.Movie(id = 999001, type = "serie", title = "Perfect World Episode 290", image = "https://example.com/p.jpg")
+        val soulLandItem = com.himeeve.app.models.Movie(id = 999002, type = "serie", title = "Soul Land II: The Peerless Tang Clan", image = "https://example.com/s.jpg")
+        val animeItem = com.himeeve.app.models.Movie(id = 999003, type = "serie", title = "86 Eighty-Six Part 2", image = "https://example.com/86.jpg")
+
+        org.junit.Assert.assertTrue(com.himeeve.app.utils.StreamingContentFilter.isDonghua(donghuaItem))
+        org.junit.Assert.assertTrue(com.himeeve.app.utils.StreamingContentFilter.isDonghua(soulLandItem))
+        org.junit.Assert.assertFalse(com.himeeve.app.utils.StreamingContentFilter.isDonghua(animeItem))
+    }
 }
