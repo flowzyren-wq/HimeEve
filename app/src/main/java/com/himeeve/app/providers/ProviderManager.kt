@@ -216,8 +216,8 @@ object ProviderManager {
             add(SearchTask("dailymotion", 3_000L) { DailymotionAdapter.search(clean) })
             add(SearchTask("vidprime", 3_000L) { VidPrimeAdapter.search(clean) })
             // Anime / Donghua / Sub-Indo adapters
-            add(SearchTask("aniraku", 3_200L) { AnirakuAdapter.search(clean) })
-            add(SearchTask("samehadaku_api", 3_200L) { SamehadakuAdapter.search(clean) })
+            add(SearchTask("aniraku", 4_600L) { AnirakuAdapter.search(clean) })
+            add(SearchTask("samehadaku_api", 4_600L) { SamehadakuAdapter.search(clean) })
             add(SearchTask("donghub_kompi", 3_200L) { DonghubAnimekompiAdapter.search(clean) })
             add(SearchTask("donghua", 3_000L) { DonghuaAdapter.search(clean) })
             add(SearchTask("nimegami_winbu", 3_000L) { NimegamiWinbuAdapter.search(clean) })
@@ -265,7 +265,7 @@ object ProviderManager {
                 }
             }
         }
-        withTimeoutOrNull(3_300L) {
+        withTimeoutOrNull(4_800L) {
             fanoutJob.join()
         }
         fanoutJob.cancel()

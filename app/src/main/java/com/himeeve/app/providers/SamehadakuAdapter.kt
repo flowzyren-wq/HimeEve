@@ -81,6 +81,13 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         searchCache.get(cacheKey)?.let { return@withContext it }
 
         val queries = buildSearchQueries(clean)
+        val recentMatches = recentCache.get(0).orEmpty().filter { m ->
+            val hay = m.title.lowercase()
+            queries.any { q ->
+                val qt = q.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
+                hay.contains(q.lowercase()) || (qt.isNotEmpty() && qt.all { hay.contains(it) })
+            }
+        }
         val combined = coroutineScope {
             val apiJob = async {
                 queries.map { q ->
@@ -97,7 +104,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     searchDirectSamehadakuHtml(clean)
                 }.orEmpty()
             }
-            (directJob.await() + apiJob.await())
+            (recentMatches + directJob.await() + apiJob.await())
         }.distinctBy { it.id }.toMutableList()
 
         // Fallback: search full Samehadaku A-Z catalog list when /search?q crashes (500) or returns empty
@@ -203,7 +210,10 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             "kage no jitsuryokusha" to "eminence in shadow",
             "kusuriya no hitorigoto" to "apothecary diaries",
             "spirited away" to "sen to chihiro",
-            "a silent voice" to "koe no katachi"
+            "a silent voice" to "koe no katachi",
+            "reincarnated elf" to "majutsu wo kiwamete",
+            "tensei elf" to "majutsu wo kiwamete",
+            "majutsu wo kiwamete" to "tensei elf"
         )
         aliasMap.forEach { (k, v) ->
             if (lower.contains(k)) aliases.add(v)

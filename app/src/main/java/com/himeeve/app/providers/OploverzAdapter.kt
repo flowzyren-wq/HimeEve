@@ -144,22 +144,53 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
 
     override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)
 
+    private fun buildSearchVariants(clean: String): List<String> {
+        val out = mutableListOf(clean)
+        val aliases = listOf(
+            "majutsu wo kiwamete" to listOf("reincarnated elf", "master his magic"),
+            "tensei elf" to listOf("reincarnated elf"),
+            "reincarnated elf" to listOf("majutsu wo kiwamete", "tensei elf"),
+            "kimi no nawa" to listOf("kimi no na wa", "your name"),
+            "kimi no na wa" to listOf("your name"),
+            "class no daikirai" to listOf("daikirai", "girl i hate"),
+            "shingeki no kyojin" to listOf("attack on titan"),
+            "kimetsu no yaiba" to listOf("demon slayer"),
+            "tantei wa mou" to listOf("detective is already dead")
+        )
+        aliases.forEach { (needle, alts) ->
+            if (clean.contains(needle)) out.addAll(alts)
+        }
+        return out.distinct()
+    }
+
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
         val clean = query.trim().lowercase()
         if (clean.length < 2) return@withContext emptyList()
-        val tokens = clean.split(Regex("\\s+")).filter { it.length >= 2 }
+        val variants = buildSearchVariants(clean)
         val index = loadFullSeriesIndex()
-        val matches = index.mapNotNull { meta ->
+        val indexMatches = index.mapNotNull { meta ->
             val hay = "${meta.title} ${meta.japaneseTitle} ${meta.slug}".lowercase()
-            val exact = hay.contains(clean)
-            val allTokens = tokens.isNotEmpty() && tokens.all { hay.contains(it) }
-            if (!exact && !allTokens) return@mapNotNull null
-            val score = if (exact) 2 else 1
-            score to meta
+            var bestScore = 0
+            for (v in variants) {
+                val exact = hay.contains(v)
+                val vTokens = v.split(Regex("\\s+")).filter { it.length >= 2 }
+                val allTokens = vTokens.isNotEmpty() && vTokens.all { hay.contains(it) }
+                if (exact) bestScore = maxOf(bestScore, 2)
+                else if (allTokens) bestScore = maxOf(bestScore, 1)
+            }
+            if (bestScore == 0) null else bestScore to toMovie(meta)
         }.sortedByDescending { it.first }
             .take(16)
-            .map { toMovie(it.second) }
-        matches
+            .map { it.second }
+
+        val homeMatches = homeCache.get("latest").orEmpty().filter { m ->
+            val hay = "${m.title} ${m.originalTitle}".lowercase()
+            variants.any { v ->
+                val vTokens = v.split(Regex("\\s+")).filter { it.length >= 2 }
+                hay.contains(v) || (vTokens.isNotEmpty() && vTokens.all { hay.contains(it) })
+            }
+        }
+        (homeMatches + indexMatches).distinctBy { it.id }.take(16)
     }
 
     suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {

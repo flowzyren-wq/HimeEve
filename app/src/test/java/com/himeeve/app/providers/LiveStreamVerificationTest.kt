@@ -279,6 +279,26 @@ class LiveStreamVerificationTest {
         println("[REQUIRED] Class no Daikirai -> candidates=${cndCandidates.size}, poster=${cndCandidates.first().image.take(55)}, HTTP=$cndHttp")
         assertTrue("Class no Daikirai stream must probe HTTP 200/206 playable, got HTTP=$cndHttp", cndHttp in listOf(200, 206))
 
+        // 2b. Majutsu wo Kiwamete Tabi ni Deta Tensei Elf -> Search + Poster + HTTP 200/206 Playable
+        val elfCandidates = ProviderManager.searchAll("majutsu wo kiwamete tabi ni deta tensei elf")
+            .filter { it.image.isNotBlank() }
+        assertTrue("Majutsu wo Kiwamete Tabi ni Deta Tensei Elf must be found via search with a valid poster", elfCandidates.isNotEmpty())
+        var elfHttp = 0
+        for (item in elfCandidates.take(4)) {
+            val resolved = item.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                .ifEmpty { ProviderManager.resolveSources(item.id) }
+            for (src in resolved.take(2)) {
+                val (code, _, _) = probeStreamExoPlayerParity(src)
+                if (code in listOf(200, 206)) {
+                    elfHttp = code
+                    break
+                }
+            }
+            if (elfHttp in listOf(200, 206)) break
+        }
+        println("[REQUIRED] Majutsu wo Kiwamete Tabi ni Deta Tensei Elf -> candidates=${elfCandidates.size}, title=${elfCandidates.first().title}, poster=${elfCandidates.first().image.take(55)}, HTTP=$elfHttp")
+        assertTrue("Majutsu wo Kiwamete stream must probe HTTP 200/206 playable, got HTTP=$elfHttp", elfHttp in listOf(200, 206))
+
         // 3. Top 5 "Rilis Baru" items (strict <= 21 days, valid poster, NEW badge, HTTP 200/206 playable)
         val latest = OploverzAdapter.fetchLatest(0)
             .filter {
