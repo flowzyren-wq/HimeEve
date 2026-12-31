@@ -46,6 +46,9 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
     @Volatile
     private var activeBaseUrl: String = "https://oploverz.xin"
 
+    @Volatile
+    private var lastBaseResolvedAtMs: Long = 0L
+
     private data class SeriesMeta(
         val slug: String,
         val title: String,
@@ -194,9 +197,16 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             val sorted = rawEps.sortedBy {
                 it.title.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 9999.0
             }
-            val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(sorted.first().id) }.orEmpty()
+            val firstResolved = withTimeoutOrNull(7_500L) { resolveEpisode(sorted.first().id) }.orEmpty()
+            val lastResolved = if (firstResolved.isEmpty() && sorted.size > 1) {
+                withTimeoutOrNull(7_500L) { resolveEpisode(sorted.last().id) }.orEmpty()
+            } else emptyList()
             val updated = sorted.mapIndexed { idx, ep ->
-                if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
+                when {
+                    idx == 0 && firstResolved.isNotEmpty() -> ep.copy(sources = firstResolved)
+                    idx == sorted.lastIndex && lastResolved.isNotEmpty() -> ep.copy(sources = lastResolved)
+                    else -> ep
+                }
             }
             listOf(Season(1, "Episode (Oploverz Sub Indo)", updated))
         }.getOrDefault(emptyList())
@@ -361,6 +371,10 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
 
     private fun resolveActiveBase(): String {
         val current = activeBaseUrl
+        val now = System.currentTimeMillis()
+        if (lastBaseResolvedAtMs > 0L && (now - lastBaseResolvedAtMs) < 15L * 60_000L) {
+            return current
+        }
         val entryHtml = runCatching { executeGet(ENTRY_URL) }.getOrNull()
         if (!entryHtml.isNullOrBlank()) {
             val preconnect = Regex("""rel=["']preconnect["']\s+href=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
@@ -370,6 +384,7 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             val discovered = seriesLink ?: preconnect
             if (!discovered.isNullOrBlank() && discovered.startsWith("http")) {
                 activeBaseUrl = discovered
+                lastBaseResolvedAtMs = now
                 return discovered
             }
         }
@@ -381,6 +396,7 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             }.getOrDefault(false)
             if (ok) {
                 activeBaseUrl = base
+                lastBaseResolvedAtMs = now
                 return base
             }
         }

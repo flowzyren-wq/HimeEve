@@ -387,11 +387,16 @@ class LiveStreamVerificationTest {
                         direct.isNotEmpty() -> direct
                         item.type == "serie" -> {
                             val seasons = SeasonsRepository().getSeasons(item.id)
-                            val ep = seasons.flatMap { it.episodes }.firstOrNull()
+                            val eps = seasons.flatMap { it.episodes }
+                            val epWithSources = eps.firstOrNull { ep ->
+                                ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                            }
                             when {
-                                ep != null && ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) } ->
-                                    ep.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-                                ep != null && ProviderManager.ownsId(ep.id) -> ProviderManager.resolveSources(ep.id)
+                                epWithSources != null ->
+                                    epWithSources.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                                eps.lastOrNull()?.let { ProviderManager.ownsId(it.id) } == true ->
+                                    ProviderManager.resolveSources(eps.last().id)
+                                        .ifEmpty { ProviderManager.resolveSources(item.id) }
                                 ProviderManager.ownsId(item.id) -> ProviderManager.resolveSources(item.id)
                                 else -> emptyList()
                             }

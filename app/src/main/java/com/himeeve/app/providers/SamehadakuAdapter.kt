@@ -209,69 +209,102 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
     }
 
     suspend fun getSeasons(numericId: Int): List<Season> = withContext(Dispatchers.IO) {
-        val animeId = animeIdCache[numericId] ?: return@withContext emptyList()
-        if (animeId.startsWith("web:")) {
-            return@withContext fetchDirectWebSeasons(animeId.removePrefix("web:"))
-        }
-        runCatching {
-            val raw = executeRequest("$BASE/anime/$animeId")
-            val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
-            val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
-            val poster = data.optString("poster", "").trim()
-            val episodes = mutableListOf<Episode>()
-            val total = epArr.length()
-            for (i in total - 1 downTo 0) {
-                val ep = epArr.optJSONObject(i) ?: continue
-                val epIdStr = ep.optString("episodeId", "").trim().ifBlank { continue }
-                val epNum = ep.optString("title", "${total - i}").trim()
-                val epNumericId = ID_MIN + 500_000 + (abs(epIdStr.hashCode()) % 450_000)
-                episodeIdCache[epNumericId] = epIdStr
-                episodes.add(
-                    Episode(
-                        id = epNumericId,
-                        title = if (epNum.startsWith("Episode", ignoreCase = true)) epNum else "Episode $epNum",
-                        image = poster,
-                        sources = emptyList()
-                    )
-                )
+        val rawId = animeIdCache[numericId] ?: return@withContext emptyList()
+        val animeId = if (rawId.startsWith("web:")) {
+            val payload = rawId.removePrefix("web:")
+            val slug = payload.substringBefore("|")
+            val webUrl = payload.substringAfter("|", slug)
+            if (slug.startsWith("http")) {
+                return@withContext fetchDirectWebSeasons(webUrl)
             }
-            if (episodes.isEmpty()) return@runCatching emptyList()
-            // Pre-resolve the first episode immediately so Details opens fast and Watch is instant;
-            // remaining episodes are resolved on-demand or via background prefetch when selected.
-            val firstResolved = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
-                resolveEpisodeSources(episodes.first().id)
-            }.orEmpty()
-            val updated = episodes.mapIndexed { idx, ep ->
-                if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
-            }
-            listOf(Season(id = 1, title = "Episode (Sub Indo)", episodes = updated))
-        }.getOrDefault(emptyList())
+            val apiSeasons = fetchApiSeasons(slug)
+            if (apiSeasons.isNotEmpty()) return@withContext apiSeasons
+            return@withContext fetchDirectWebSeasons(webUrl)
+        } else rawId
+        fetchApiSeasons(animeId)
     }
+
+    private suspend fun fetchApiSeasons(animeId: String): List<Season> = runCatching {
+        val raw = executeRequest("$BASE/anime/$animeId")
+        val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
+        val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
+        val poster = data.optString("poster", "").trim()
+        val episodes = mutableListOf<Episode>()
+        val total = epArr.length()
+        for (i in total - 1 downTo 0) {
+            val ep = epArr.optJSONObject(i) ?: continue
+            val epIdStr = ep.optString("episodeId", "").trim().ifBlank { continue }
+            val epNum = ep.optString("title", "${total - i}").trim()
+            val epNumericId = ID_MIN + 500_000 + (abs(epIdStr.hashCode()) % 450_000)
+            episodeIdCache[epNumericId] = epIdStr
+            episodes.add(
+                Episode(
+                    id = epNumericId,
+                    title = if (epNum.startsWith("Episode", ignoreCase = true)) epNum else "Episode $epNum",
+                    image = poster,
+                    sources = emptyList()
+                )
+            )
+        }
+        if (episodes.isEmpty()) return@runCatching emptyList()
+        // Pre-resolve the first episode immediately so Details opens fast and Watch is instant;
+        // remaining episodes are resolved on-demand or via background prefetch when selected.
+        val firstResolved = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+            resolveEpisodeSources(episodes.first().id)
+        }.orEmpty()
+        val lastResolved = if (firstResolved.isEmpty() && episodes.size > 1) {
+            kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                resolveEpisodeSources(episodes.last().id)
+            }.orEmpty()
+        } else emptyList()
+        val updated = episodes.mapIndexed { idx, ep ->
+            when {
+                idx == 0 && firstResolved.isNotEmpty() -> ep.copy(sources = firstResolved)
+                idx == episodes.lastIndex && lastResolved.isNotEmpty() -> ep.copy(sources = lastResolved)
+                else -> ep
+            }
+        }
+        listOf(Season(id = 1, title = "Episode (Sub Indo)", episodes = updated))
+    }.getOrDefault(emptyList())
 
     override suspend fun resolveSources(numericId: Int): List<Source> = withContext(Dispatchers.IO) {
         sourcesCache[numericId]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
         if (episodeIdCache.containsKey(numericId)) {
             return@withContext resolveEpisodeSources(numericId)
         }
-        val animeId = animeIdCache[numericId] ?: return@withContext emptyList()
-        if (animeId.startsWith("web:")) {
-            val seasons = fetchDirectWebSeasons(animeId.removePrefix("web:"))
-            val firstEp = seasons.firstOrNull()?.episodes?.firstOrNull() ?: return@withContext emptyList()
-            val found = firstEp.sources.ifEmpty { resolveEpisodeSources(firstEp.id) }
-            if (found.isNotEmpty()) sourcesCache[numericId] = found
-            return@withContext found
-        }
-        runCatching {
+        val rawId = animeIdCache[numericId] ?: return@withContext emptyList()
+        val animeId = if (rawId.startsWith("web:")) {
+            val payload = rawId.removePrefix("web:")
+            val slug = payload.substringBefore("|")
+            val webUrl = payload.substringAfter("|", slug)
+            if (slug.startsWith("http")) {
+                val seasons = fetchDirectWebSeasons(webUrl)
+                val ep = seasons.firstOrNull()?.episodes?.firstOrNull() ?: return@withContext emptyList()
+                val found = ep.sources.ifEmpty { resolveEpisodeSources(ep.id) }
+                if (found.isNotEmpty()) sourcesCache[numericId] = found
+                return@withContext found
+            }
+            slug
+        } else rawId
+        val fromApi = runCatching {
             val raw = executeRequest("$BASE/anime/$animeId")
             val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
             val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
             if (epArr.length() == 0) return@runCatching emptyList()
             val epObj = epArr.optJSONObject(epArr.length() - 1) ?: return@runCatching emptyList()
             val epIdStr = epObj.optString("episodeId", "").trim().ifBlank { return@runCatching emptyList() }
-            val sources = fetchEpisodeStreamsBySlug(epIdStr)
-            if (sources.isNotEmpty()) sourcesCache[numericId] = sources
-            sources
+            fetchEpisodeStreamsBySlug(epIdStr)
         }.getOrDefault(emptyList())
+        val found = if (fromApi.isNotEmpty()) {
+            fromApi
+        } else if (rawId.startsWith("web:")) {
+            val webUrl = rawId.removePrefix("web:").substringAfter("|", "")
+            val seasons = if (webUrl.startsWith("http")) fetchDirectWebSeasons(webUrl) else emptyList()
+            val ep = seasons.firstOrNull()?.episodes?.firstOrNull()
+            if (ep != null) ep.sources.ifEmpty { resolveEpisodeSources(ep.id) } else emptyList()
+        } else emptyList()
+        if (found.isNotEmpty()) sourcesCache[numericId] = found
+        found
     }
 
     suspend fun resolveEpisodeSources(epNumericId: Int): List<Source> = withContext(Dispatchers.IO) {
@@ -521,7 +554,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                 com.himeeve.app.utils.PosterArtworkResolver.getCached(title, 0)?.posterUrl.orEmpty()
             }
             val numericId = ID_MIN + (abs("web:$slug".hashCode()) % 490_000)
-            animeIdCache[numericId] = "web:$fullUrl"
+            animeIdCache[numericId] = "web:$slug|$fullUrl"
             val genres = mutableListOf(Genre(101, "Anime"))
             if (isTokusatsuTitle(title)) genres.add(Genre(102, "Tokusatsu"))
             val parsedYear = parsedDate.isoDate.take(4).toIntOrNull() ?: 0
@@ -587,7 +620,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     com.himeeve.app.utils.PosterArtworkResolver.getCached(title, 0)?.posterUrl.orEmpty()
                 }
             val numericId = ID_MIN + (abs("web:$slug".hashCode()) % 490_000)
-            animeIdCache[numericId] = "web:$fullUrl"
+            animeIdCache[numericId] = "web:$slug|$fullUrl"
             val genres = mutableListOf(Genre(101, "Anime"))
             if (isTokusatsuTitle(title)) genres.add(Genre(102, "Tokusatsu"))
             out.add(
@@ -640,7 +673,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         val sorted = rawEps.sortedBy {
             it.title.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 9999.0
         }
-        val firstResolved = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+        val firstResolved = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
             resolveDirectWebEpisode(episodeIdCache[sorted.first().id]!!.removePrefix("web:"))
         }.orEmpty()
         val updated = sorted.mapIndexed { idx, ep ->
@@ -652,8 +685,9 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
     private fun resolveDirectWebEpisode(epUrl: String): List<Source> = runCatching {
         val html = executeWebGet(epUrl)
         val out = mutableListOf<Source>()
-        val embedRegex = Regex("""data-embed=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
         var idx = 1
+
+        val embedRegex = Regex("""data-embed=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
         for (m in embedRegex.findAll(html)) {
             val decoded = m.groupValues[1]
                 .replace("&lt;", "<")
@@ -665,6 +699,24 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             if (com.himeeve.app.repository.SeasonsRepository.isDirectPlayableVideoUrl(srcUrl)) {
                 val type = if (srcUrl.contains(".m3u8", ignoreCase = true)) "m3u8" else "mp4"
                 out.add(Source(idx++, "Samehadaku Direct HD", type, srcUrl))
+            }
+        }
+
+        val pixelRegex = Regex("""https?://pixeldrain\.com/u/([a-zA-Z0-9]+)""", RegexOption.IGNORE_CASE)
+        for (pm in pixelRegex.findAll(html).take(3)) {
+            val direct = "https://pixeldrain.com/api/file/${pm.groupValues[1]}"
+            if (isReachableHead(direct)) {
+                out.add(Source(idx++, "Pixeldrain HD", "mp4", direct))
+            }
+        }
+
+        val bloggerRegex = Regex("""https?://(?:www\.)?blogger\.com/video\.g\?token=[a-zA-Z0-9_%-]+""", RegexOption.IGNORE_CASE)
+        for (bm in bloggerRegex.findAll(html).take(2)) {
+            val bHtml = runCatching { unescapeBloggerHtml(executeRequestFast(bm.value)) }.getOrNull().orEmpty()
+            val gv = Regex("""https://[a-z0-9-]+\.googlevideo\.com/videoplayback[^"'<>\s\\]+""", RegexOption.IGNORE_CASE)
+                .find(bHtml)?.value
+            if (!gv.isNullOrBlank() && SeasonsRepository.isDirectPlayableVideoUrl(gv)) {
+                out.add(Source(idx++, "Samehadaku MP4", "mp4", gv))
             }
         }
         out.distinctBy { it.url }
