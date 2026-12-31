@@ -63,6 +63,7 @@ object PosterPreloader {
             l.contains("samehadaku") -> "https://samehadaku.casa/"
             l.contains("oploverz") -> "https://oploverz.xin/"
             l.contains("winbu") -> "https://winbu.org/"
+            l.contains("donghive") -> "https://donghive.vip/"
             l.contains("nimegami") -> "https://nimegami.id/"
             else -> null
         }
