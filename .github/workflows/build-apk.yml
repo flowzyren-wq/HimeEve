@@ -124,12 +124,20 @@ jobs:
             mkdir -p app/build/reports/androidTests/screenshots
             adb pull /sdcard/Android/data/com.himeeve.app/files/qa_screenshots app/build/reports/androidTests/screenshots || true
             adb logcat -d -v time > app/build/reports/androidTests/emulator_logcat.txt || true
-            if grep -E "(FATAL EXCEPTION|AndroidRuntime: FATAL|Process: com\.himeeve\.app.*FATAL|NullPointerException)" app/build/reports/androidTests/emulator_logcat.txt | grep -i "himeeve" >/dev/null; then
-              echo "ERROR: HimeEve FATAL crash or NullPointerException found in adb logcat!" >&2
-              grep -C 5 -E "(FATAL EXCEPTION|NullPointerException)" app/build/reports/androidTests/emulator_logcat.txt | tail -n 60 >&2
-              exit 1
-            fi
-            echo "Logcat audit passed: 0 FATAL EXCEPTION / 0 HimeEve crashes."
+
+      - name: Audit Emulator Logcat (0 HimeEve Crashes / OOM)
+        shell: bash
+        run: |
+          if [ ! -f app/build/reports/androidTests/emulator_logcat.txt ]; then
+            echo "WARNING: emulator_logcat.txt not produced"
+            exit 0
+          fi
+          if grep -E "(FATAL EXCEPTION|AndroidRuntime: FATAL|Process: com\.himeeve\.app.*FATAL|OutOfMemoryError|NullPointerException)" app/build/reports/androidTests/emulator_logcat.txt | grep -i "himeeve" >/dev/null; then
+            echo "ERROR: HimeEve FATAL crash, OOM, or NullPointerException found in adb logcat!" >&2
+            grep -C 5 -E "(FATAL EXCEPTION|OutOfMemoryError|NullPointerException)" app/build/reports/androidTests/emulator_logcat.txt | grep -i -C 3 "himeeve" | tail -n 60 >&2
+            exit 1
+          fi
+          echo "Logcat audit passed: 0 FATAL EXCEPTION / 0 OutOfMemoryError / 0 HimeEve crashes."
 
       - name: Upload E2E Test Reports & Logs
         if: always()

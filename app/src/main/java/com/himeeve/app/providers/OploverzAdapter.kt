@@ -610,25 +610,36 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
         return null
     }
 
-    private fun decodeSvelteValue(dataArr: JSONArray, rawVal: Any?, depth: Int = 0): Any? {
-        if (depth > 36 || rawVal == null || rawVal == JSONObject.NULL) return null
+    private fun decodeSvelteValue(
+        dataArr: JSONArray,
+        rawVal: Any?,
+        depth: Int = 0,
+        memo: HashMap<Int, Any?> = HashMap(),
+        visiting: HashSet<Int> = HashSet()
+    ): Any? {
+        if (depth > 28 || rawVal == null || rawVal == JSONObject.NULL) return null
         if (rawVal is Int) {
             if (rawVal < 0 || rawVal >= dataArr.length()) return rawVal
-            return decodeSvelteValue(dataArr, dataArr.opt(rawVal), depth + 1)
+            if (memo.containsKey(rawVal)) return memo[rawVal]
+            if (!visiting.add(rawVal)) return null
+            val decoded = decodeSvelteValue(dataArr, dataArr.opt(rawVal), depth + 1, memo, visiting)
+            visiting.remove(rawVal)
+            memo[rawVal] = decoded
+            return decoded
         }
         if (rawVal is JSONObject) {
             val out = JSONObject()
             val keys = rawVal.keys()
             while (keys.hasNext()) {
                 val k = keys.next()
-                out.put(k, decodeSvelteValue(dataArr, rawVal.opt(k), depth + 1))
+                out.put(k, decodeSvelteValue(dataArr, rawVal.opt(k), depth + 1, memo, visiting))
             }
             return out
         }
         if (rawVal is JSONArray) {
             val out = JSONArray()
             for (i in 0 until rawVal.length()) {
-                out.put(decodeSvelteValue(dataArr, rawVal.opt(i), depth + 1))
+                out.put(decodeSvelteValue(dataArr, rawVal.opt(i), depth + 1, memo, visiting))
             }
             return out
         }
