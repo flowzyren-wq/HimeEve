@@ -16,6 +16,7 @@ import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Poster
 import com.himeeve.app.models.Season
 import com.himeeve.app.models.Series
+import com.himeeve.app.models.effectiveReleaseTimestampMs
 import com.himeeve.app.models.isAllowedCatalogueItem
 import com.himeeve.app.models.isEligibleForRilisBaru
 import com.himeeve.app.repository.GenreRepository
