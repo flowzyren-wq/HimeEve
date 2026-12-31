@@ -32,11 +32,17 @@ open class BaseRepository {
         private val sankaLock = Any()
         @Volatile
         private var lastSankaDispatchMs = 0L
+        @Volatile
+        private var sankaForbiddenUntilMs = 0L
     }
 
     private suspend fun <T> withHostPacing(url: String, block: suspend () -> T): T {
         val isSanka = url.contains("sankavollerei.web.id", ignoreCase = true)
         if (!isSanka) return block()
+        val nowWall = System.currentTimeMillis()
+        if (sankaForbiddenUntilMs > nowWall) {
+            throw Exception("Sanka gateway temporarily bypassed after HTTP 403 cooldown")
+        }
         SANKA_SEMAPHORE.acquire()
         try {
             val waitMs = synchronized(sankaLock) {
@@ -57,15 +63,22 @@ open class BaseRepository {
         primaryUrl: String,
         requestBuilder: (String) -> Request = { Request.Builder().url(it).build() }
     ): String = withContext(Dispatchers.IO) {
+        val isSanka = primaryUrl.contains("sankavollerei.web.id", ignoreCase = true)
         withHostPacing(primaryUrl) {
             val request = requestBuilder(primaryUrl)
             fastClient.newCall(request).execute().use { response ->
+                if (response.code == 403 && isSanka) {
+                    sankaForbiddenUntilMs = System.currentTimeMillis() + 10L * 60_000L
+                }
                 if (response.code == 429) {
                     val retryAfterMs = (response.header("Retry-After")?.toLongOrNull()?.times(1000L) ?: 950L)
                         .coerceIn(450L, 1_800L)
                     response.close()
                     kotlinx.coroutines.delay(retryAfterMs)
                     fastClient.newCall(requestBuilder(primaryUrl)).execute().use { retryRes ->
+                        if (retryRes.code == 403 && isSanka) {
+                            sankaForbiddenUntilMs = System.currentTimeMillis() + 10L * 60_000L
+                        }
                         if (!retryRes.isSuccessful) {
                             throw Exception("HTTP ${retryRes.code} for $primaryUrl")
                         }
@@ -85,15 +98,22 @@ open class BaseRepository {
         primaryUrl: String,
         requestBuilder: (String) -> Request = { Request.Builder().url(it).build() }
     ): String = withContext(Dispatchers.IO) {
+        val isSanka = primaryUrl.contains("sankavollerei.web.id", ignoreCase = true)
         withHostPacing(primaryUrl) {
             val request = requestBuilder(primaryUrl)
             client.newCall(request).execute().use { response ->
+                if (response.code == 403 && isSanka) {
+                    sankaForbiddenUntilMs = System.currentTimeMillis() + 10L * 60_000L
+                }
                 if (response.code == 429) {
                     val retryAfterMs = (response.header("Retry-After")?.toLongOrNull()?.times(1000L) ?: 950L)
                         .coerceIn(450L, 1_800L)
                     response.close()
                     kotlinx.coroutines.delay(retryAfterMs)
                     client.newCall(requestBuilder(primaryUrl)).execute().use { retryRes ->
+                        if (retryRes.code == 403 && isSanka) {
+                            sankaForbiddenUntilMs = System.currentTimeMillis() + 10L * 60_000L
+                        }
                         if (!retryRes.isSuccessful) {
                             throw Exception("HTTP ${retryRes.code} for $primaryUrl")
                         }

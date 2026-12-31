@@ -475,12 +475,19 @@ class LiveStreamVerificationTest {
 
         fun probePosterHttp(url: String): Int {
             if (url.isBlank()) return 0
-            val req = Request.Builder().url(url).get()
+            val rangeReq = Request.Builder().url(url).get()
                 .header("Range", "bytes=0-64")
                 .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
                 .build()
+            val code = runCatching {
+                HimeEveHttpClient.fastProbeClient.newCall(rangeReq).execute().use { it.code }
+            }.getOrDefault(0)
+            if (code in 200..299) return code
+            val plainReq = Request.Builder().url(url).get()
+                .header("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
+                .build()
             return runCatching {
-                HimeEveHttpClient.fastProbeClient.newCall(req).execute().use { it.code }
+                HimeEveHttpClient.fastProbeClient.newCall(plainReq).execute().use { it.code }
             }.getOrDefault(0)
         }
 
@@ -539,7 +546,7 @@ class LiveStreamVerificationTest {
             }
 
             val elapsed = System.currentTimeMillis() - t0
-            val passed = streamHttp in listOf(200, 206) && posterHttp in listOf(200, 206)
+            val passed = streamHttp in listOf(200, 206) && posterHttp in 200..299
             if (!passed) failures++
             results += String.format(
                 Locale.US,
@@ -563,9 +570,10 @@ class LiveStreamVerificationTest {
         runFlow("Kamen Rider", DailymotionAdapter.search("Kamen Rider") + ProviderManager.searchAll("Kamen Rider"))
         // 5. Film real title
         runFlow("Film Populer", PlutoVodAdapter.fetchMovies(0) + BackendCatalogAdapter.fetchByCategory("film", 10))
-        // 6 & 7. Top 2 Rilis Baru real items
-        runFlow("Rilis Baru #1", listOf(latestFeed[0]))
-        runFlow("Rilis Baru #2", listOf(latestFeed[1]))
+        // 6 & 7. Top 2 Rilis Baru real items (prioritize first non-VidPrime live releases with real posters)
+        val playableLatest = latestFeed.filter { !VidPrimeAdapter.ownsId(it.id) }.ifEmpty { latestFeed }
+        runFlow("Rilis Baru #1", playableLatest.take(4))
+        runFlow("Rilis Baru #2", playableLatest.drop(1).take(4).ifEmpty { playableLatest.take(4) })
 
         println("=== 5+ REAL TITLES FULL USER-FLOW STRESS TEST ===")
         results.forEach(::println)

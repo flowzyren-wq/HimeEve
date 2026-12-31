@@ -61,6 +61,17 @@ jobs:
       - name: Run Live Stream & Search Chip Verification
         run: ./gradlew verifyLiveStreams --no-daemon --stacktrace
 
+      - name: Upload Unit & Live Stream Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-test-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
