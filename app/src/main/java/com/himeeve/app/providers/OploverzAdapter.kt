@@ -371,6 +371,7 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             val unescaped = encoded
                 .replace("&quot;", "\"")
                 .replace("&#039;", "'")
+                .replace("&#39;", "'")
                 .replace("&amp;", "&")
                 .replace("\\/", "/")
             val props = runCatching { JSONObject(unescaped).optJSONObject("props") }.getOrNull() ?: return emptyList()
@@ -388,6 +389,9 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
                 .replace("\\u0026", "&")
                 .replace("\\/", "/")
                 .replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#039;", "'")
+                .replace("&#39;", "'")
             val gvUrls = Regex("""https?://[a-z0-9.-]+\.googlevideo\.com/videoplayback[^\s"'<>\\]+""", RegexOption.IGNORE_CASE)
                 .findAll(normalized)
                 .map { it.value }
@@ -607,7 +611,7 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
     }
 
     private fun decodeSvelteValue(dataArr: JSONArray, rawVal: Any?, depth: Int = 0): Any? {
-        if (depth > 11 || rawVal == null || rawVal == JSONObject.NULL) return null
+        if (depth > 36 || rawVal == null || rawVal == JSONObject.NULL) return null
         if (rawVal is Int) {
             if (rawVal < 0 || rawVal >= dataArr.length()) return rawVal
             return decodeSvelteValue(dataArr, dataArr.opt(rawVal), depth + 1)

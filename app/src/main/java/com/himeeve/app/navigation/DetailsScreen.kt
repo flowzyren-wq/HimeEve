@@ -178,7 +178,7 @@ fun DetailsScreen(
             ?: state.recommendationPool.firstOrNull { it.id == id && it.type == type }
             ?: Movie(
                 id = id,
-                title = fallbackTitle.ifBlank { "Title unavailable" },
+                title = fallbackTitle.ifBlank { "Judul belum tersedia" },
                 type = type,
                 image = fallbackPoster,
                 cover = fallbackPoster
@@ -226,7 +226,7 @@ fun DetailsScreen(
             return@LaunchedEffect
         }
         isResolvingStreams = true
-        val recoverTitle = currentMovie.title.takeUnless { it == "Title unavailable" }.orEmpty()
+        val recoverTitle = currentMovie.title.takeUnless { it == "Judul belum tersedia" }.orEmpty()
         resolvedSources = ProviderManager.resolveSources(id, recoverTitle)
         isResolvingStreams = false
     }
@@ -299,7 +299,7 @@ fun DetailsScreen(
     LaunchedEffect(firstPlayableEpisode?.id, retryEpoch, state.seasons) {
         val ep = firstPlayableEpisode ?: return@LaunchedEffect
         if (ep.sources.isEmpty() && ProviderManager.ownsId(ep.id)) {
-            val seriesTitle = currentMovie.title.takeUnless { it == "Title unavailable" }.orEmpty()
+            val seriesTitle = currentMovie.title.takeUnless { it == "Judul belum tersedia" }.orEmpty()
             val epNum = (primaryEpisodeLocation?.episodeIndex ?: 0) + 1
             val resolved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
@@ -395,7 +395,7 @@ fun DetailsScreen(
         movieViewModel.loadMovieDetails(
             id = id,
             isSeries = isSeries,
-            fallbackTitle = currentMovie.title.takeUnless { it == "Title unavailable" }.orEmpty()
+            fallbackTitle = currentMovie.title.takeUnless { it == "Judul belum tersedia" }.orEmpty()
         )
         refreshCollections()
         reloadComments()
@@ -707,7 +707,7 @@ fun DetailsScreen(
                                         movieViewModel.loadMovieDetails(
                                             id = id,
                                             isSeries = true,
-                                            fallbackTitle = currentMovie.title.takeUnless { it == "Title unavailable" }.orEmpty()
+                                            fallbackTitle = currentMovie.title.takeUnless { it == "Judul belum tersedia" }.orEmpty()
                                         )
                                     }
                                 }

@@ -191,7 +191,7 @@ class HimeEveHeadlessUiTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("★ 0,0 HimeEve ✎").assertIsDisplayed()
+        composeRule.onNodeWithText("Nilai HimeEve ✎").assertIsDisplayed()
         composeRule.onNodeWithText("Tonton Sekarang").assertDoesNotExist()
         composeRule.onNodeWithText("Tonton Episode 1").assertDoesNotExist()
     }
@@ -435,5 +435,64 @@ class HimeEveHeadlessUiTest {
         } finally {
             com.himeeve.app.utils.PipHelper.setInPipMode(false)
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun detailsScreenBlankFallbackShowsIndonesianCopy() {
+        val vm = MovieViewModel()
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Details screen") {
+                    composable("Details screen") {
+                        DetailsScreen(
+                            navController = nav,
+                            type = "movie",
+                            id = 999_888,
+                            movieViewModel = vm,
+                            fallbackTitle = ""
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Judul belum tersedia").assertIsDisplayed()
+        composeRule.onNodeWithText("Title unavailable").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun featuredCardMetadataWithTokusatsuWrapsCleanlyAt360dp() {
+        val sample = com.himeeve.app.models.Movie(
+            id = 8803,
+            type = "serie",
+            title = "Kamen Rider Gavv & Geats Super Hero Taisen",
+            description = "Uji metadata FlowRow dengan badge genre panjang pada layar sempit 360dp.",
+            year = 2026,
+            imdb = 9.1,
+            image = "https://cdn.example.com/gavv.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(102, "Tokusatsu")),
+            sources = listOf(com.himeeve.app.models.Source(1, "720p", "mp4", "https://cdn.example.com/gavv.mp4"))
+        )
+        composeRule.setContent {
+            HimeEveTheme {
+                Box(modifier = androidx.compose.ui.Modifier.width(360.dp).height(340.dp)) {
+                    com.himeeve.app.navigation.FeaturedMovieCard(
+                        movie = sample,
+                        isInWatchlist = false,
+                        onOpen = {},
+                        onWatchlist = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Tokusatsu").assertIsDisplayed()
+        val cardRight = composeRule.onNodeWithText("Tokusatsu").getBoundsInRoot().right
+        assertTrue("Tokusatsu badge must fit inside 360dp viewport (right=$cardRight)", cardRight <= 360.dp)
+        composeRule.onNodeWithText("Tonton").assertIsDisplayed()
+        composeRule.onNodeWithText("Koleksi").assertIsDisplayed()
     }
 }

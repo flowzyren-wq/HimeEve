@@ -234,7 +234,7 @@ object PosterArtworkResolver {
             .replace(Regex("\\(\\s*(18|19|20)\\d{2}\\s*\\)"), "")
             .replace(Regex("\\([^)]*(?:Your Name|Sub Indo|Subtitle|Full Movie|Dub|HD)[^)]*\\)", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\[.*?\\]"), "")
-            .replace(Regex("\\b(HD|4K|1080p|720p|480p|Public Domain|Restored|Full Movie|fullmovie|Sub Indo|Subtitle Indonesia|Remastered|OVA|Live|Episode\\s*\\d+|Ep\\.?\\s*\\d+|Tập\\s*\\d+[-–]\\d+)\\b", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\b(HD|4K|1080p|720p|480p|Public Domain|Restored|Full Movie|fullmovie|Sub Indo|Subtitle Indonesia|Remastered|OVA|Live|Episode\\s*\\d+|Ep\\.?\\s*\\d+|Tập\\s*\\d+[-–]\\d+|Part\\s*\\d+|Cour\\s*\\d+|(?:Final|\\d+(?:st|nd|rd|th))?\\s*Season\\s*\\d*|S\\d{1,2})\\b", RegexOption.IGNORE_CASE), "")
             .replace(Regex("[-_|~]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()

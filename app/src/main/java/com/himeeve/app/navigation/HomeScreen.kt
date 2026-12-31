@@ -1159,17 +1159,20 @@ internal fun FeaturedMovieCard(
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.40f))
             ) {
-                Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Remove from Watchlist" else "Add to Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White)
+                Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Koleksi" else "Simpan ke Koleksi", tint = if (isInWatchlist) HimeEveAccent else Color.White)
             }
             Column(
                 modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(end = 126.dp),
+                    modifier = Modifier.fillMaxWidth().padding(end = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Text(
                             if (movie.type == "serie") "SERIAL" else "FILM PILIHAN",
                             color = Color.White.copy(alpha = 0.80f),
@@ -1192,8 +1195,10 @@ internal fun FeaturedMovieCard(
                             }
                         }
                         if (movie.imdb > 0.0) {
-                            Icon(Icons.Rounded.Star, contentDescription = null, tint = HimeEveRating, modifier = Modifier.size(13.dp))
-                            Text(String.format(java.util.Locale.US, "%.1f", movie.imdb), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Icon(Icons.Rounded.Star, contentDescription = null, tint = HimeEveRating, modifier = Modifier.size(13.dp))
+                                Text(String.format(java.util.Locale.US, "%.1f", movie.imdb), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                            }
                         }
                         if (movie.year > 0) {
                             Text("· ${movie.year}", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)

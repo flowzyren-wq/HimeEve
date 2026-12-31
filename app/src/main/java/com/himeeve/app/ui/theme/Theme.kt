@@ -18,7 +18,7 @@ private val HimeEveLightColorScheme = lightColorScheme(
     surface = Color.White,
     onSurface = Color(0xFF141416),
     surfaceVariant = Color(0xFFF2F3F5),
-    onSurfaceVariant = Color(0xFF6B7280),
+    onSurfaceVariant = Color(0xFF59606C),
     outline = Color(0xFFEAECEF)
 )
 

@@ -414,7 +414,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = MaterialTheme.colorScheme.onPrimary)
                 ) {
-                    Text("Show ${filteredResults.size} results", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Tampilkan ${filteredResults.size} hasil", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

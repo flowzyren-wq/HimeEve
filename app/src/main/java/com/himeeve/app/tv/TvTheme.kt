@@ -24,7 +24,7 @@ private val HimeEveTvColors = lightColorScheme(
     surface = Color.White,
     onSurface = Color(0xFF15171A),
     surfaceVariant = Color(0xFFF0F2F5),
-    onSurfaceVariant = Color(0xFF717782),
+    onSurfaceVariant = Color(0xFF59606C),
     outline = Color(0xFFE1E4EA),
     outlineVariant = Color(0xFFEAEDF2)
 )
