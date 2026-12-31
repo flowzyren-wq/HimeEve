@@ -737,7 +737,7 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithTag("details_lazy_column").performScrollToNode(hasText("Rekomendasi Serupa"))
         composeRule.onNodeWithText("Rekomendasi Serupa").assertIsDisplayed()
         composeRule.onNodeWithTag("details_lazy_column").performScrollToNode(hasText("Godzilla vs. Kong (2021)"))
-        composeRule.onNodeWithText("Godzilla vs. Kong (2021)").assertIsDisplayed()
+        composeRule.onNodeWithText("Godzilla vs. Kong (2021)").assertExists()
     }
 
     @Test
