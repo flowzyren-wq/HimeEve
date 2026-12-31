@@ -385,7 +385,7 @@ class LiveStreamVerificationTest {
                     when {
                         item.sources.isNotEmpty() -> item.sources
                         item.type == "serie" -> {
-                            val seasons = SeasonsRepository.getSeasons(item.id)
+                            val seasons = SeasonsRepository().getSeasons(item.id)
                             val ep = seasons.flatMap { it.episodes }.firstOrNull()
                             when {
                                 ep != null && ep.sources.isNotEmpty() -> ep.sources

@@ -254,10 +254,11 @@ class HimeEveHeadlessUiTest {
         val koleksiNode = composeRule.onNodeWithText("Koleksi").assertIsDisplayed()
         val tontonBounds = tontonNode.getBoundsInRoot()
         val koleksiBounds = koleksiNode.getBoundsInRoot()
+        val koleksiHeight = koleksiBounds.bottom - koleksiBounds.top
 
         assertTrue(
-            "Koleksi label must stay on 1 line at 360dp (height=${koleksiBounds.height})",
-            koleksiBounds.height <= 28.dp
+            "Koleksi label must stay on 1 line at 360dp (height=$koleksiHeight)",
+            koleksiHeight <= 28.dp
         )
         assertTrue(
             "Tonton and Koleksi must align side-by-side without overlapping (tontonRight=${tontonBounds.right}, koleksiLeft=${koleksiBounds.left})",
