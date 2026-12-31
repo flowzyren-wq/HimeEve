@@ -250,20 +250,37 @@ class HimeEveHeadlessUiTest {
             }
         }
         composeRule.waitForIdle()
-        val tontonNode = composeRule.onNodeWithText("Tonton").assertIsDisplayed()
-        val koleksiNode = composeRule.onNodeWithText("Koleksi").assertIsDisplayed()
-        val tontonBounds = tontonNode.getBoundsInRoot()
-        val koleksiBounds = koleksiNode.getBoundsInRoot()
-        val koleksiHeight = koleksiBounds.bottom - koleksiBounds.top
+        val tontonBtnBounds = composeRule.onNodeWithText("Tonton").assertIsDisplayed().getBoundsInRoot()
+        val koleksiBtnBounds = composeRule.onNodeWithText("Koleksi").assertIsDisplayed().getBoundsInRoot()
+        val tontonBtnHeight = tontonBtnBounds.bottom - tontonBtnBounds.top
+        val koleksiBtnHeight = koleksiBtnBounds.bottom - koleksiBtnBounds.top
 
         assertTrue(
-            "Koleksi label must stay on 1 line at 360dp (height=$koleksiHeight)",
-            koleksiHeight <= 28.dp
+            "Buttons must maintain compact 40-48dp height at 360dp (tonton=$tontonBtnHeight, koleksi=$koleksiBtnHeight)",
+            tontonBtnHeight <= 48.dp && koleksiBtnHeight <= 48.dp
         )
         assertTrue(
-            "Tonton and Koleksi must align side-by-side without overlapping (tontonRight=${tontonBounds.right}, koleksiLeft=${koleksiBounds.left})",
-            koleksiBounds.left >= tontonBounds.right
+            "Tonton and Koleksi must align side-by-side without overlapping (tontonRight=${tontonBtnBounds.right}, koleksiLeft=${koleksiBtnBounds.left})",
+            koleksiBtnBounds.left >= tontonBtnBounds.right
         )
+
+        val koleksiLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        val tontonLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeRule.onNodeWithText("Koleksi", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(koleksiLayouts)
+        composeRule.onNodeWithText("Tonton", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(tontonLayouts)
+
+        assertTrue("Koleksi TextLayoutResult missing", koleksiLayouts.isNotEmpty())
+        assertTrue("Tonton TextLayoutResult missing", tontonLayouts.isNotEmpty())
+        assertEquals("Koleksi must render on 1 line at 360dp", 1, koleksiLayouts.first().lineCount)
+        assertEquals("Tonton must render on 1 line at 360dp", 1, tontonLayouts.first().lineCount)
+        assertTrue("Koleksi text must not overflow/ellipsize at 360dp", !koleksiLayouts.first().hasVisualOverflow)
+        assertTrue("Tonton text must not overflow/ellipsize at 360dp", !tontonLayouts.first().hasVisualOverflow)
     }
 
     @Test
