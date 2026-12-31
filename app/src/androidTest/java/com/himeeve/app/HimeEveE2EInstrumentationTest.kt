@@ -15,14 +15,32 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class HimeEveE2EInstrumentationTest {
 
-    @get:Rule
+    private val grantNotifRule = object : org.junit.rules.TestWatcher() {
+        override fun starting(description: org.junit.runner.Description) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                val inst = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                inst.uiAutomation.grantRuntimePermission(
+                    inst.targetContext.packageName,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                )
+            }
+        }
+    }
+
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val ruleChain: org.junit.rules.RuleChain = org.junit.rules.RuleChain
+        .outerRule(grantNotifRule)
+        .around(composeRule)
 
     @Test
     fun coldStartToHomeAndNavigationSmokeTest() {
         // v1.8.2: 1x Android 12+ SplashScreen -> langsung masuk Home tanpa multi-splash/banner hop
         composeRule.waitUntil(timeoutMillis = 15_000L) {
-            composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
         }
         org.junit.Assert.assertTrue(
             "Cold start must go directly to Home without showing Banner Screen",
