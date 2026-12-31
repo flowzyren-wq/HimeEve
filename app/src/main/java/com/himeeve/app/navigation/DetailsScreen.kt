@@ -618,7 +618,7 @@ fun DetailsScreen(
 
     Scaffold(containerColor = HimeEveBackground) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            modifier = Modifier.fillMaxSize().padding(innerPadding).testTag("details_lazy_column"),
             contentPadding = PaddingValues(bottom = 32.dp)
         ) {
             // 1. Top Video / Player Box (Black Canvas, Back left, Controls right, NO VIP)

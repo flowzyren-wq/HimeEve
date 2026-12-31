@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -732,7 +734,9 @@ class HimeEveHeadlessUiTest {
             "Duplicate Kamen Rider spam must never render",
             composeRule.onAllNodesWithText("Kamen Rider  Kamen Rider   Power Rangers").fetchSemanticsNodes().isEmpty()
         )
-        composeRule.onNodeWithText("Rekomendasi Serupa").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Godzilla vs. Kong (2021)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("details_lazy_column").performScrollToNode(hasText("Rekomendasi Serupa"))
+        composeRule.onNodeWithText("Rekomendasi Serupa").assertIsDisplayed()
+        composeRule.onNodeWithTag("details_lazy_column").performScrollToNode(hasText("Godzilla vs. Kong (2021)"))
+        composeRule.onNodeWithText("Godzilla vs. Kong (2021)").assertIsDisplayed()
     }
 }
