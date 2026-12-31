@@ -391,15 +391,17 @@ class HimeEveHeadlessUiTest {
         }
         composeRule.waitForIdle()
         val ratingBounds = composeRule.onNodeWithText("Nilai HimeEve ✎").assertIsDisplayed().getBoundsInRoot()
-        val animeBounds = composeRule.onNodeWithText("Anime").assertIsDisplayed().getBoundsInRoot()
+        val metaChildren = composeRule.onNodeWithTag("details_meta_row").fetchSemanticsNode().children
+        assertTrue("Expected at least 2 metadata pills (Nilai HimeEve + MetaPillBadge)", metaChildren.size >= 2)
+        val badgeRect = metaChildren[1].boundsInRoot
         val ratingCenterY = (ratingBounds.top.value + ratingBounds.bottom.value) / 2f
-        val animeCenterY = (animeBounds.top.value + animeBounds.bottom.value) / 2f
+        val animeCenterY = (badgeRect.top + badgeRect.bottom) / 2f / composeRule.density.density
         assertTrue(
-            "Nilai HimeEve pill must align vertically with Anime MetaPillBadge (ratingCenterY=$ratingCenterY, animeCenterY=$animeCenterY)",
+            "Nilai HimeEve pill must align vertically with MetaPillBadge (ratingCenterY=$ratingCenterY, animeCenterY=$animeCenterY)",
             kotlin.math.abs(ratingCenterY - animeCenterY) <= 2.5f
         )
         val ratingH = ratingBounds.bottom.value - ratingBounds.top.value
-        val animeH = animeBounds.bottom.value - animeBounds.top.value
+        val animeH = (badgeRect.bottom - badgeRect.top) / composeRule.density.density
         assertTrue(
             "Nilai HimeEve pill height must match MetaPillBadge height (ratingH=$ratingH, animeH=$animeH)",
             kotlin.math.abs(ratingH - animeH) <= 4f
