@@ -17,6 +17,7 @@ import com.himeeve.app.models.Poster
 import com.himeeve.app.models.Season
 import com.himeeve.app.models.Series
 import com.himeeve.app.models.isAllowedCatalogueItem
+import com.himeeve.app.models.isEligibleForRilisBaru
 import com.himeeve.app.repository.GenreRepository
 import com.himeeve.app.repository.MovieRepository
 import com.himeeve.app.repository.SearchRepository
@@ -71,6 +72,7 @@ class MovieViewModel : ViewModel() {
     init {
         loadGenres()
         loadNextItems()
+        loadLatestReleases(forceRefresh = false)
     }
 
     fun attachContext(context: Context) {
@@ -80,6 +82,16 @@ class MovieViewModel : ViewModel() {
         if (firstAttach) {
             viewModelScope.launch(Dispatchers.IO) {
                 com.himeeve.app.utils.PosterArtworkResolver.warmFromDisk(ctx)
+            }
+            val latestSnap = com.himeeve.app.repository.HomeCatalogDiskCache.load(ctx, RILIS_BARU_CACHE_KEY)
+            val safeLatest = latestSnap?.items
+                ?.filter { it.isAllowedCatalogueItem() && it.isEligibleForRilisBaru() }
+                .orEmpty()
+            if (safeLatest.isNotEmpty()) {
+                state = state.copy(latestReleases = safeLatest)
+            }
+            if (latestSnap == null || com.himeeve.app.repository.HomeCatalogDiskCache.isRilisBaruStale(latestSnap)) {
+                loadLatestReleases(forceRefresh = false)
             }
             if (state.movies.isEmpty() && state.page == 0) {
                 val key = currentCatalogCacheKey()
@@ -96,6 +108,20 @@ class MovieViewModel : ViewModel() {
                         isLoading = false,
                         error = null
                     )
+                }
+            }
+        }
+    }
+
+    private fun loadLatestReleases(forceRefresh: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val items = movieRepository.fetchLatestReleases(forceRefresh = forceRefresh)
+                if (items.isNotEmpty()) {
+                    com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, RILIS_BARU_CACHE_KEY, items)
+                    withContext(Dispatchers.Main) {
+                        state = state.copy(latestReleases = items)
+                    }
                 }
             }
         }
@@ -155,6 +181,7 @@ class MovieViewModel : ViewModel() {
     }
 
     fun retryCatalog() {
+        loadLatestReleases(forceRefresh = true)
         if (state.isLoading) return
         if (state.isEndReached || state.page > 0) {
             contentRequestVersion++
@@ -162,6 +189,10 @@ class MovieViewModel : ViewModel() {
             state = state.copy(page = 0, isEndReached = false, error = null)
         }
         loadNextItems(forceRefresh = true)
+    }
+
+    companion object {
+        private const val RILIS_BARU_CACHE_KEY = "RILIS_BARU_GLOBAL_V1"
     }
 
     fun loadNextItems(forceRefresh: Boolean = false) {
@@ -763,6 +794,7 @@ data class ScreenState(
     val genres: List<Genre> = emptyList(),
     val filterType: FilterType = FilterType.DEFAULT,
     val movies: List<Movie> = emptyList(),
+    val latestReleases: List<Movie> = emptyList(),
     val resolvedMovies: List<Movie> = emptyList(),
     val watchlistMovies: List<Movie> = emptyList(),
     val lastWatchedMovie: Movie? = null,

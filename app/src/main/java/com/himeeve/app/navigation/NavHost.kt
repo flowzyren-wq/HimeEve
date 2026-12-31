@@ -69,11 +69,20 @@ private data class MainDestination(
 )
 
 @Composable
-fun navigation(manifestSyncEpoch: Int = 0) {
+fun navigation(
+    manifestSyncEpoch: Int = 0,
+    warmDeepLinkIntent: android.content.Intent? = null
+) {
     val navController = rememberNavController()
     val movieViewModel: MovieViewModel = viewModel()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    androidx.compose.runtime.LaunchedEffect(warmDeepLinkIntent) {
+        if (warmDeepLinkIntent?.data != null) {
+            runCatching { navController.handleDeepLink(warmDeepLinkIntent) }
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(manifestSyncEpoch) {
         if (manifestSyncEpoch > 0) {

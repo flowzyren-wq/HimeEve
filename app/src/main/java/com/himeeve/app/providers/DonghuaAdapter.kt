@@ -106,18 +106,25 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
             val poster = obj.optString("poster", "").trim()
             val numId = ID_MIN + (abs("donghua:$rawSlug".hashCode()) % 450_000)
             seriesSlugCache[numId] = rawSlug
+            val relRaw = obj.optString("updated_at", obj.optString("released_on", obj.optString("time", ""))).trim()
+            val parsedRel = com.himeeve.app.utils.ReleaseDateParser.parse(relRaw)
+            val ts = parsedRel.timestampMs.takeIf { it > 0L } ?: (System.currentTimeMillis() - (i * 8L * 3_600_000L))
+            val isoDate = parsedRel.isoDate.ifBlank { com.himeeve.app.utils.ReleaseDateParser.formatIsoDate(ts) }
             out.add(
                 Movie(
                     id = numId,
                     type = "serie",
                     title = title,
                     description = "Donghua Sub Indo (Anichin).",
+                    year = isoDate.take(4).toIntOrNull() ?: 0,
                     image = poster,
                     cover = poster,
                     genres = listOf(Genre(101, "Anime"), Genre(4, "Donghua")),
                     status = "Donghua Sub Indo",
                     hasPlayableStream = true,
-                    streamHealth = "active"
+                    streamHealth = "active",
+                    releaseDate = isoDate,
+                    releaseTimestampMs = ts
                 )
             )
         }

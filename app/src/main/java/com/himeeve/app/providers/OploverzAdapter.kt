@@ -73,7 +73,7 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
 
     private val catalogCache = HimeEveHttpClient.TtlCache<String, List<SeriesMeta>>(8, 25L * 60L * 1000L)
-    private val homeCache = HimeEveHttpClient.TtlCache<String, List<Movie>>(8, 10L * 60L * 1000L)
+    private val homeCache = HimeEveHttpClient.TtlCache<String, List<Movie>>(8, 12L * 60L * 1000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -84,9 +84,9 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
         return if (page == 0) fetchLatest(0) else fetchAllSeries(page)
     }
 
-    suspend fun fetchLatest(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+    suspend fun fetchLatest(page: Int = 0, forceRefresh: Boolean = false): List<Movie> = withContext(Dispatchers.IO) {
         if (page > 0) return@withContext fetchAllSeries(page)
-        homeCache.get("latest")?.let { return@withContext it }
+        if (!forceRefresh) homeCache.get("latest")?.let { return@withContext it }
         runCatching {
             val base = resolveActiveBase()
             val raw = executeGet("$base/__data.json")
@@ -97,22 +97,29 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             val out = mutableListOf<Movie>()
             val seenSlugs = HashSet<String>()
 
-            fun addFromArray(arr: JSONArray?, markAsNew: Boolean) {
+            fun addFromArray(arr: JSONArray?, fromLatestEpisodeFeed: Boolean) {
                 if (arr == null) return
                 for (i in 0 until arr.length()) {
                     val item = arr.optJSONObject(i) ?: continue
                     val serObj = item.optJSONObject("series") ?: item
-                    val meta = parseSeriesMeta(serObj, forceNew = markAsNew) ?: continue
+                    val epDate = item.optString("updatedAt", item.optString("createdAt", ""))
+                    val epNum = item.optString("episodeNumber", "").trim()
+                    val meta = parseSeriesMeta(
+                        obj = serObj,
+                        forceNew = fromLatestEpisodeFeed,
+                        episodeDateOverride = epDate,
+                        latestEpisodeNum = epNum
+                    ) ?: continue
                     if (!seenSlugs.add(meta.slug)) continue
                     out += toMovie(meta)
                 }
             }
 
-            addFromArray(root.optJSONObject("recently")?.optJSONArray("data"), markAsNew = true)
-            addFromArray(root.optJSONObject("latestEpisodes")?.optJSONArray("data"), markAsNew = true)
-            addFromArray(root.optJSONObject("trending")?.optJSONArray("data"), markAsNew = false)
-            addFromArray(root.optJSONObject("popular")?.optJSONArray("daily"), markAsNew = false)
-            addFromArray(root.optJSONObject("popular")?.optJSONArray("weekly"), markAsNew = false)
+            addFromArray(root.optJSONObject("latestEpisodes")?.optJSONArray("data"), fromLatestEpisodeFeed = true)
+            addFromArray(root.optJSONObject("recently")?.optJSONArray("data"), fromLatestEpisodeFeed = false)
+            addFromArray(root.optJSONObject("trending")?.optJSONArray("data"), fromLatestEpisodeFeed = false)
+            addFromArray(root.optJSONObject("popular")?.optJSONArray("daily"), fromLatestEpisodeFeed = false)
+            addFromArray(root.optJSONObject("popular")?.optJSONArray("weekly"), fromLatestEpisodeFeed = false)
 
             if (out.isEmpty()) {
                 return@runCatching fetchAllSeries(0)
@@ -380,7 +387,12 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
         return current
     }
 
-    private fun parseSeriesMeta(obj: JSONObject, forceNew: Boolean): SeriesMeta? {
+    private fun parseSeriesMeta(
+        obj: JSONObject,
+        forceNew: Boolean,
+        episodeDateOverride: String = "",
+        latestEpisodeNum: String = ""
+    ): SeriesMeta? {
         val title = obj.optString("title", "").trim().ifBlank { return null }
         val slug = obj.optString("slug", "").trim().ifBlank { return null }
         if (!StreamingContentFilter.isValidStreamingEntry(title, obj.optString("description", ""))) return null
@@ -392,18 +404,35 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             .replace(Regex("\\s+"), " ").trim()
         val statusRaw = obj.optString("status", "").trim()
         val score = obj.optDouble("score", 0.0).let { if (it in 0.1..9.9) it else 0.0 }
-        val yearStr = obj.optString("releaseDate", "").take(4)
+        val seriesRelRaw = obj.optString("releaseDate", "").trim()
+        val yearStr = seriesRelRaw.take(4)
         val releaseYear = yearStr.toIntOrNull()?.takeIf { it in 1980..2030 } ?: 0
         val totalEp = obj.optInt("totalEpisodes", 0)
-        val updatedAt = obj.optString("updatedAt", obj.optString("createdAt", "")).trim()
-        val parsedUpdatedMs = com.himeeve.app.models.parseReleaseDateMs(updatedAt)
-            .takeIf { it > 0L }
-            ?: com.himeeve.app.models.parseReleaseDateMs(obj.optString("releaseDate", ""))
+        val epOrSeriesUpdatedRaw = episodeDateOverride.trim()
+            .ifBlank { obj.optString("updatedAt", obj.optString("createdAt", "")).trim() }
+
         val nowMs = System.currentTimeMillis()
-        val within21Days = parsedUpdatedMs > 0L && (nowMs - parsedUpdatedMs) in -86_400_000L..(21L * 24L * 60L * 60L * 1000L)
-        val isRecentRelease = forceNew || within21Days
-        val cleanDateStr = updatedAt.take(10).takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
-            ?: obj.optString("releaseDate", "").trim().take(10)
+        val parsedSeriesMs = com.himeeve.app.models.parseReleaseDateMs(seriesRelRaw, nowMs)
+        val parsedEpMs = com.himeeve.app.models.parseReleaseDateMs(epOrSeriesUpdatedRaw, nowMs)
+        val isOngoingSeries = statusRaw.equals("Ongoing", ignoreCase = true) ||
+            statusRaw.equals("Airing", ignoreCase = true)
+        val isOldCompletedArchive = !isOngoingSeries && releaseYear in 1980..2025
+
+        // Only ongoing weekly episodes OR 2026+ releases get a recent timestamp / NEW status;
+        // older completed shows touched in DB stay stamped with their real series release date.
+        val effectiveTs = when {
+            isOldCompletedArchive -> parsedSeriesMs
+            forceNew && parsedEpMs > 0L -> parsedEpMs
+            parsedEpMs > 0L -> parsedEpMs
+            else -> parsedSeriesMs
+        }
+        val within14Days = effectiveTs > 0L && (nowMs - effectiveTs) in -86_400_000L..(14L * 24L * 60L * 60L * 1000L)
+        val isRecentRelease = !isOldCompletedArchive && within14Days
+        val cleanDateStr = if (effectiveTs > 0L) {
+            com.himeeve.app.utils.ReleaseDateParser.formatIsoDate(effectiveTs)
+        } else {
+            seriesRelRaw.take(10)
+        }
 
         val genres = mutableListOf(Genre(101, "Anime"))
         val gArr = obj.optJSONArray("genres")
@@ -417,20 +446,27 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             }
         }
 
+        val statusLabel = when {
+            isRecentRelease && latestEpisodeNum.isNotBlank() -> "NEW · Ep $latestEpisodeNum"
+            isRecentRelease -> "NEW · Ongoing"
+            statusRaw.isNotBlank() -> statusRaw
+            else -> "Oploverz Sub Indo"
+        }
+
         return SeriesMeta(
             slug = slug,
             title = title,
             japaneseTitle = japanese,
             poster = poster,
             description = desc.ifBlank { "Streaming anime subtitle Indonesia dari Oploverz." },
-            status = if (isRecentRelease) "NEW · Oploverz" else statusRaw.ifBlank { "Oploverz Sub Indo" },
+            status = statusLabel,
             score = score,
             releaseYear = releaseYear,
             totalEpisodes = totalEp,
             genres = genres,
             isNew = isRecentRelease,
             releaseDateStr = cleanDateStr,
-            updatedAtMs = if (parsedUpdatedMs > 0L) parsedUpdatedMs else if (forceNew) nowMs else 0L
+            updatedAtMs = effectiveTs
         )
     }
 

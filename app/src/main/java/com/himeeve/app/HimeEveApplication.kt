@@ -25,6 +25,9 @@ class HimeEveApplication : Application(), ImageLoaderFactory {
                     ?.setApplicationNightMode(UiModeManager.MODE_NIGHT_NO)
             }
         }
+        runCatching {
+            com.himeeve.app.utils.NewReleaseNotificationManager.schedulePeriodicCheck(this)
+        }
     }
 
     override fun newImageLoader(): ImageLoader {

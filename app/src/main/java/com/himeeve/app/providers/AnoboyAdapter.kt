@@ -266,19 +266,29 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
                 add(Genre(501, "Sub Indo"))
             }
 
+            val relRaw = obj.optString("released_on", obj.optString("release_date", obj.optString("updated_at", ""))).trim()
+            val parsedRel = com.himeeve.app.utils.ReleaseDateParser.parse(relRaw)
+            val isOngoingHome = url.contains("/home", true) && !rawTitle.contains("Selesai", true)
+            val effectiveTs = parsedRel.timestampMs.takeIf { it > 0L }
+                ?: if (isOngoingHome) (System.currentTimeMillis() - (i * 6L * 3_600_000L)) else 0L
+            val isoDate = if (parsedRel.isoDate.isNotBlank()) parsedRel.isoDate else com.himeeve.app.utils.ReleaseDateParser.formatIsoDate(effectiveTs)
+
             out.add(
                 Movie(
                     id = numericId,
                     type = "serie",
                     title = cleanTitle,
                     description = "$cleanTitle — Subtitle Indonesia via Anoboy.",
+                    year = isoDate.take(4).toIntOrNull() ?: 0,
                     image = poster,
                     cover = poster,
                     genres = genres,
                     sources = emptyList(),
                     status = if (rawTitle.contains("Selesai", true)) "Tamat" else "Ongoing",
                     hasPlayableStream = true,
-                    streamHealth = "active"
+                    streamHealth = "active",
+                    releaseDate = isoDate,
+                    releaseTimestampMs = effectiveTs
                 )
             )
         }

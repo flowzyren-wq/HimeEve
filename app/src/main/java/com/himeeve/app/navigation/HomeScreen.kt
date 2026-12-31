@@ -97,7 +97,9 @@ import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Genre
 import com.himeeve.app.models.Movie
 import androidx.compose.ui.platform.testTag
+import com.himeeve.app.models.effectiveReleaseTimestampMs
 import com.himeeve.app.models.isAllowedCatalogueItem
+import com.himeeve.app.models.isEligibleForRilisBaru
 import com.himeeve.app.models.isStrictNewRelease
 import com.himeeve.app.ui.theme.HimeEveAccent
 import com.himeeve.app.ui.theme.HimeEveAccentSoft
@@ -151,13 +153,18 @@ fun homescreen(
             seenKeys.add(key) && (normTitle.isBlank() || seenTitles.add(normTitle))
         }
     }
-    val freshMovies = remember(distinctMovies) {
-        distinctMovies
-            .sortedWith(
-                compareByDescending<Movie> { it.isStrictNewRelease() }
-                    .thenByDescending { it.releaseTimestampMs }
-                    .thenByDescending { it.year }
-            )
+    val freshMovies = remember(state.latestReleases, distinctMovies, brokenPosterKeys.size) {
+        val nowMs = System.currentTimeMillis()
+        val combined = (state.latestReleases + distinctMovies)
+            .filter {
+                it.isAllowedCatalogueItem() &&
+                    (it.image.isNotBlank() || it.cover.isNotBlank()) &&
+                    brokenPosterKeys["${it.type}_${it.id}"] != true &&
+                    it.isEligibleForRilisBaru(nowMs)
+            }
+            .distinctBy { "${it.type}_${it.id}" }
+        combined
+            .sortedByDescending { it.effectiveReleaseTimestampMs(nowMs) }
             .take(12)
     }
     val featuredPicks = remember(distinctMovies) {
@@ -1054,7 +1061,7 @@ private fun ContentTypeOption(text: String, icon: ImageVector, selected: Boolean
 }
 
 @Composable
-private fun FeaturedMovieCard(
+internal fun FeaturedMovieCard(
     movie: Movie,
     isInWatchlist: Boolean,
     onOpen: () -> Unit,
@@ -1089,10 +1096,10 @@ private fun FeaturedMovieCard(
             // Framed sharp portrait poster on the right so aspect ratio is always true 2:3
             androidx.compose.material3.Surface(
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 18.dp, top = 46.dp, bottom = 26.dp)
-                    .width(126.dp)
-                    .height(189.dp),
+                    .align(Alignment.TopEnd)
+                    .padding(end = 16.dp, top = 52.dp)
+                    .width(114.dp)
+                    .height(171.dp),
                 shape = RoundedCornerShape(12.dp),
                 shadowElevation = 10.dp,
                 color = Color(0xFF22262E)
@@ -1139,34 +1146,61 @@ private fun FeaturedMovieCard(
                 Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Remove from Watchlist" else "Add to Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White)
             }
             Column(
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 19.dp, end = 156.dp, top = 18.dp, bottom = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(if (movie.type == "serie") "SERIAL" else "FILM PILIHAN", color = Color.White.copy(alpha = 0.80f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    movie.genres.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { gName ->
-                        Surface(color = Color.White.copy(alpha = 0.16f), shape = RoundedCornerShape(6.dp)) {
-                            Text(gName, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(end = 126.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (movie.type == "serie") "SERIAL" else "FILM PILIHAN",
+                            color = Color.White.copy(alpha = 0.80f),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        movie.genres.firstOrNull()?.title?.takeIf { it.isNotBlank() }?.let { gName ->
+                            Surface(color = Color.White.copy(alpha = 0.16f), shape = RoundedCornerShape(6.dp)) {
+                                Text(
+                                    gName,
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        if (movie.imdb > 0.0) {
+                            Icon(Icons.Rounded.Star, contentDescription = null, tint = HimeEveRating, modifier = Modifier.size(13.dp))
+                            Text(String.format(java.util.Locale.US, "%.1f", movie.imdb), color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        }
+                        if (movie.year > 0) {
+                            Text("· ${movie.year}", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                         }
                     }
-                    if (movie.imdb > 0.0) {
-                        Icon(Icons.Rounded.Star, contentDescription = null, tint = HimeEveRating, modifier = Modifier.size(13.dp))
-                        Text(String.format(java.util.Locale.US, "%.1f", movie.imdb), color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    }
-                    if (movie.year > 0) Text("· ${movie.year}", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium)
+                    Text(movie.title, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(movie.description.ifBlank { "Tontonan pilihan terverifikasi di HimeEve." }, color = Color.White.copy(alpha = 0.84f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Text(movie.title, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(movie.description.ifBlank { "Tontonan pilihan terverifikasi di HimeEve." }, color = Color.White.copy(alpha = 0.84f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Button(
                         onClick = onOpen,
                         colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White),
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 9.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        modifier = Modifier.weight(1f).height(40.dp)
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Tonton", fontWeight = FontWeight.Bold)
+                        Text("Tonton", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = {
@@ -1177,18 +1211,26 @@ private fun FeaturedMovieCard(
                         shape = RoundedCornerShape(12.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.52f)),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color.Black.copy(alpha = 0.28f),
+                            containerColor = Color.Black.copy(alpha = 0.32f),
                             contentColor = Color.White
                         ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier.weight(1f).height(40.dp)
                     ) {
                         Icon(
                             if (isInWatchlist) Icons.Rounded.Check else Icons.Rounded.Add,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (isInWatchlist) "Tersimpan" else "Koleksi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            if (isInWatchlist) "Tersimpan" else "Koleksi",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

@@ -4,7 +4,11 @@ import com.himeeve.app.HimeEveApplication
 import com.himeeve.app.downloads.HimeEveDownloadManager
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.Source
+import com.himeeve.app.models.effectiveReleaseTimestampMs
+import com.himeeve.app.models.isEligibleForRilisBaru
+import com.himeeve.app.models.isStrictNewRelease
 import com.himeeve.app.network.HimeEveHttpClient
+import com.himeeve.app.repository.MovieRepository
 import com.himeeve.app.repository.SeasonsRepository
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.runBlocking
@@ -350,6 +354,70 @@ class LiveStreamVerificationTest {
         println("=== AVERAGE TTFR: ${avgTtfr}ms (target < 1000ms) ===")
         assertTrue("Some popular search chips returned 0 playable results:\n${report.joinToString("\n")}", failures == 0)
         assertTrue("Expected average TTFR < 1000ms, got ${avgTtfr}ms", avgTtfr in 0..1000)
+    }
+
+    @Test
+    fun verifyTop10RilisBaruStrictRealDatesPlayable() = runBlocking {
+        assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
+        HimeEveHttpClient.prewarmConnections()
+        ProviderManager.resetCircuitBreakers()
+
+        val nowMs = System.currentTimeMillis()
+        val latest = withTimeoutOrNull(25_000L) {
+            MovieRepository().fetchLatestReleases(forceRefresh = true)
+        }.orEmpty()
+        assertTrue("MovieRepository.fetchLatestReleases returned empty list", latest.isNotEmpty())
+
+        val staleOrOld = latest.filter { it.year in 1900..2024 || !it.isEligibleForRilisBaru(nowMs) }
+        assertTrue(
+            "Found 2024/older or non-eligible items in Rilis Baru: ${staleOrOld.take(5).map { "${it.title} (${it.year}, ${it.releaseDate})" }}",
+            staleOrOld.isEmpty()
+        )
+
+        val top10 = latest.take(10)
+        var verifiedPlayable = 0
+        println("=== TOP 10 RILIS BARU (STRICT REAL-DATE & STREAM PROBE) ===")
+        for ((idx, item) in top10.withIndex()) {
+            val providerName = ProviderManager.providerNameForId(item.id)
+                ?: item.status.substringBefore("·").trim().ifBlank { "MultiProvider" }
+            val resolvedSources = withTimeoutOrNull(12_000L) {
+                runCatching {
+                    when {
+                        item.sources.isNotEmpty() -> item.sources
+                        item.type == "serie" -> {
+                            val seasons = SeasonsRepository.getSeasons(item.id)
+                            val ep = seasons.flatMap { it.episodes }.firstOrNull()
+                            when {
+                                ep != null && ep.sources.isNotEmpty() -> ep.sources
+                                ep != null && ProviderManager.ownsId(ep.id) -> ProviderManager.resolveSources(ep.id)
+                                ProviderManager.ownsId(item.id) -> ProviderManager.resolveSources(item.id)
+                                else -> emptyList()
+                            }
+                        }
+                        ProviderManager.ownsId(item.id) -> ProviderManager.resolveSources(item.id)
+                        else -> emptyList()
+                    }
+                }.getOrDefault(emptyList())
+            }.orEmpty()
+
+            var bestHttp = 0
+            for (src in resolvedSources.take(3)) {
+                val (code, _, _) = probeStreamExoPlayerParity(src)
+                if (code in listOf(200, 206)) {
+                    bestHttp = code
+                    break
+                }
+            }
+            if (bestHttp in listOf(200, 206)) verifiedPlayable++
+            val badgeNew = item.isStrictNewRelease(nowMs)
+            val dateLabel = item.releaseDate.ifBlank { "${item.year}" }
+            val sortedTs = item.effectiveReleaseTimestampMs(nowMs)
+            println(
+                "[TOP ${idx + 1}] provider=$providerName | title=${item.title} | year=${item.year} | date=$dateLabel | ts=$sortedTs | NEW=$badgeNew | HTTP=$bestHttp"
+            )
+        }
+        println("=== TOP 10 PLAYABLE SUMMARY: $verifiedPlayable/${top10.size} ===")
+        assertTrue("Expected at least 5 playable items in Top 10 Rilis Baru, got $verifiedPlayable", verifiedPlayable >= 5)
     }
 
     @Test

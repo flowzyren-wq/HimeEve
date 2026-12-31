@@ -79,8 +79,13 @@ object HomeCatalogDiskCache {
         }
     }
 
+    const val RILIS_BARU_FRESH_TTL_MS = 12L * 60 * 1000L
+
     fun isStale(snapshot: CachedCatalogSnapshot, freshTtlMs: Long = DEFAULT_FRESH_TTL_MS): Boolean =
         (System.currentTimeMillis() - snapshot.updatedAtMs) >= freshTtlMs
+
+    fun isRilisBaruStale(snapshot: CachedCatalogSnapshot): Boolean =
+        isStale(snapshot, freshTtlMs = RILIS_BARU_FRESH_TTL_MS)
 
     fun clear(context: Context?) {
         memoryCache.clear()

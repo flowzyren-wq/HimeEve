@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -83,8 +84,24 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var autoNext by remember { mutableStateOf(AppSettingsManager.isAutoNextEnabled(context)) }
+    var newReleaseNotifEnabled by remember {
+        mutableStateOf(com.himeeve.app.utils.NewReleaseNotificationManager.isEnabled(context))
+    }
     var preferredQuality by remember { mutableStateOf(AppSettingsManager.getPreferredQuality(context)) }
     var showQualityDialog by remember { mutableStateOf(false) }
+    val notifPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            newReleaseNotifEnabled = true
+            com.himeeve.app.utils.NewReleaseNotificationManager.setEnabled(context, true)
+            Toast.makeText(context, "Notifikasi Rilisan Baru diaktifkan", Toast.LENGTH_SHORT).show()
+        } else {
+            newReleaseNotifEnabled = false
+            com.himeeve.app.utils.NewReleaseNotificationManager.setEnabled(context, false)
+            Toast.makeText(context, "Izin notifikasi ditolak", Toast.LENGTH_SHORT).show()
+        }
+    }
     val providerCount = remember {
         runCatching { ProviderRegistry.loadAll(context).count { !it.disabled } }.getOrDefault(0)
     }
@@ -151,6 +168,39 @@ fun SettingsScreen(
                         }
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = HimeEveMuted)
                     }
+                }
+            }
+
+            Text("Notifikasi", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = HimeEveMuted, modifier = Modifier.padding(start = 6.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = HimeEveSurface,
+                border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.7f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = HimeEveAccent)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Notifikasi Rilisan Baru", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = HimeEveInk)
+                        Text("Beri tahu otomatis saat anime, film, atau tokusatsu baru rilis", fontSize = 12.sp, color = HimeEveMuted)
+                    }
+                    Switch(checked = newReleaseNotifEnabled, onCheckedChange = { wantEnable ->
+                        if (wantEnable && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(
+                                context,
+                                android.Manifest.permission.POST_NOTIFICATIONS
+                            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            newReleaseNotifEnabled = wantEnable
+                            com.himeeve.app.utils.NewReleaseNotificationManager.setEnabled(context, wantEnable)
+                        }
+                    })
                 }
             }
 

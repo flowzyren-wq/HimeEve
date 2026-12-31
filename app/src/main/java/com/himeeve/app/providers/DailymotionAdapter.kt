@@ -47,6 +47,23 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         return fetchQuery(q, category = cat.ifBlank { "film" }, minMinutes = minMin, page = page, limit = 10)
     }
 
+    suspend fun fetchRecentTokusatsu(forceRefresh: Boolean = false): List<Movie> = coroutineScope {
+        val afterSec = (System.currentTimeMillis() / 1000L) - (21L * 86_400L)
+        listOf("\"kamen rider\"", "\"ultraman\"", "\"super sentai\"", "\"garo\"").map { q ->
+            async {
+                fetchQuery(
+                    query = q,
+                    category = "tokusatsu",
+                    minMinutes = 12,
+                    page = 0,
+                    limit = 8,
+                    extraParams = "&sort=recent&created_after=$afterSec",
+                    strictTokusatsuTitle = true
+                )
+            }
+        }.awaitAll().flatten().distinctBy { it.id }
+    }
+
     suspend fun fetchTokusatsuCatalog(page: Int = 0): List<Movie> = coroutineScope {
         val queries = when (page) {
             0 -> listOf("kamen rider full episode", "ultraman full episode", "super sentai full episode")
@@ -56,7 +73,7 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
             else -> return@coroutineScope emptyList()
         }
         queries.map { q ->
-            async { fetchQuery(q, category = "tokusatsu", minMinutes = 12, page = 0, limit = 6) }
+            async { fetchQuery(q, category = "tokusatsu", minMinutes = 12, page = 0, limit = 6, strictTokusatsuTitle = true) }
         }.awaitAll().flatten().distinctBy { it.id }
     }
 
@@ -104,10 +121,12 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         category: String,
         minMinutes: Int,
         page: Int,
-        limit: Int
+        limit: Int,
+        extraParams: String = "",
+        strictTokusatsuTitle: Boolean = false
     ): List<Movie> = withContext(Dispatchers.IO) {
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString()).replace("+", "%20")
-        val url = "$API?search=$enc&longer_than=$minMinutes&flags=no_live&fields=id,title,duration,thumbnail_720_url&page=${page + 1}&limit=$limit"
+        val url = "$API?search=$enc&longer_than=$minMinutes&flags=no_live&fields=id,title,duration,thumbnail_720_url,created_time$extraParams&page=${page + 1}&limit=$limit"
         val raw = runCatching { executeRequest(url) }.getOrNull() ?: return@withContext emptyList()
         val arr = runCatching { JSONObject(raw).optJSONArray("list") }.getOrNull() ?: return@withContext emptyList()
 
@@ -117,8 +136,13 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
             val vid = v.optString("id", "").trim().ifBlank { continue }
             val title = v.optString("title", "").trim().ifBlank { continue }
             if (isNoisyTitle(title)) continue
+            if (strictTokusatsuTitle && !isTokusatsu(title)) continue
             val thumb = v.optString("thumbnail_720_url", "").trim()
             val durMin = v.optInt("duration", 0) / 60
+            val createdSec = v.optLong("created_time", 0L)
+            val createdMs = if (createdSec > 0L) createdSec * 1000L else 0L
+            val isoDate = com.himeeve.app.utils.ReleaseDateParser.formatIsoDate(createdMs)
+            val releaseYear = isoDate.take(4).toIntOrNull() ?: 0
             val numId = ID_MIN + (abs("dm:$vid".hashCode()) % 900_000)
             videoIdCache[numId] = vid
             val cat = if (isTokusatsu(title)) "tokusatsu" else category
@@ -135,13 +159,16 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
                         id = numId,
                         type = "movie",
                         title = title,
+                        year = releaseYear,
                         duration = if (durMin > 0) "$durMin min" else null,
                         image = thumb,
                         cover = thumb,
                         genres = listOf(genre),
                         status = "Dailymotion HLS",
                         hasPlayableStream = true,
-                        streamHealth = "active"
+                        streamHealth = "active",
+                        releaseDate = isoDate,
+                        releaseTimestampMs = createdMs
                     )
                 )
             )
@@ -200,7 +227,10 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
     private fun isNoisyTitle(text: String): Boolean {
         if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(text)) return true
         val t = text.lowercase()
-        return listOf("trailer", "teaser", "relaxing vibe").any { t.contains(it) }
+        return listOf(
+            "trailer", "teaser", "relaxing vibe", "ceo", "billionaire",
+            "alpha king", "ai drama", "lycan", "werewolf", "heiress"
+        ).any { t.contains(it) }
     }
 
     private fun isTokusatsu(text: String): Boolean {

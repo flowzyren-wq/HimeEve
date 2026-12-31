@@ -35,6 +35,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
     private val episodeIdCache = ConcurrentHashMap<Int, String>()
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
     private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
+    private val recentCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<Int, List<Movie>>(6, 12L * 60_000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
@@ -52,11 +53,15 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         }
     }
 
-    suspend fun fetchRecent(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+    suspend fun fetchRecent(page: Int = 0, forceRefresh: Boolean = false): List<Movie> = withContext(Dispatchers.IO) {
+        if (!forceRefresh) recentCache.get(page)?.let { return@withContext it }
         val p = page + 1
-        fetchAnimeList("$BASE/recent?page=$p").ifEmpty {
-            if (page == 0) fetchDirectSamehadakuHome() else emptyList()
-        }
+        val fromDirect = if (page <= 1) fetchDirectSamehadakuTerbaru(page) else emptyList()
+        val fromApi = fetchAnimeList("$BASE/recent?page=$p")
+        val combined = (fromDirect + fromApi).distinctBy { it.id }
+            .ifEmpty { if (page == 0) fetchDirectSamehadakuHome() else emptyList() }
+        if (combined.isNotEmpty()) recentCache.put(page, combined)
+        combined
     }
 
     suspend fun fetchMovies(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
@@ -436,6 +441,12 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     }
                 }
             }
+            val releasedRaw = obj.optString(
+                "releasedOn",
+                obj.optString("releaseDate", obj.optString("updatedAt", obj.optString("time", "")))
+            ).trim()
+            val parsedDate = com.himeeve.app.utils.ReleaseDateParser.parse(releasedRaw)
+            val parsedYear = parsedDate.isoDate.take(4).toIntOrNull() ?: 0
             val numericId = ID_MIN + (abs(animeId.hashCode()) % 490_000)
             animeIdCache[numericId] = animeId
             out.add(
@@ -444,6 +455,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     type = typeStr,
                     title = title,
                     description = "$title — Anime Subtitle Indonesia via Samehadaku.",
+                    year = parsedYear,
                     imdb = score,
                     rating = score,
                     image = poster,
@@ -452,7 +464,9 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     sources = emptyList(),
                     status = status,
                     hasPlayableStream = true,
-                    streamHealth = "active"
+                    streamHealth = "active",
+                    releaseDate = parsedDate.isoDate,
+                    releaseTimestampMs = parsedDate.timestampMs
                 )
             )
         }
@@ -470,6 +484,69 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             if (!res.isSuccessful) throw Exception("HTTP ${res.code} for $url")
             return res.body?.string().orEmpty()
         }
+    }
+
+    private fun fetchDirectSamehadakuTerbaru(page: Int = 0): List<Movie> = runCatching {
+        val suffix = if (page > 0) "page/${page + 1}/" else ""
+        val html = executeWebGet("https://v1.samehadaku.how/anime-terbaru/$suffix")
+        parseSamehadakuTerbaruListHtml(html)
+    }.getOrDefault(emptyList())
+
+    private fun parseSamehadakuTerbaruListHtml(html: String): List<Movie> {
+        val out = mutableListOf<Movie>()
+        val seen = HashSet<String>()
+        val nowMs = System.currentTimeMillis()
+        val liRegex = Regex("""<li[^>]*itemscope[^>]*>([\s\S]*?)</li>""", RegexOption.IGNORE_CASE)
+        val linkTitleRegex = Regex(
+            """<a[^>]+href=["'](https?://[^"']+/anime/([^/"']+)/?)["'][^>]*title=["']([^"']+)["']""",
+            RegexOption.IGNORE_CASE
+        )
+        val epRegex = Regex("""<b>Episode</b>\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+        val relRegex = Regex("""<b>Released on:</b>\s*([^<\n\r]+)""", RegexOption.IGNORE_CASE)
+        val imgRegex = Regex("""src=["']([^"']+wp-content/uploads/[^"']+)["']""", RegexOption.IGNORE_CASE)
+
+        for (m in liRegex.findAll(html)) {
+            val block = m.groupValues[1]
+            val lm = linkTitleRegex.find(block) ?: continue
+            val fullUrl = lm.groupValues[1].trim()
+            val slug = lm.groupValues[2].trim()
+            if (!seen.add(slug)) continue
+            val title = lm.groupValues[3].replace(Regex("\\s+"), " ").trim()
+            if (title.length < 2 || !com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(title)) continue
+
+            val epNum = epRegex.find(block)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+            val relRaw = relRegex.find(block)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+            val parsedDate = com.himeeve.app.utils.ReleaseDateParser.parse(relRaw, nowMs)
+            val poster = imgRegex.find(block)?.groupValues?.getOrNull(1).orEmpty().ifBlank {
+                com.himeeve.app.utils.PosterArtworkResolver.getCached(title, 0)?.posterUrl.orEmpty()
+            }
+            val numericId = ID_MIN + (abs("web:$slug".hashCode()) % 490_000)
+            animeIdCache[numericId] = "web:$fullUrl"
+            val genres = mutableListOf(Genre(101, "Anime"))
+            if (isTokusatsuTitle(title)) genres.add(Genre(102, "Tokusatsu"))
+            val parsedYear = parsedDate.isoDate.take(4).toIntOrNull() ?: 0
+            out.add(
+                Movie(
+                    id = numericId,
+                    type = "serie",
+                    title = title,
+                    description = "$title — Anime Subtitle Indonesia via Samehadaku.",
+                    year = parsedYear,
+                    image = poster,
+                    cover = poster,
+                    genres = genres,
+                    sources = listOf(Source(1, "Samehadaku HD", "mp4", fullUrl)),
+                    status = if (epNum.isNotBlank()) "Ongoing · Ep $epNum" else "Ongoing · Samehadaku",
+                    episodeCount = epNum.toIntOrNull() ?: 0,
+                    hasPlayableStream = true,
+                    streamHealth = "active",
+                    releaseDate = parsedDate.isoDate,
+                    releaseTimestampMs = parsedDate.timestampMs
+                )
+            )
+            if (out.size >= 16) break
+        }
+        return out
     }
 
     private fun fetchDirectSamehadakuHome(): List<Movie> = runCatching {

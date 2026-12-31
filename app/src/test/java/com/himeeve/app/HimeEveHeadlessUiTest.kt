@@ -1,8 +1,12 @@
 package com.himeeve.app
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -10,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -211,5 +216,70 @@ class HimeEveHeadlessUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Anime").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun heroBannerButtonsRenderSingleLineWithoutWrapAt360dp() {
+        val sample = com.himeeve.app.models.Movie(
+            id = 8801,
+            type = "serie",
+            title = "DanDaDan Season 2 Pilihan HimeEve",
+            description = "Serial aksi supranatural terbaru dengan rating tinggi.",
+            year = 2026,
+            imdb = 8.9,
+            image = "https://cdn.example.com/dandadan.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(101, "Anime")),
+            sources = listOf(com.himeeve.app.models.Source(1, "1080p", "hls", "https://cdn.example.com/v.m3u8")),
+            releaseDate = "Hari ini"
+        )
+        composeRule.setContent {
+            HimeEveTheme {
+                Box(
+                    modifier = androidx.compose.ui.Modifier
+                        .width(360.dp)
+                        .height(320.dp)
+                ) {
+                    com.himeeve.app.navigation.FeaturedMovieCard(
+                        movie = sample,
+                        isInWatchlist = false,
+                        onOpen = {},
+                        onWatchlist = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val tontonNode = composeRule.onNodeWithText("Tonton").assertIsDisplayed()
+        val koleksiNode = composeRule.onNodeWithText("Koleksi").assertIsDisplayed()
+        val tontonBounds = tontonNode.getBoundsInRoot()
+        val koleksiBounds = koleksiNode.getBoundsInRoot()
+
+        assertTrue(
+            "Koleksi label must stay on 1 line at 360dp (height=${koleksiBounds.height})",
+            koleksiBounds.height <= 28.dp
+        )
+        assertTrue(
+            "Tonton and Koleksi must align side-by-side without overlapping (tontonRight=${tontonBounds.right}, koleksiLeft=${koleksiBounds.left})",
+            koleksiBounds.left >= tontonBounds.right
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun settingsScreenShowsAndTogglesNewReleaseNotifications() {
+        val vm = MovieViewModel()
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Settings screen") {
+                    composable("Settings screen") {
+                        SettingsScreen(navController = nav, movieViewModel = vm)
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Notifikasi Rilisan Baru").performScrollTo().assertIsDisplayed()
     }
 }

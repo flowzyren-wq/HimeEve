@@ -1,2 +1,3 @@
 -keep class com.himeeve.app.downloads.PublicDownloadExportWorker { *; }
 -keep class com.himeeve.app.utils.EpisodeReleaseReminderWorker { *; }
+-keep class com.himeeve.app.utils.NewReleaseNotificationWorker { *; }

@@ -42,6 +42,16 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
+    private var warmDeepLinkIntent by mutableStateOf<Intent?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.data?.scheme == "himeeve") {
+            warmDeepLinkIntent = Intent(intent)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -59,6 +69,14 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
         }
+        com.himeeve.app.utils.NewReleaseNotificationManager.createChannel(this)
+        val notificationPermissionLauncher = registerForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                com.himeeve.app.utils.NewReleaseNotificationManager.schedulePeriodicCheck(applicationContext)
+            }
+        }
 
         setContent {
             val scope = rememberCoroutineScope()
@@ -69,6 +87,19 @@ class MainActivity : ComponentActivity() {
             var updateDownloadError by remember { mutableStateOf<String?>(null) }
 
             LaunchedEffect(Unit) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                    com.himeeve.app.utils.NewReleaseNotificationManager.isEnabled(applicationContext) &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        applicationContext,
+                        android.Manifest.permission.POST_NOTIFICATIONS
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    val prefs = getSharedPreferences("himeeve_perm_prompt_v1", MODE_PRIVATE)
+                    if (!prefs.getBoolean("notif_asked", false)) {
+                        prefs.edit().putBoolean("notif_asked", true).apply()
+                        notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching {
                         com.himeeve.app.network.HimeEveHttpClient.prewarmConnections()
@@ -189,7 +220,10 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    navigation(manifestSyncEpoch = manifestSyncEpoch)
+                    navigation(
+                        manifestSyncEpoch = manifestSyncEpoch,
+                        warmDeepLinkIntent = warmDeepLinkIntent
+                    )
                 }
             }
         }

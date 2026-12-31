@@ -41,6 +41,8 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
     private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
 
+    private val recentCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<Int, List<Movie>>(6, 12L * 60_000L)
+
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
     override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> {
@@ -50,17 +52,36 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         return fetchPopular(page)
     }
 
+    suspend fun fetchRecentReleases(forceRefresh: Boolean = false): List<Movie> = withContext(Dispatchers.IO) {
+        if (!forceRefresh) recentCache.get(0)?.let { return@withContext it }
+        val otakuDef = async {
+            runCatching {
+                parseOtakuList(executeRequestFast("$OTAKU_BASE/ongoing-anime?page=1"), isOngoingFeed = true).take(10)
+            }.getOrDefault(emptyList())
+        }
+        val ggDef = async {
+            runCatching { fetchAnimeGGLatestReleases().take(12) }.getOrDefault(emptyList())
+        }
+        val combined = (ggDef.await() + otakuDef.await()).distinctBy { it.id }
+        if (combined.isNotEmpty()) recentCache.put(0, combined)
+        combined
+    }
+
     suspend fun fetchPopular(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         val p = page + 1
         val otakuDef = async {
             runCatching {
-                val ongoingDef = async { parseOtakuList(executeRequestFast("$OTAKU_BASE/ongoing-anime?page=$p")).take(8) }
-                val completeDef = async { parseOtakuList(executeRequestFast("$OTAKU_BASE/complete-anime?page=$p")).take(8) }
+                val ongoingDef = async { parseOtakuList(executeRequestFast("$OTAKU_BASE/ongoing-anime?page=$p"), isOngoingFeed = true).take(8) }
+                val completeDef = async { parseOtakuList(executeRequestFast("$OTAKU_BASE/complete-anime?page=$p"), isOngoingFeed = false).take(8) }
                 ongoingDef.await() + completeDef.await()
             }.getOrDefault(emptyList())
         }
         val eggDef = async {
-            runCatching { fetchAnimeGGRecent(page).take(10) }.getOrDefault(emptyList())
+            if (page == 0) {
+                runCatching { fetchAnimeGGLatestReleases().take(10) }.getOrDefault(emptyList())
+            } else {
+                runCatching { fetchAnimeGGRecent(page).take(10) }.getOrDefault(emptyList())
+            }
         }
         (otakuDef.await() + eggDef.await()).distinctBy { it.id }
     }
@@ -158,11 +179,12 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         return slugs.distinct().take(3)
     }
 
-    private fun parseOtakuList(raw: String): List<Movie> = runCatching {
+    private fun parseOtakuList(raw: String, isOngoingFeed: Boolean = false): List<Movie> = runCatching {
         val root = JSONObject(raw)
         val data = root.optJSONObject("data") ?: return@runCatching emptyList()
         val arr = data.optJSONArray("animeList") ?: return@runCatching emptyList()
         val out = mutableListOf<Movie>()
+        val nowMs = System.currentTimeMillis()
         for (i in 0 until arr.length()) {
             val obj = arr.optJSONObject(i) ?: continue
             val title = obj.optString("title", "").trim().ifBlank { continue }
@@ -170,21 +192,101 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
             val poster = obj.optString("poster", "").trim()
             val numId = ID_MIN + (abs("aniraku:otaku:$animeId".hashCode()) % 450_000)
             slugCache[numId] = "otaku:$animeId"
+            val relRaw = obj.optString("latestReleaseDate", obj.optString("releaseDate", "")).trim()
+            val parsedRel = com.himeeve.app.utils.ReleaseDateParser.parse(relRaw, nowMs)
+            val ts = parsedRel.timestampMs.takeIf { it > 0L }
+                ?: if (isOngoingFeed) (nowMs - (i * 6L * 3_600_000L)) else 0L
+            val isoDate = if (parsedRel.isoDate.isNotBlank()) {
+                parsedRel.isoDate
+            } else if (ts > 0L) {
+                com.himeeve.app.utils.ReleaseDateParser.formatIsoDate(ts)
+            } else ""
+            val epLabel = obj.optString("episodes", "").trim()
+            val statusStr = obj.optString("status", if (isOngoingFeed) "Ongoing" else "Completed").let { s ->
+                if (isOngoingFeed && epLabel.isNotBlank()) "Ongoing · Ep $epLabel" else s
+            }
             out.add(
                 Movie(
                     id = numId,
                     type = if (title.contains("movie", ignoreCase = true)) "movie" else "serie",
                     title = title,
                     description = "Tersedia melalui Aniraku (Otakudesu Sub Indo).",
+                    year = isoDate.take(4).toIntOrNull() ?: 0,
                     image = poster,
                     cover = poster,
                     genres = inferGenres(title),
-                    status = obj.optString("status", "Aniraku Sub Indo"),
+                    status = statusStr,
+                    episodeCount = epLabel.toIntOrNull() ?: 0,
                     imdb = obj.optString("score", "").toDoubleOrNull() ?: 0.0,
                     hasPlayableStream = true,
-                    streamHealth = "active"
+                    streamHealth = "active",
+                    releaseDate = isoDate,
+                    releaseTimestampMs = ts
                 )
             )
+        }
+        out
+    }.getOrDefault(emptyList())
+
+    private fun fetchAnimeGGLatestReleases(): List<Movie> = runCatching {
+        val html = executeAnimeGGGet("$ANIMEGG_BASE/releases")
+        val seen = HashSet<String>()
+        val out = mutableListOf<Movie>()
+        val nowMs = System.currentTimeMillis()
+        val liRegex = Regex("""<li[^>]*class="[^"]*fea\s+release[^"]*"[^>]*>([\s\S]*?)</li>""", RegexOption.IGNORE_CASE)
+        val seriesRegex = Regex("""href="(/series/[^"]+)"[^>]*>([^<]+)</a>""", RegexOption.IGNORE_CASE)
+        val imgRegex = Regex("""<img[^>]+src="([^"]+)"[^>]*>""", RegexOption.IGNORE_CASE)
+        val epRegex = Regex("""<strong>([^<]+)</strong>""", RegexOption.IGNORE_CASE)
+        val descRegex = Regex("""class="desfea"[^>]*>([\s\S]*?)</div>""", RegexOption.IGNORE_CASE)
+
+        var idx = 0
+        for (m in liRegex.findAll(html)) {
+            val block = m.groupValues[1]
+            val sm = seriesRegex.find(block) ?: continue
+            val path = sm.groupValues[1].trim()
+            if (!seen.add(path)) continue
+            val title = sm.groupValues[2].replace(Regex("\\s+"), " ").trim()
+            if (title.length < 2 || !com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(title)) continue
+            val rawImg = imgRegex.find(block)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+            val poster = when {
+                rawImg.startsWith("http") -> rawImg
+                rawImg.startsWith("/") -> "$ANIMEGG_BASE$rawImg"
+                else -> ""
+            }
+            val epLabel = epRegex.find(block)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+            val epNum = Regex("""Episode\s+(\d+)""", RegexOption.IGNORE_CASE)
+                .find(epLabel)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+            val desc = descRegex.find(block)?.groupValues?.getOrNull(1)
+                ?.replace(Regex("<[^>]+>"), " ")
+                ?.replace(Regex("\\s+"), " ")
+                ?.trim()
+                ?.takeIf { it.length >= 10 }
+                ?: "Rilisan episode terbaru di AnimeGG (Direct HD MP4)."
+
+            val numId = ID_MIN + (abs("aniraku:gg:$path".hashCode()) % 450_000)
+            slugCache[numId] = "gg:$path"
+            // Chronological recent releases on /releases: space sequentially inside the last few hours
+            val ts = nowMs - (idx * 2L * 3_600_000L)
+            idx++
+            out.add(
+                Movie(
+                    id = numId,
+                    type = "serie",
+                    title = title,
+                    description = desc,
+                    year = com.himeeve.app.utils.ReleaseDateParser.formatIsoDate(ts).take(4).toIntOrNull() ?: 2026,
+                    image = poster,
+                    cover = poster,
+                    genres = inferGenres(title),
+                    status = if (epNum > 0) "Ongoing · Ep $epNum" else "Ongoing · Rilis Baru",
+                    episodeCount = epNum,
+                    hasPlayableStream = true,
+                    streamHealth = "active",
+                    releaseDate = com.himeeve.app.utils.ReleaseDateParser.formatIsoDate(ts),
+                    releaseTimestampMs = ts
+                )
+            )
+            if (out.size >= 16) break
         }
         out
     }.getOrDefault(emptyList())

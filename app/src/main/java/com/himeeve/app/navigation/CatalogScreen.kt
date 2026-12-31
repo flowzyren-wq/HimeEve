@@ -59,7 +59,9 @@ import androidx.navigation.NavController
 import com.himeeve.app.models.ContentType
 import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Movie
+import com.himeeve.app.models.effectiveReleaseTimestampMs
 import com.himeeve.app.models.isAllowedCatalogueItem
+import com.himeeve.app.models.isEligibleForRilisBaru
 import com.himeeve.app.models.isStrictNewRelease
 import com.himeeve.app.ui.components.HimeEvePoster
 import com.himeeve.app.ui.theme.HimeEveAccent
@@ -126,11 +128,18 @@ fun CatalogScreen(
 
     val filteredItems = remember(
         state.movies,
+        state.latestReleases,
         categoryKey,
         sortOption,
         brokenPosterKeys.size
     ) {
-        val base = state.movies
+        val nowMs = System.currentTimeMillis()
+        val pool = if (categoryKey.equals("new", ignoreCase = true)) {
+            state.latestReleases + state.movies
+        } else {
+            state.movies
+        }
+        val base = pool
             .filter {
                 it.isAllowedCatalogueItem() &&
                     (it.image.isNotBlank() || it.cover.isNotBlank()) &&
@@ -158,14 +167,13 @@ fun CatalogScreen(
                 val isToku = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) }
                 !isAnime && !isToku && (m.genres.any { it.id == 103 || it.title.equals("Film", true) } || m.type == "movie")
             }
-            "new" -> base.filter { it.isStrictNewRelease() }.ifEmpty { base }
+            "new" -> base.filter { it.isEligibleForRilisBaru(nowMs) }
             else -> base
         }
 
         when (sortOption) {
             CatalogSortOption.NEWEST -> catFiltered.sortedWith(
-                compareByDescending<Movie> { it.isStrictNewRelease() }
-                    .thenByDescending { it.releaseTimestampMs }
+                compareByDescending<Movie> { it.effectiveReleaseTimestampMs(nowMs) }
                     .thenByDescending { it.year }
             )
             CatalogSortOption.RATING -> catFiltered.sortedWith(

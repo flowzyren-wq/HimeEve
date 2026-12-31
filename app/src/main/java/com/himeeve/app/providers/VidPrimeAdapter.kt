@@ -277,6 +277,83 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
         }.getOrDefault(emptyList())
     }
 
+    suspend fun fetchLatestNowPlayingMovies(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val cacheKey = "now_playing:$page"
+        catalogCache[cacheKey]?.let { return@withContext it }
+        val nowMs = System.currentTimeMillis()
+        val cutoffMs = 92L * 24L * 60L * 60L * 1000L
+        val candidates = runCatching {
+            val json = tmdb("/movie/now_playing?language=id-ID&page=${page + 1}")
+            val results = json.optJSONArray("results") ?: return@runCatching emptyList()
+            buildList {
+                for (i in 0 until results.length()) {
+                    val obj = results.optJSONObject(i) ?: continue
+                    val m = toMovie(obj, "movie", Genre(103, "Film"))
+                    val age = nowMs - m.releaseTimestampMs
+                    if (m.releaseTimestampMs > 0L && m.year >= 2026 && age in -86_400_000L..cutoffMs) {
+                        add(m)
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+        val vetted = coroutineScope {
+            candidates.take(12).map { m ->
+                async {
+                    if (withTimeoutOrNull(3_200L) { isPlayable(m) } == true) {
+                        movieCache[m.id] = m
+                        m
+                    } else null
+                }
+            }.awaitAll().filterNotNull()
+        }
+        if (vetted.isNotEmpty()) catalogCache[cacheKey] = vetted
+        vetted
+    }
+
+    suspend fun fetchLatestOnTheAirSeries(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        val cacheKey = "on_the_air:$page"
+        catalogCache[cacheKey]?.let { return@withContext it }
+        val nowMs = System.currentTimeMillis()
+        val candidates = runCatching {
+            val json = tmdb("/tv/on_the_air?language=id-ID&page=${page + 1}")
+            val results = json.optJSONArray("results") ?: return@runCatching emptyList()
+            buildList {
+                for (i in 0 until results.length()) {
+                    val obj = results.optJSONObject(i) ?: continue
+                    val name = obj.optString("name", "")
+                    val orig = obj.optString("original_name", "")
+                    val gArr = obj.optJSONArray("genre_ids")
+                    val isAnim = (0 until (gArr?.length() ?: 0)).any { gArr?.optInt(it) == 16 }
+                    val isJp = obj.optString("original_language", "").equals("ja", true)
+                    val isToku = isTokusatsu(name) || isTokusatsu(orig)
+                    val badge = when {
+                        isToku -> Genre(102, "Tokusatsu")
+                        isAnim && isJp -> Genre(101, "Anime")
+                        else -> Genre(103, "Film")
+                    }
+                    val m = toMovie(obj, "tv", badge)
+                    // Keep only 2026+ releases from on_the_air (or live-action tokusatsu/anime)
+                    val age = nowMs - m.releaseTimestampMs
+                    if (m.year >= 2026 && m.releaseTimestampMs > 0L && age <= 92L * 86_400_000L) {
+                        add(m)
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+        val vetted = coroutineScope {
+            candidates.take(10).map { m ->
+                async {
+                    if (withTimeoutOrNull(3_200L) { isPlayable(m) } == true) {
+                        movieCache[m.id] = m
+                        m
+                    } else null
+                }
+            }.awaitAll().filterNotNull()
+        }
+        if (vetted.isNotEmpty()) catalogCache[cacheKey] = vetted
+        vetted
+    }
+
     private suspend fun tmdbFilm(page: Int): List<Movie> = withContext(Dispatchers.IO) {
         runCatching {
             val json = tmdb("/movie/popular?language=id-ID&page=${page + 1}")
@@ -366,9 +443,13 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
     private fun toMovie(obj: JSONObject, mediaType: String, badge: Genre? = null): Movie {
         val tmdbId = obj.optInt("id", 0)
         val title = obj.optString("title", "").ifBlank { obj.optString("name", "") }.trim()
-        val year = obj.optString("release_date", "")
+        val rawDateStr = obj.optString("release_date", "")
             .ifBlank { obj.optString("first_air_date", "") }
-            .take(4).toIntOrNull() ?: 0
+            .trim()
+        val parsedDate = com.himeeve.app.utils.ReleaseDateParser.parse(rawDateStr)
+        val year = parsedDate.isoDate.take(4).toIntOrNull()
+            ?: rawDateStr.take(4).toIntOrNull()
+            ?: 0
         val poster = obj.optString("poster_path", "")
             .takeIf { it.isNotBlank() }
             ?.let { "$IMG_BASE$it" }
@@ -405,7 +486,9 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
             sources = emptyList(),
             originalTitle = obj.optString("original_title", obj.optString("original_name", "")).trim(),
             hasPlayableStream = true,
-            streamHealth = "active"
+            streamHealth = "active",
+            releaseDate = parsedDate.isoDate,
+            releaseTimestampMs = parsedDate.timestampMs
         )
         return movie
     }

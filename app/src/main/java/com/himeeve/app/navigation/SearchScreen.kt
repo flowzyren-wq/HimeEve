@@ -206,7 +206,10 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                         else -> "Hasil (${filteredResults.size})"
                     },
                     style = MaterialTheme.typography.titleMedium,
-                    color = HimeEveInk
+                    color = HimeEveInk,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
                 Surface(
                     color = HimeEveSurface,

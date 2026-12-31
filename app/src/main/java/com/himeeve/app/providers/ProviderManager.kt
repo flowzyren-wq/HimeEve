@@ -120,6 +120,9 @@ object ProviderManager {
         registeredAdapters.any { it.ownsId(numericId) } ||
             OpenVideoRepository.isOpenVideoId(numericId)
 
+    fun providerNameForId(numericId: Int): String? =
+        registeredAdapters.firstOrNull { it.ownsId(numericId) }?.sourceType
+
     suspend fun resolveSources(numericId: Int): List<Source> {
         if (isMarkedUnavailable(numericId)) return emptyList()
         resolvedSourcesCache.get(numericId)?.takeIf { it.isNotEmpty() }?.let { return it }
