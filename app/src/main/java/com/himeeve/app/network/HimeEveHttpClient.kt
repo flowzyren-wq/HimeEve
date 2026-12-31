@@ -21,11 +21,11 @@ object HimeEveHttpClient {
     const val BROWSER_USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36"
 
-    private val sharedConnectionPool = ConnectionPool(20, 5, TimeUnit.MINUTES)
+    private val sharedConnectionPool = ConnectionPool(28, 5, TimeUnit.MINUTES)
 
     private val sharedDispatcher = Dispatcher().apply {
-        maxRequests = 64
-        maxRequestsPerHost = 12
+        maxRequests = 96
+        maxRequestsPerHost = 24
     }
 
     private val coreClient: OkHttpClient = OkHttpClient.Builder()
@@ -56,21 +56,11 @@ object HimeEveHttpClient {
         .callTimeout(5, TimeUnit.SECONDS)
         .build()
 
-    private val imageConnectionPool = ConnectionPool(24, 5, TimeUnit.MINUTES)
-
-    private val imageDispatcher = Dispatcher().apply {
-        maxRequests = 48
-        maxRequestsPerHost = 20
-    }
-
-    /** Image loader client with a dedicated high-concurrency pool so poster loading never waits behind catalog scrapers. */
-    val imageClient: OkHttpClient = OkHttpClient.Builder()
-        .connectionPool(imageConnectionPool)
-        .dispatcher(imageDispatcher)
+    /** Image loader client sharing the warm high-concurrency connection pool for Coil poster fetching. */
+    val imageClient: OkHttpClient = coreClient.newBuilder()
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .callTimeout(8, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
         .addInterceptor { chain ->
             val original = chain.request()
             val host = original.url.host.lowercase()
