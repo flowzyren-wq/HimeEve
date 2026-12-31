@@ -535,7 +535,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     image = poster,
                     cover = poster,
                     genres = genres,
-                    sources = listOf(Source(1, "Samehadaku HD", "mp4", fullUrl)),
+                    sources = emptyList(),
                     status = if (epNum.isNotBlank()) "Ongoing · Ep $epNum" else "Ongoing · Samehadaku",
                     episodeCount = epNum.toIntOrNull() ?: 0,
                     hasPlayableStream = true,
@@ -599,7 +599,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                     image = poster,
                     cover = poster,
                     genres = genres,
-                    sources = listOf(Source(1, "Samehadaku HD", "mp4", fullUrl)),
+                    sources = emptyList(),
                     status = "Samehadaku Sub Indo",
                     hasPlayableStream = true,
                     streamHealth = "active"

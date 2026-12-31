@@ -476,13 +476,6 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
         val resolvedPoster = meta.poster.ifBlank {
             PosterArtworkResolver.getCached(meta.title, meta.releaseYear)?.posterUrl.orEmpty()
         }
-        val baseUrl = activeBaseUrl
-        val pseudoSource = Source(
-            id = 1,
-            quality = "Oploverz HD",
-            type = "mp4",
-            url = "$baseUrl/series/${meta.slug}/episode/1/__data.json"
-        )
         return Movie(
             id = numId,
             type = "serie",
@@ -497,7 +490,7 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             genres = meta.genres,
             status = meta.status,
             episodeCount = meta.totalEpisodes,
-            sources = listOf(pseudoSource),
+            sources = emptyList(),
             hasPlayableStream = true,
             streamHealth = "active",
             releaseDate = meta.releaseDateStr,

@@ -100,8 +100,16 @@ object StreamingContentFilter {
     fun isValidStreamingMovie(movie: Movie): Boolean {
         if (!isValidStreamingEntry(movie.title, movie.description)) return false
         if (!movie.hasPlayableStream) return false
+        if (movie.streamHealth.equals("unavailable", ignoreCase = true) ||
+            movie.streamHealth.equals("dead", ignoreCase = true)
+        ) return false
         val urls = movie.sources.orEmpty().map { it.url.lowercase() }
         if (urls.any { u -> BLOCKED_HOST_TOKENS.any { u.contains(it) } }) return false
-        return movie.sources.orEmpty().any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+        if (movie.sources.orEmpty().any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }) {
+            return true
+        }
+        return movie.sources.isNullOrEmpty() &&
+            com.himeeve.app.providers.ProviderManager.ownsId(movie.id) &&
+            !com.himeeve.app.providers.ProviderManager.isMarkedUnavailable(movie.id)
     }
 }

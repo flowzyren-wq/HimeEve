@@ -380,15 +380,17 @@ class LiveStreamVerificationTest {
         for ((idx, item) in top10.withIndex()) {
             val providerName = ProviderManager.providerNameForId(item.id)
                 ?: item.status.substringBefore("·").trim().ifBlank { "MultiProvider" }
-            val resolvedSources = withTimeoutOrNull(12_000L) {
+            val resolvedSources = withTimeoutOrNull(14_000L) {
                 runCatching {
+                    val direct = item.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
                     when {
-                        item.sources.isNotEmpty() -> item.sources
+                        direct.isNotEmpty() -> direct
                         item.type == "serie" -> {
                             val seasons = SeasonsRepository().getSeasons(item.id)
                             val ep = seasons.flatMap { it.episodes }.firstOrNull()
                             when {
-                                ep != null && ep.sources.isNotEmpty() -> ep.sources
+                                ep != null && ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) } ->
+                                    ep.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
                                 ep != null && ProviderManager.ownsId(ep.id) -> ProviderManager.resolveSources(ep.id)
                                 ProviderManager.ownsId(item.id) -> ProviderManager.resolveSources(item.id)
                                 else -> emptyList()
@@ -398,12 +400,21 @@ class LiveStreamVerificationTest {
                         else -> emptyList()
                     }
                 }.getOrDefault(emptyList())
-            }.orEmpty()
+            }.orEmpty().filter {
+                SeasonsRepository.isDirectPlayableVideoUrl(it.url) || it.url.startsWith("https://", ignoreCase = true)
+            }
 
             var bestHttp = 0
             for (src in resolvedSources.take(3)) {
-                val (code, _, _) = probeStreamExoPlayerParity(src)
-                if (code in listOf(200, 206)) {
+                val (code, ct, _) = probeStreamExoPlayerParity(src)
+                val validMime = ct.contains("video", ignoreCase = true) ||
+                    ct.contains("mpegurl", ignoreCase = true) ||
+                    ct.contains("octet-stream", ignoreCase = true) ||
+                    ct.contains("mp4", ignoreCase = true) ||
+                    ct.contains("vnd.apple", ignoreCase = true) ||
+                    src.url.contains(".m3u8", ignoreCase = true) ||
+                    src.url.contains(".mp4", ignoreCase = true)
+                if (code in listOf(200, 206) && validMime) {
                     bestHttp = code
                     break
                 }
