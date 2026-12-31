@@ -218,10 +218,12 @@ fun LoginScreen(navController: NavHostController) {
                     modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable { navController.popBackStack() }
                 ) {
                     Text(
-                        "Lewati",
+                        "Masuk sebagai Tamu",
                         color = HimeEveMuted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                     )
                 }
@@ -668,16 +670,16 @@ fun LoginScreen(navController: NavHostController) {
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(25.dp),
-                        border = BorderStroke(1.dp, HimeEveLine),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, HimeEveAccent.copy(alpha = 0.30f)),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = HimeEveBackground.copy(alpha = 0.6f),
+                            containerColor = com.himeeve.app.ui.theme.HimeEveTonalPeach,
                             contentColor = HimeEveInk
                         )
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(22.dp)
+                                .size(24.dp)
                                 .clip(CircleShape)
                                 .background(Color.White),
                             contentAlignment = Alignment.Center
@@ -686,10 +688,12 @@ fun LoginScreen(navController: NavHostController) {
                         }
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            "Google",
+                            "Lanjutkan dengan Google",
                             color = HimeEveInk,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

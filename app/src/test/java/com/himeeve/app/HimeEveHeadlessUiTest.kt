@@ -195,7 +195,7 @@ class HimeEveHeadlessUiTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Nilai HimeEve ✎").assertIsDisplayed()
+        composeRule.onNodeWithText("★ 0,0 HimeEve ✎").assertIsDisplayed()
         composeRule.onNodeWithText("Tonton Sekarang").assertDoesNotExist()
         composeRule.onNodeWithText("Tonton Episode 1").assertDoesNotExist()
     }
@@ -392,25 +392,25 @@ class HimeEveHeadlessUiTest {
             }
         }
         composeRule.waitForIdle()
-        val ratingBounds = composeRule.onNodeWithText("Nilai HimeEve ✎").assertIsDisplayed().getBoundsInRoot()
+        val ratingBounds = composeRule.onNodeWithText("★ 0,0 HimeEve ✎").assertIsDisplayed().getBoundsInRoot()
         val metaChildren = composeRule.onNodeWithTag("details_meta_row").fetchSemanticsNode().children
-        assertTrue("Expected at least 2 metadata pills (Nilai HimeEve + MetaPillBadge)", metaChildren.size >= 2)
+        assertTrue("Expected at least 2 metadata pills (★ 0,0 HimeEve + MetaPillBadge)", metaChildren.size >= 2)
         val badgeRect = metaChildren[1].boundsInRoot
         val ratingCenterY = (ratingBounds.top.value + ratingBounds.bottom.value) / 2f
         val animeCenterY = (badgeRect.top + badgeRect.bottom) / 2f / composeRule.density.density
         assertTrue(
-            "Nilai HimeEve pill must align vertically with MetaPillBadge (ratingCenterY=$ratingCenterY, animeCenterY=$animeCenterY)",
+            "★ 0,0 HimeEve pill must align vertically with MetaPillBadge (ratingCenterY=$ratingCenterY, animeCenterY=$animeCenterY)",
             kotlin.math.abs(ratingCenterY - animeCenterY) <= 2.5f
         )
         val ratingH = ratingBounds.bottom.value - ratingBounds.top.value
         val animeH = (badgeRect.bottom - badgeRect.top) / composeRule.density.density
         assertTrue(
-            "Nilai HimeEve pill height must match MetaPillBadge height (ratingH=$ratingH, animeH=$animeH)",
+            "★ 0,0 HimeEve pill height must match MetaPillBadge height (ratingH=$ratingH, animeH=$animeH)",
             kotlin.math.abs(ratingH - animeH) <= 4f
         )
         assertTrue(
-            "Zero score ★ 0,0 HimeEve must never be rendered",
-            composeRule.onAllNodesWithText("★ 0,0 HimeEve ✎").fetchSemanticsNodes().isEmpty()
+            "Wide Tonton Sekarang button must be removed from DetailsScreen",
+            composeRule.onAllNodesWithText("Tonton Sekarang").fetchSemanticsNodes().isEmpty()
         )
         assertTrue(
             "Editorial backdrop badge ANIME must not overlap center player box controls",
@@ -553,7 +553,7 @@ class HimeEveHeadlessUiTest {
             }
         }
         composeRule.waitForIdle()
-        val ratingBounds = composeRule.onNodeWithText("Nilai HimeEve ✎").assertIsDisplayed().getBoundsInRoot()
+        val ratingBounds = composeRule.onNodeWithText("★ 0,0 HimeEve ✎").assertIsDisplayed().getBoundsInRoot()
         val sinopsisBounds = composeRule.onNodeWithText("Sinopsis").assertIsDisplayed().getBoundsInRoot()
         val metaChildren = composeRule.onNodeWithTag("details_meta_row").fetchSemanticsNode().children
         assertTrue("Expected at least 2 metadata pills (Nilai HimeEve + Genre)", metaChildren.size >= 2)
@@ -738,5 +738,26 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithText("Rekomendasi Serupa").assertIsDisplayed()
         composeRule.onNodeWithTag("details_lazy_column").performScrollToNode(hasText("Godzilla vs. Kong (2021)"))
         composeRule.onNodeWithText("Godzilla vs. Kong (2021)").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun profileScreenDoesNotDuplicateKoleksiSaya() {
+        val vm = MovieViewModel()
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Profile screen") {
+                    composable("Profile screen") {
+                        ProfileScreen(navController = nav, movieViewModel = vm)
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Koleksi Saya").assertDoesNotExist()
+        composeRule.onNodeWithText("Pengingat").assertIsDisplayed()
+        composeRule.onNodeWithText("Unduh").assertIsDisplayed()
+        composeRule.onNodeWithText("Pengaturan").assertIsDisplayed()
     }
 }

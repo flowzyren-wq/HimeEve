@@ -330,7 +330,7 @@ fun ProfileScreen(
             }
         }
 
-        // Section: Konten Saya (Pengingat, Koleksi Saya, Unduh)
+        // Section: Konten Saya (Pengingat, Unduh)
         ProfileSectionTitle("Konten Saya")
         ProfileGroupCard {
             ProfileMenuRow(
@@ -338,19 +338,6 @@ fun ProfileScreen(
                 title = "Pengingat",
                 subtitle = "Kelola notifikasi episode baru",
                 onClick = { navController.navigate("Reminders screen") }
-            )
-            HorizontalDivider(color = HimeEveLine.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp))
-            ProfileMenuRow(
-                icon = Icons.Rounded.Bookmark,
-                title = "Koleksi Saya",
-                subtitle = "Watchlist & daftar tontonan",
-                onClick = {
-                    navController.navigate("Watchlist screen") {
-                        popUpTo("Home screen") { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
             )
             HorizontalDivider(color = HimeEveLine.copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp))
             ProfileMenuRow(
@@ -673,7 +660,7 @@ private fun ProfileSectionTitle(title: String) {
 private fun ProfileGroupCard(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = HimeEveSurface,
         border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.7f))
     ) {

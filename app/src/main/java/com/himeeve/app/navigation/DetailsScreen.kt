@@ -815,12 +815,13 @@ fun DetailsScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     item(key = "himeeve_rating_pill") {
+                                        val haptic = LocalHapticFeedback.current
                                         val ratingLabel = if (ratingSummary.average > 0.0) {
                                             val formatted = com.himeeve.app.utils.HimeEveRatingManager
                                                 .formatIndonesianScore(ratingSummary.average)
                                             "★ $formatted HimeEve ✎"
                                         } else {
-                                            "Nilai HimeEve ✎"
+                                            "★ 0,0 HimeEve ✎"
                                         }
                                         Box(
                                             modifier = Modifier
@@ -829,6 +830,7 @@ fun DetailsScreen(
                                                 .background(HimeEveAccentSoft)
                                                 .border(1.dp, HimeEveAccent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
                                                 .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     ratingDraft = ratingSummary.userRating.takeIf { it > 0 } ?: 8
                                                     showRatingDialog = true
                                                 }

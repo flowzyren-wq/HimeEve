@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.Person
@@ -283,9 +284,10 @@ private fun FloatingBottomNavigation(
             .padding(top = 7.dp, bottom = 10.dp),
         contentAlignment = Alignment.Center
     ) {
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(25.dp),
+            shape = RoundedCornerShape(50),
             color = HimeEveSurface,
             contentColor = HimeEveInk,
             shadowElevation = 12.dp,
@@ -295,8 +297,8 @@ private fun FloatingBottomNavigation(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(68.dp)
-                    .padding(horizontal = 7.dp, vertical = 6.dp),
+                    .height(66.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -304,13 +306,26 @@ private fun FloatingBottomNavigation(
                     val selected = destination.route == selectedRoute
                     val indicatorColor by animateColorAsState(
                         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        animationSpec = com.himeeve.app.ui.components.himeEveBouncySpring(),
                         label = "navigation-indicator"
+                    )
+                    val tabScale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (selected) 1.05f else 1f,
+                        animationSpec = com.himeeve.app.ui.components.himeEveBouncySpring(),
+                        label = "navigation-scale"
                     )
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(19.dp))
-                            .clickable { onSelect(destination.route) }
+                            .graphicsLayer {
+                                scaleX = tabScale
+                                scaleY = tabScale
+                            }
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                onSelect(destination.route)
+                            }
                             .padding(vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center

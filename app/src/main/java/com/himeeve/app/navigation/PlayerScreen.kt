@@ -415,8 +415,14 @@ fun PlayerScreen(
     var subtitleBackgroundColor by remember(subtitlePrefs) {
         mutableIntStateOf(subtitlePrefs.getInt("background_color", DEFAULT_SUBTITLE_BACKGROUND_COLOR))
     }
-    var subtitleSizeSp by remember(subtitlePrefs) {
-        mutableFloatStateOf(subtitlePrefs.getFloat("size_sp", DEFAULT_SUBTITLE_SIZE_SP).coerceIn(16f, 36f))
+    val dsSettings = remember(context) {
+        runCatching { com.himeeve.app.utils.HimeEvePreferences.getSnapshotBlocking(context) }
+            .getOrDefault(com.himeeve.app.utils.HimeEveSettingsSnapshot())
+    }
+    var subtitleSizeSp by remember(subtitlePrefs, dsSettings) {
+        val fallbackSp = com.himeeve.app.utils.HimeEvePreferences.subtitleSizeSp(dsSettings.subtitleSize)
+        val saved = if (subtitlePrefs.contains("size_sp")) subtitlePrefs.getFloat("size_sp", fallbackSp) else fallbackSp
+        mutableFloatStateOf(saved.coerceIn(14f, 36f))
     }
     var subtitleFontName by remember(subtitlePrefs) {
         mutableStateOf(subtitlePrefs.getString("font_name", null))

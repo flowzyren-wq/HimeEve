@@ -28,5 +28,10 @@ val HimeEveAccent: Color
 val HimeEveAccentSoft: Color
     @Composable get() = MaterialTheme.colorScheme.primaryContainer
 
-val HimeEveRating = Color(0xFFF2B544)
-val HimeEveDark = Color(0xFF15171A)
+val HimeEveCrimson = Color(0xFFF02D2C)
+val HimeEveAmber = Color(0xFFFEB800)
+val HimeEveRating = HimeEveAmber
+val HimeEveCanvas = Color(0xFFF6F7F9)
+val HimeEveTonalPeach = Color(0xFFFFF6EE)
+val HimeEveTonalSlate = Color(0xFFF1F3F7)
+val HimeEveDark = Color(0xFF14161A)

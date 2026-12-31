@@ -1219,7 +1219,7 @@ internal fun FeaturedMovieCard(
                     Button(
                         onClick = onOpen,
                         colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                         modifier = Modifier.weight(1f).height(40.dp)
                     ) {
@@ -1233,7 +1233,7 @@ internal fun FeaturedMovieCard(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onWatchlist()
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(50),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.52f)),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = Color.Black.copy(alpha = 0.32f),
@@ -1750,7 +1750,7 @@ private fun Top10RankingSection(
                         text = "${index + 1}",
                         fontSize = 46.sp,
                         fontWeight = FontWeight.Black,
-                        color = if (index < 3) HimeEveAccent else HimeEveInk.copy(alpha = 0.24f),
+                        color = if (index < 3) com.himeeve.app.ui.theme.HimeEveAmber else HimeEveInk.copy(alpha = 0.24f),
                         lineHeight = 46.sp,
                         maxLines = 1,
                         softWrap = false,

@@ -35,7 +35,8 @@ object PipHelper {
                 .setAspectRatio(Rational(aspectWidth.coerceAtLeast(1), aspectHeight.coerceAtLeast(1)))
                 .apply {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        setAutoEnterEnabled(true)
+                        val autoPip = runCatching { HimeEvePreferences.getSnapshotBlocking(activity).autoPipEnabled }.getOrDefault(true)
+                        setAutoEnterEnabled(autoPip)
                     }
                 }
                 .build()
