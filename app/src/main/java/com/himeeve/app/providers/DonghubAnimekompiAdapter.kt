@@ -43,6 +43,7 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
     private val itemKeyCache = ConcurrentHashMap<Int, String>()
     private val epKeyCache = ConcurrentHashMap<Int, String>()
     private val sourcesCache = ConcurrentHashMap<Int, List<Source>>()
+    private val homeCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<Int, List<Movie>>(6, 10L * 60_000L)
     private val searchCache = com.himeeve.app.network.HimeEveHttpClient.TtlCache<String, List<Movie>>(24, 180_000L)
 
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
@@ -56,20 +57,23 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
 
     suspend fun fetchHome(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         if (page > 1) return@withContext emptyList()
+        homeCache.get(page)?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
         val dhDirectDef = async {
-            withTimeoutOrNull(4_500L) {
+            withTimeoutOrNull(6_000L) {
                 runCatching { fetchDonghiveDirectHome(page).take(6) }.getOrDefault(emptyList())
             }.orEmpty()
         }
         val akHomeDef = async {
             if (page == 0) {
-                withTimeoutOrNull(4_500L) {
+                withTimeoutOrNull(5_000L) {
                     runCatching { fetchAnimekompiHome().take(6) }.getOrDefault(emptyList())
                 }.orEmpty()
             } else emptyList()
         }
         val candidates = (dhDirectDef.await() + akHomeDef.await()).distinctBy { it.id }
-        filterPlayable(candidates)
+        val verified = filterPlayable(candidates)
+        if (verified.isNotEmpty()) homeCache.put(page, verified)
+        verified
     }
 
     override suspend fun search(config: ProviderConfig, query: String): List<Movie> = search(query)

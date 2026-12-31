@@ -32,16 +32,27 @@ open class BaseRepository {
         private val sankaLock = Any()
         @Volatile
         private var lastSankaDispatchMs = 0L
-        @Volatile
-        private var sankaForbiddenUntilMs = 0L
+        private val sankaForbiddenByPrefix = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+        private fun sankaPrefix(url: String): String {
+            val after = url.substringAfter("sankavollerei.web.id/", "")
+            val segs = after.split('/').filter { it.isNotBlank() }
+            return when {
+                segs.size >= 2 && segs[0] == "anime" -> segs[1].substringBefore('?').lowercase()
+                segs.isNotEmpty() -> segs[0].substringBefore('?').lowercase()
+                else -> "root"
+            }
+        }
     }
 
     private suspend fun <T> withHostPacing(url: String, block: suspend () -> T): T {
         val isSanka = url.contains("sankavollerei.web.id", ignoreCase = true)
         if (!isSanka) return block()
+        val prefix = sankaPrefix(url)
         val nowWall = System.currentTimeMillis()
-        if (sankaForbiddenUntilMs > nowWall) {
-            throw Exception("Sanka gateway temporarily bypassed after HTTP 403 cooldown")
+        val until = sankaForbiddenByPrefix[prefix] ?: 0L
+        if (until > nowWall) {
+            throw Exception("Sanka gateway ($prefix) temporarily bypassed after HTTP 403 cooldown")
         }
         SANKA_SEMAPHORE.acquire()
         try {
@@ -64,11 +75,12 @@ open class BaseRepository {
         requestBuilder: (String) -> Request = { Request.Builder().url(it).build() }
     ): String = withContext(Dispatchers.IO) {
         val isSanka = primaryUrl.contains("sankavollerei.web.id", ignoreCase = true)
+        val prefix = if (isSanka) sankaPrefix(primaryUrl) else ""
         withHostPacing(primaryUrl) {
             val request = requestBuilder(primaryUrl)
             fastClient.newCall(request).execute().use { response ->
                 if (response.code == 403 && isSanka) {
-                    sankaForbiddenUntilMs = System.currentTimeMillis() + 10L * 60_000L
+                    sankaForbiddenByPrefix[prefix] = System.currentTimeMillis() + 5L * 60_000L
                 }
                 if (response.code == 429) {
                     val retryAfterMs = (response.header("Retry-After")?.toLongOrNull()?.times(1000L) ?: 950L)
@@ -77,7 +89,7 @@ open class BaseRepository {
                     kotlinx.coroutines.delay(retryAfterMs)
                     fastClient.newCall(requestBuilder(primaryUrl)).execute().use { retryRes ->
                         if (retryRes.code == 403 && isSanka) {
-                            sankaForbiddenUntilMs = System.currentTimeMillis() + 10L * 60_000L
+                            sankaForbiddenByPrefix[prefix] = System.currentTimeMillis() + 5L * 60_000L
                         }
                         if (!retryRes.isSuccessful) {
                             throw Exception("HTTP ${retryRes.code} for $primaryUrl")
@@ -99,11 +111,12 @@ open class BaseRepository {
         requestBuilder: (String) -> Request = { Request.Builder().url(it).build() }
     ): String = withContext(Dispatchers.IO) {
         val isSanka = primaryUrl.contains("sankavollerei.web.id", ignoreCase = true)
+        val prefix = if (isSanka) sankaPrefix(primaryUrl) else ""
         withHostPacing(primaryUrl) {
             val request = requestBuilder(primaryUrl)
             client.newCall(request).execute().use { response ->
                 if (response.code == 403 && isSanka) {
-                    sankaForbiddenUntilMs = System.currentTimeMillis() + 10L * 60_000L
+                    sankaForbiddenByPrefix[prefix] = System.currentTimeMillis() + 5L * 60_000L
                 }
                 if (response.code == 429) {
                     val retryAfterMs = (response.header("Retry-After")?.toLongOrNull()?.times(1000L) ?: 950L)
@@ -112,7 +125,7 @@ open class BaseRepository {
                     kotlinx.coroutines.delay(retryAfterMs)
                     client.newCall(requestBuilder(primaryUrl)).execute().use { retryRes ->
                         if (retryRes.code == 403 && isSanka) {
-                            sankaForbiddenUntilMs = System.currentTimeMillis() + 10L * 60_000L
+                            sankaForbiddenByPrefix[prefix] = System.currentTimeMillis() + 5L * 60_000L
                         }
                         if (!retryRes.isSuccessful) {
                             throw Exception("HTTP ${retryRes.code} for $primaryUrl")
