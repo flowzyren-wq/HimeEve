@@ -239,7 +239,7 @@ class LiveStreamVerificationTest {
         val specs = listOf(
             ProviderSpec("BackendCatalogAdapter", "Anime/Film/Toku/Donghua", required = true) { BackendCatalogAdapter.fetchByCategory("all", 10) },
             ProviderSpec("OploverzAdapter", "Anime", required = true) { OploverzAdapter.fetchLatestAnime(0) },
-            ProviderSpec("SamehadakuAdapter", "Anime", required = true) { SamehadakuAdapter.search("Black Clover").ifEmpty { SamehadakuAdapter.fetchPopular(0) } },
+            ProviderSpec("SamehadakuAdapter", "Anime", required = true) { (SamehadakuAdapter.search("Black Clover") + SamehadakuAdapter.fetchPopular(0)).distinctBy { it.id } },
             ProviderSpec("DonghubAnimekompiAdapter (Anime)", "Anime", required = false) { DonghubAnimekompiAdapter.fetchAnimeHome(0) },
             ProviderSpec("DonghubAnimekompiAdapter (Donghua)", "Donghua", required = true) { DonghubAnimekompiAdapter.fetchDonghuaHome(0) },
             ProviderSpec("PlutoVodAdapter", "Film", required = true) { PlutoVodAdapter.fetchMovies(0) },
