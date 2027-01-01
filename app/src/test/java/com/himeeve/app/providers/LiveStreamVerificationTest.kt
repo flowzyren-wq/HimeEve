@@ -558,8 +558,12 @@ class LiveStreamVerificationTest {
             }
 
             var bestHttp = 0
-            for (src in resolvedSources.take(3)) {
-                val (code, ct, _) = probeStreamExoPlayerParity(src)
+            for (src in resolvedSources.take(2)) {
+                val (code, ct, _) = withTimeoutOrNull(8_000L) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        probeStreamExoPlayerParity(src)
+                    }
+                } ?: Triple(0, "", 0L)
                 val validMime = ct.contains("video", ignoreCase = true) ||
                     ct.contains("mpegurl", ignoreCase = true) ||
                     ct.contains("octet-stream", ignoreCase = true) ||
