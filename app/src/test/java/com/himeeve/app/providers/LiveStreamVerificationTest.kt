@@ -794,4 +794,158 @@ class LiveStreamVerificationTest {
         assertTrue(!com.himeeve.app.viewModel.MovieViewModel.matchesCategory(tokuSample, 101))
         assertTrue(!com.himeeve.app.viewModel.MovieViewModel.matchesCategory(tokuSample, 103))
     }
+
+    @Test
+    fun verifyEpisodeCompletenessOrderAndTitleMatchAudit() = runBlocking {
+        assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
+        HimeEveHttpClient.prewarmConnections()
+        ProviderManager.resetCircuitBreakers()
+
+        val seasonsRepo = SeasonsRepository()
+
+        fun extractEpNum(title: String): Double? =
+            Regex("""(?:episode|eps?\.?)\s*#?\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                .find(title)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                ?: Regex("""^\s*(\d+(?:\.\d+)?)\b""").find(title)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+
+        fun isAscendingAndUnique(eps: List<com.himeeve.app.models.Episode>): Boolean {
+            if (eps.isEmpty()) return false
+            if (eps.distinctBy { it.id }.size != eps.size) return false
+            var prev = -1.0
+            for (ep in eps) {
+                val n = extractEpNum(ep.title) ?: continue
+                if (n < prev) return false
+                prev = n
+            }
+            return true
+        }
+
+        fun probePosterHttp(url: String): Int {
+            if (url.isBlank()) return 0
+            val l = url.lowercase()
+            val ref = when {
+                l.contains("otakudesu") -> "https://otakudesu.cloud/"
+                l.contains("samehadaku") -> "https://samehadaku.casa/"
+                l.contains("oploverz") -> "https://oploverz.xin/"
+                l.contains("donghive") -> "https://donghive.vip/"
+                l.contains("vidcache") || l.contains("animegg") -> "https://www.animegg.org/"
+                else -> null
+            }
+            val req = Request.Builder().url(url).get()
+                .header("Range", "bytes=0-64")
+                .apply { if (ref != null) header("Referer", ref) }
+                .build()
+            val code = runCatching { HimeEveHttpClient.imageClient.newCall(req).execute().use { it.code } }.getOrDefault(0)
+            if (code in 200..299) return code
+            val plain = Request.Builder().url(url).get()
+                .apply { if (ref != null) header("Referer", ref) }
+                .build()
+            return runCatching { HimeEveHttpClient.imageClient.newCall(plain).execute().use { it.code } }.getOrDefault(0)
+        }
+
+        data class AuditSpec(
+            val provider: String,
+            val category: String,
+            val required: Boolean,
+            val minExpectedEps: Int,
+            val fetchFn: suspend () -> List<Movie>
+        )
+
+        val specs = listOf(
+            AuditSpec("OploverzAdapter", "Anime", required = true, minExpectedEps = 100) {
+                OploverzAdapter.search("One Piece").ifEmpty { OploverzAdapter.fetchLatestAnime(0) }
+            },
+            AuditSpec("SamehadakuAdapter", "Anime", required = true, minExpectedEps = 1) {
+                SamehadakuAdapter.fetchPopular(0).ifEmpty { SamehadakuAdapter.fetchRecent(0) }
+            },
+            AuditSpec("DonghubAnimekompiAdapter", "Donghua", required = true, minExpectedEps = 31) {
+                DonghubAnimekompiAdapter.search("Perfect World").ifEmpty { DonghubAnimekompiAdapter.fetchDonghuaHome(0) }
+            },
+            AuditSpec("AnirakuAdapter", "Anime", required = false, minExpectedEps = 1) {
+                AnirakuAdapter.fetchPopular(0)
+            },
+            AuditSpec("PlutoVodAdapter", "Film", required = true, minExpectedEps = 1) {
+                PlutoVodAdapter.fetchMovies(0)
+            },
+            AuditSpec("DailymotionAdapter", "Tokusatsu", required = true, minExpectedEps = 1) {
+                DailymotionAdapter.search("Kamen Rider")
+            },
+            AuditSpec("BackendCatalogAdapter", "Film", required = true, minExpectedEps = 1) {
+                BackendCatalogAdapter.fetchByCategory("film", 10)
+            }
+        )
+
+        val rows = mutableListOf<String>()
+        var requiredFailures = 0
+
+        for (spec in specs) {
+            val candidates = withTimeoutOrNull(14_000L) {
+                runCatching { spec.fetchFn() }.getOrDefault(emptyList())
+            }.orEmpty().filter { it.image.isNotBlank() }
+
+            if (candidates.isEmpty()) {
+                if (spec.required) requiredFailures++
+                rows += "${spec.provider} | ${spec.category} | - | 0 | TIDAK | 0 | ${if (spec.required) "FAIL" else "SKIP"}"
+                continue
+            }
+
+            var bestTitle = candidates.first().title
+            var bestEpCount = 1
+            var bestOrderValid = false
+            var bestStreamHttp = 0
+            var bestPassed = false
+
+            for (item in candidates.take(3)) {
+                val posterHttp = probePosterHttp(item.image.ifBlank { item.cover })
+                var epCount = 1
+                val orderAndTitleValid: Boolean
+                var streamHttp = 0
+
+                val sources = if (item.type == "serie") {
+                    val seasons = withTimeoutOrNull(15_000L) {
+                        runCatching { seasonsRepo.getSeasonsStrict(item.id, item.title) }.getOrDefault(emptyList())
+                    }.orEmpty()
+                    val eps = seasons.flatMap { it.episodes }
+                    epCount = eps.size
+                    orderAndTitleValid = epCount >= spec.minExpectedEps && isAscendingAndUnique(eps)
+                    val firstEp = eps.firstOrNull()
+                    firstEp?.sources?.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                        ?.ifEmpty { ProviderManager.resolveSources(firstEp.id, item.title) }
+                        ?: ProviderManager.resolveSources(item.id, item.title)
+                } else {
+                    val lowerTitle = item.title.lowercase()
+                    orderAndTitleValid = !lowerTitle.contains("trailer") && !lowerTitle.contains("teaser") && !lowerTitle.contains("promo")
+                    item.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                        .ifEmpty { ProviderManager.resolveSources(item.id, item.title) }
+                }
+
+                for (src in sources.take(3)) {
+                    val (code, _, _) = probeStreamExoPlayerParity(src)
+                    if (code in listOf(200, 206)) {
+                        streamHttp = code
+                        break
+                    }
+                }
+
+                val passed = (posterHttp in 200..299) && orderAndTitleValid && (streamHttp in listOf(200, 206))
+                if (passed || (streamHttp in listOf(200, 206) && bestStreamHttp == 0)) {
+                    bestTitle = item.title
+                    bestEpCount = epCount
+                    bestOrderValid = orderAndTitleValid
+                    bestStreamHttp = streamHttp
+                    bestPassed = passed
+                }
+                if (passed) break
+            }
+
+            if (!bestPassed && spec.required) requiredFailures++
+            val status = if (bestPassed) "PASS" else if (spec.required) "FAIL" else "WARN"
+            rows += "${spec.provider} | ${spec.category} | ${bestTitle.take(36)} | $bestEpCount | ${if (bestOrderValid) "YA" else "TIDAK"} | $bestStreamHttp | $status"
+        }
+
+        println("=== EPISODE COMPLETENESS, ORDER & STREAM AUDIT ===")
+        println("Provider | Kategori | Judul Uji | Jumlah Episode Terbaca | Urutan & Kesesuaian Valid? | Stream HTTP 200/206? | Status")
+        rows.forEach(::println)
+        assertTrue("Required providers failed episode completeness audit ($requiredFailures failures):\n${rows.joinToString("\n")}", requiredFailures == 0)
+    }
 }

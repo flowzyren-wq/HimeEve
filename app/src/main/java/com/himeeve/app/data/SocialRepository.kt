@@ -209,7 +209,7 @@ object SocialRepository {
                     mediaType = doc.getString("mediaType") ?: mediaType,
                     mediaId = (doc.getLong("mediaId") ?: mediaId.toLong()).toInt(),
                     authorUid = authorUid,
-                    authorName = doc.getString("authorName")?.ifBlank { "Member HimeEve" } ?: "Member HimeEve",
+                    authorName = doc.getString("authorName")?.ifBlank { "Pengguna HimeEve" } ?: "Pengguna HimeEve",
                     authorAvatar = doc.getString("authorAvatar").orEmpty(),
                     body = body,
                     parentId = doc.getString("parentId").orEmpty(),
@@ -436,8 +436,8 @@ object SocialRepository {
             val followerRef = db.collection(COL_USERS).document(targetUid)
                 .collection(SUB_FOLLOWERS).document(user.uid)
             val already = followingRef.get().await().exists()
-            val cleanTargetName = targetName.trim().ifBlank { "Member HimeEve" }.take(100)
-            val cleanMyName = user.displayName.trim().ifBlank { "Member HimeEve" }.take(100)
+            val cleanTargetName = targetName.trim().ifBlank { "Pengguna HimeEve" }.take(100)
+            val cleanMyName = user.displayName.trim().ifBlank { "Pengguna HimeEve" }.take(100)
             if (already) {
                 db.runBatch { batch ->
                     batch.delete(followingRef)

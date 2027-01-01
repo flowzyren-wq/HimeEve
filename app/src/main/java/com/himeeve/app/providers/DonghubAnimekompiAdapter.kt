@@ -237,20 +237,76 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
         if (key.startsWith("dh_ep:")) {
             val pageUrl = key.removePrefix("dh_ep:")
             return@withContext runCatching {
-                val html = executeDirectGet(pageUrl)
+                var html = executeDirectGet(pageUrl)
+                if (!html.contains("class=\"eplister\"", ignoreCase = true)) {
+                    val seriesUrl = Regex("""<div[^>]*class="[^"]*\b(?:nvsc|allc)\b[^"]*"[^>]*>\s*<a[^>]+href="(https://donghive\.vip/[^"?#]+/)"[^>]*>""", RegexOption.IGNORE_CASE)
+                        .find(html)?.groupValues?.getOrNull(1)
+                    if (!seriesUrl.isNullOrBlank()) {
+                        runCatching { executeDirectGet(seriesUrl) }.getOrNull()?.let { seriesHtml ->
+                            if (seriesHtml.contains("class=\"eplister\"", ignoreCase = true)) {
+                                html = seriesHtml
+                            }
+                        }
+                    }
+                }
                 val poster = Regex("""og:image"\s+content="([^"]+)"""", RegexOption.IGNORE_CASE)
                     .find(html)?.groupValues?.getOrNull(1).orEmpty()
-                val epLinks = Regex("""href="(https://donghive\.vip/[^"]*episode[^"]*)"[^>]*>""", RegexOption.IGNORE_CASE)
-                    .findAll(html).map { it.groupValues[1] }.distinct().take(30).toList()
-                val targetUrls = if (epLinks.isNotEmpty()) epLinks else listOf(pageUrl)
-                val rawEps = targetUrls.mapIndexed { idx, epUrl ->
-                    val epId = ID_MIN + 500_000 + (abs("dh_ep:$epUrl".hashCode()) % 450_000)
-                    epKeyCache[epId] = "dh_ep:$epUrl"
-                    Episode(id = epId, title = "Episode ${idx + 1}", image = poster, sources = emptyList())
+
+                val parsedEps = mutableListOf<Pair<Double, Episode>>()
+                val seenUrls = HashSet<String>()
+
+                val eplisterBlock = Regex("""<div[^>]*class="eplister"[^>]*>[\s\S]*?<ul>([\s\S]*?)</ul>""", RegexOption.IGNORE_CASE)
+                    .find(html)?.groupValues?.getOrNull(1).orEmpty()
+
+                if (eplisterBlock.isNotBlank()) {
+                    val liRegex = Regex("""<li[^>]*>([\s\S]*?)</li>""", RegexOption.IGNORE_CASE)
+                    for (li in liRegex.findAll(eplisterBlock)) {
+                        val block = li.groupValues[1]
+                        val epUrl = Regex("""href="(https://donghive\.vip/[^"]+)"""", RegexOption.IGNORE_CASE)
+                            .find(block)?.groupValues?.getOrNull(1)?.trim() ?: continue
+                        val normUrl = epUrl.trimEnd('/')
+                        if (!seenUrls.add(normUrl)) continue
+                        val numRaw = Regex("""<div[^>]*class="epl-num"[^>]*>([^<]+)</div>""", RegexOption.IGNORE_CASE)
+                            .find(block)?.groupValues?.getOrNull(1)?.trim()
+                            ?: Regex("""episode[-/](\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                                .find(epUrl)?.groupValues?.getOrNull(1)
+                            ?: ""
+                        val epNumVal = numRaw.toDoubleOrNull() ?: (parsedEps.size + 1).toDouble()
+                        val epLabel = if (numRaw.isNotBlank()) "Episode $numRaw" else "Episode ${parsedEps.size + 1}"
+                        val epId = ID_MIN + 500_000 + (abs("dh_ep:$normUrl".hashCode()) % 450_000)
+                        epKeyCache[epId] = "dh_ep:$epUrl"
+                        parsedEps.add(epNumVal to Episode(id = epId, title = epLabel, image = poster, sources = emptyList()))
+                    }
                 }
-                if (rawEps.isEmpty()) return@runCatching emptyList()
-                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
-                val updated = rawEps.mapIndexed { idx, ep ->
+
+                if (parsedEps.isEmpty()) {
+                    val slugPrefix = pageUrl.removePrefix("$DONGHIVE_BASE/").substringBefore("-episode-").trimEnd('/')
+                    val epLinks = Regex("""href="(https://donghive\.vip/[^"]*episode[^"]*)"[^>]*>""", RegexOption.IGNORE_CASE)
+                        .findAll(html).map { it.groupValues[1].trim() }
+                        .filter { url -> slugPrefix.length < 3 || url.contains(slugPrefix, ignoreCase = true) }
+                        .distinctBy { it.trimEnd('/') }
+                        .toList()
+                    val targetUrls = if (epLinks.isNotEmpty()) epLinks else listOf(pageUrl)
+                    for ((idx, epUrl) in targetUrls.withIndex()) {
+                        val normUrl = epUrl.trimEnd('/')
+                        if (!seenUrls.add(normUrl)) continue
+                        val numRaw = Regex("""episode[-/](\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                            .find(epUrl)?.groupValues?.getOrNull(1).orEmpty()
+                        val epNumVal = numRaw.toDoubleOrNull() ?: (idx + 1).toDouble()
+                        val epLabel = if (numRaw.isNotBlank()) "Episode $numRaw" else "Episode ${idx + 1}"
+                        val epId = ID_MIN + 500_000 + (abs("dh_ep:$normUrl".hashCode()) % 450_000)
+                        epKeyCache[epId] = "dh_ep:$epUrl"
+                        parsedEps.add(epNumVal to Episode(id = epId, title = epLabel, image = poster, sources = emptyList()))
+                    }
+                }
+
+                val sorted = parsedEps
+                    .distinctBy { it.second.id }
+                    .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+                    .map { it.second }
+                if (sorted.isEmpty()) return@runCatching emptyList()
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(sorted.first().id) }.orEmpty()
+                val updated = sorted.mapIndexed { idx, ep ->
                     if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
                 }
                 listOf(Season(1, "Episode (Donghub Sub Indo)", updated))
@@ -264,24 +320,34 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
                 val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
                 val poster = data.optString("image", data.optString("poster", "")).trim()
                 val eps = data.optJSONArray("episodes") ?: data.optJSONArray("episodeList") ?: JSONArray()
-                val rawEps = mutableListOf<Episode>()
+                val rawEps = mutableListOf<Pair<Double, Episode>>()
                 for (i in 0 until eps.length()) {
                     val e = eps.optJSONObject(i) ?: continue
                     val epSlug = e.optString("slug", "").trim().ifBlank { continue }
                     val epId = ID_MIN + 500_000 + (abs("ak:$epSlug".hashCode()) % 450_000)
                     epKeyCache[epId] = "ak_ep:$epSlug"
+                    val title = e.optString("title", "Episode ${i + 1}").trim()
+                    val sortKey = Regex("""(?:episode|eps?\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                        .find(title)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                        ?: Regex("""episode[-/](\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                            .find(epSlug)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                        ?: (eps.length() - i).toDouble()
                     rawEps.add(
-                        Episode(
+                        sortKey to Episode(
                             id = epId,
-                            title = e.optString("title", "Episode ${i + 1}").trim(),
+                            title = title,
                             image = poster,
                             sources = emptyList()
                         )
                     )
                 }
                 if (rawEps.isEmpty()) return@runCatching emptyList()
-                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
-                val updated = rawEps.mapIndexed { idx, ep ->
+                val sorted = rawEps
+                    .distinctBy { it.second.id }
+                    .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+                    .map { it.second }
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(sorted.first().id) }.orEmpty()
+                val updated = sorted.mapIndexed { idx, ep ->
                     if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
                 }
                 listOf(Season(1, "Episode (Animekompi Sub Indo)", updated))

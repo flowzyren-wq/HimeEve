@@ -1598,21 +1598,28 @@ fun PlayerScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (availableSources.size > 1) {
+                    if (availableSources.isNotEmpty()) {
                         Surface(
                             onClick = { showSettings = true },
                             shape = RoundedCornerShape(50),
-                            color = Color.Black.copy(alpha = 0.44f)
+                            color = Color.Black.copy(alpha = 0.56f),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, HimeEveAccent.copy(alpha = 0.65f))
                         ) {
-                            Text(
-                                text = activeSource?.quality?.ifBlank { "Server" } ?: "Server",
-                                color = HimeEveAccent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.Tune, contentDescription = "Pilih Kualitas", tint = HimeEveAccent, modifier = Modifier.size(14.dp))
+                                Text(
+                                    text = activeSource?.quality?.ifBlank { "HD" } ?: "HD",
+                                    color = HimeEveAccent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                     if (seriesEpisodes.isNotEmpty()) {

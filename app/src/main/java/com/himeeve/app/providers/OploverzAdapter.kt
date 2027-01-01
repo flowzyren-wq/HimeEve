@@ -221,7 +221,7 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
                 ?: serObj.optJSONArray("episodes")
                 ?: return@runCatching emptyList()
 
-            val rawEps = mutableListOf<Episode>()
+            val rawEps = mutableListOf<Pair<Double, Episode>>()
             for (i in 0 until epsArr.length()) {
                 val epObj = epsArr.optJSONObject(i) ?: continue
                 val epNumStr = epObj.opt("episodeNumber")?.toString()?.trim()?.ifBlank { null }
@@ -230,17 +230,26 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
                     .ifBlank { "Episode $epNumStr" }
                 val epNumId = ID_MIN + 500_000 + (abs("opl_ep:$slug:$epNumStr".hashCode()) % 450_000)
                 episodeRefMap[epNumId] = EpRef(slug, epNumStr, epTitle)
-                rawEps += Episode(
+                val sortKey = epNumStr.toDoubleOrNull()
+                    ?: Regex("""(?:episode|eps?\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                        .find(epTitle)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                    ?: (i + 1).toDouble()
+                rawEps += sortKey to Episode(
                     id = epNumId,
-                    title = epTitle,
+                    title = if (epTitle.startsWith("Episode", ignoreCase = true) || epTitle.startsWith("Ep", ignoreCase = true)) {
+                        epTitle
+                    } else {
+                        "Episode $epNumStr · $epTitle"
+                    },
                     image = poster,
                     sources = emptyList()
                 )
             }
             if (rawEps.isEmpty()) return@runCatching emptyList()
-            val sorted = rawEps.sortedBy {
-                it.title.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 9999.0
-            }
+            val sorted = rawEps
+                .distinctBy { it.second.id }
+                .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+                .map { it.second }
             val firstResolved = withTimeoutOrNull(7_500L) { resolveEpisode(sorted.first().id) }.orEmpty()
             val lastResolved = if (firstResolved.isEmpty() && sorted.size > 1) {
                 withTimeoutOrNull(7_500L) { resolveEpisode(sorted.last().id) }.orEmpty()

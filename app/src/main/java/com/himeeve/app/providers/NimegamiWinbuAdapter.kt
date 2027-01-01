@@ -252,7 +252,7 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                 val root = JSONObject(raw)
                 val poster = root.optJSONObject("detail")?.optString("poster", "").orEmpty()
                 val sbe = root.optJSONObject("streams_by_episode") ?: return@runCatching emptyList()
-                val rawEps = mutableListOf<Episode>()
+                val rawEps = mutableListOf<Pair<Double, Episode>>()
                 val keys = sbe.keys()
                 while (keys.hasNext()) {
                     val label = keys.next()
@@ -287,11 +287,19 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                     if (!targetUrl.startsWith("http")) continue
                     val epNum = ID_MIN + 500_000 + (abs("ng_ep:$slug:$label".hashCode()) % 450_000)
                     epKeyCache[epNum] = "ng_url:$targetUrl"
-                    rawEps.add(Episode(id = epNum, title = label, image = poster, sources = emptyList()))
+                    val sortKey = Regex("""(?:episode|eps?\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                        .find(label)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                        ?: Regex("""\b(\d+(?:\.\d+)?)\b""").find(label)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                        ?: Double.MAX_VALUE
+                    rawEps.add(sortKey to Episode(id = epNum, title = label, image = poster, sources = emptyList()))
                 }
                 if (rawEps.isEmpty()) return@runCatching emptyList()
-                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
-                val updated = rawEps.mapIndexed { idx, ep ->
+                val sorted = rawEps
+                    .distinctBy { it.second.id }
+                    .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+                    .map { it.second }
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(sorted.first().id) }.orEmpty()
+                val updated = sorted.mapIndexed { idx, ep ->
                     if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
                 }
                 listOf(Season(1, "Episodes (Nimegami)", updated))
@@ -305,17 +313,25 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                 val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
                 val poster = data.optString("image", "")
                 val epArr = data.optJSONArray("episodes") ?: return@runCatching emptyList()
-                val rawEps = mutableListOf<Episode>()
+                val rawEps = mutableListOf<Pair<Double, Episode>>()
                 for (i in epArr.length() - 1 downTo 0) {
                     val ep = epArr.optJSONObject(i) ?: continue
                     val eid = ep.optString("id", ep.optString("slug", "")).trim().ifBlank { continue }
                     val epNum = ID_MIN + 500_000 + (abs("wb_ep:$eid".hashCode()) % 450_000)
                     epKeyCache[epNum] = "wb_ep:$eid"
-                    rawEps.add(Episode(id = epNum, title = ep.optString("title", "Episode ${rawEps.size + 1}"), image = poster, sources = emptyList()))
+                    val title = ep.optString("title", "Episode ${rawEps.size + 1}").trim()
+                    val sortKey = Regex("""(?:episode|eps?\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                        .find(title)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                        ?: (rawEps.size + 1).toDouble()
+                    rawEps.add(sortKey to Episode(id = epNum, title = title, image = poster, sources = emptyList()))
                 }
                 if (rawEps.isEmpty()) return@runCatching emptyList()
-                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
-                val updated = rawEps.mapIndexed { idx, ep ->
+                val sorted = rawEps
+                    .distinctBy { it.second.id }
+                    .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+                    .map { it.second }
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(sorted.first().id) }.orEmpty()
+                val updated = sorted.mapIndexed { idx, ep ->
                     if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
                 }
                 listOf(Season(1, "Episodes (Winbu)", updated))

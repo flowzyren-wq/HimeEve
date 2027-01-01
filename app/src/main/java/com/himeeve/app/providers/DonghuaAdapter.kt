@@ -138,24 +138,34 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
             val root = JSONObject(raw)
             val poster = root.optString("poster", "").trim()
             val epArr = root.optJSONArray("episodes_list") ?: return@runCatching emptyList()
-            val rawEps = mutableListOf<Episode>()
+            val rawEps = mutableListOf<Pair<Double, Episode>>()
             for (i in epArr.length() - 1 downTo 0) {
                 val ep = epArr.optJSONObject(i) ?: continue
                 val epSlug = ep.optString("slug", "").trim().trimStart('/').ifBlank { continue }
                 val epNum = ID_MIN + 500_000 + (abs("donghua:$epSlug".hashCode()) % 450_000)
                 epSlugCache[epNum] = epSlug
+                val title = ep.optString("episode", "Episode ${rawEps.size + 1}").trim()
+                val sortKey = Regex("""(?:episode|eps?\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                    .find(title)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                    ?: Regex("""episode[-/](\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                        .find(epSlug)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                    ?: (rawEps.size + 1).toDouble()
                 rawEps.add(
-                    Episode(
+                    sortKey to Episode(
                         id = epNum,
-                        title = ep.optString("episode", "Episode ${rawEps.size + 1}").trim(),
+                        title = title,
                         image = poster,
                         sources = emptyList()
                     )
                 )
             }
             if (rawEps.isEmpty()) return@runCatching emptyList()
-            val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
-            val updated = rawEps.mapIndexed { idx, ep ->
+            val sorted = rawEps
+                .distinctBy { it.second.id }
+                .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+                .map { it.second }
+            val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(sorted.first().id) }.orEmpty()
+            val updated = sorted.mapIndexed { idx, ep ->
                 if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
             }
             listOf(Season(1, "Episodes (Donghua)", updated))

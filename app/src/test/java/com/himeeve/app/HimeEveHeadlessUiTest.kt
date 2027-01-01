@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -219,7 +221,7 @@ class HimeEveHeadlessUiTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Anime").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Anime").onFirst().assertIsDisplayed()
     }
 
     @Test
@@ -767,6 +769,9 @@ class HimeEveHeadlessUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Koleksi Saya").assertDoesNotExist()
+        composeRule.onNodeWithText("Member HimeEve").assertDoesNotExist()
+        composeRule.onNodeWithText("Admin").assertDoesNotExist()
+        composeRule.onNodeWithText("0 Judul Ditonton • 0 Koleksi").assertIsDisplayed()
         composeRule.onNodeWithText("Masuk / Daftar").assertIsDisplayed()
         composeRule.onNodeWithText("Ditonton").assertIsDisplayed()
         composeRule.onNodeWithText("Koleksi").assertIsDisplayed()
@@ -777,6 +782,70 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithText("Bersihkan Cache").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Pengaturan Aplikasi").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Pengingat Episode").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun profileScreenEditProfileSavesNameBioAndPresetAvatarToDataStore() {
+        val vm = MovieViewModel()
+        val appContext = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        composeRule.setContent {
+            HimeEveTheme {
+                val nav = rememberNavController()
+                NavHost(navController = nav, startDestination = "Profile screen") {
+                    composable("Profile screen") {
+                        ProfileScreen(navController = nav, movieViewModel = vm)
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Open Edit Profile ModalBottomSheet by tapping the avatar
+        composeRule.onNodeWithTag("profile_avatar_button").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Edit Profil").assertIsDisplayed()
+        composeRule.onNodeWithText("Pilih dari Galeri").assertIsDisplayed()
+        composeRule.onNodeWithText("Avatar Karakter").assertIsDisplayed()
+
+        // Select built-in preset avatar, update display name and bio, then save
+        composeRule.onNodeWithTag("preset_avatar_kitsune")
+            .performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.onNodeWithTag("edit_profile_name_input").performScrollTo().performTextReplacement("Sakura Chan")
+        composeRule.onNodeWithTag("edit_profile_bio_input").performScrollTo().performTextReplacement("Pecinta anime fantasy & mecha")
+        composeRule.onNodeWithTag("edit_profile_save_button")
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitUntil(timeoutMillis = 8_000L) {
+            Thread.sleep(50)
+            composeRule.onAllNodesWithText("Edit Profil").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Sakura Chan").assertIsDisplayed()
+        composeRule.onNodeWithText("Pecinta anime fantasy & mecha").assertIsDisplayed()
+
+        val snapshot = com.himeeve.app.utils.HimeEvePreferences.getSnapshotBlocking(appContext)
+        assertEquals("Sakura Chan", snapshot.profileDisplayName)
+        assertEquals("Pecinta anime fantasy & mecha", snapshot.profileBio)
+        assertEquals("preset", snapshot.profileAvatarType)
+        assertEquals("kitsune", snapshot.profileAvatarValue)
+    }
+
+    @Test
+    fun profileAvatarStorageCopiesUriToPermanentFile() = kotlinx.coroutines.runBlocking {
+        val appContext = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val sourceFile = java.io.File(appContext.cacheDir, "picked_sample.jpg").apply {
+            writeBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4))
+        }
+        val uri = android.net.Uri.fromFile(sourceFile)
+        val result = com.himeeve.app.utils.ProfileAvatarStorage.saveAvatarFromUri(appContext, uri)
+        assertTrue("Expected saveAvatarFromUri to succeed", result.isSuccess)
+        val savedFile = com.himeeve.app.utils.ProfileAvatarStorage.getAvatarFile(appContext)
+        assertTrue("Permanent avatar file must exist", savedFile.exists())
+        assertTrue("Permanent avatar path must end with avatars/profile_avatar.jpg", savedFile.absolutePath.endsWith("avatars/profile_avatar.jpg"))
+        assertEquals(8L, savedFile.length())
     }
 
     @Test

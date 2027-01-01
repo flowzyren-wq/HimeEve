@@ -621,31 +621,19 @@ private fun SearchPosterCard(
                     showFallbackArtwork = false,
                     onPermanentFailure = onPosterFailed
                 )
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-                    shape = RoundedCornerShape(7.dp),
-                    color = HimeEveAccent
-                ) {
-                    Text(
-                        "SIAP TONTON",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                    )
-                }
-                IconButton(
-                    onClick = onWatchlist,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(36.dp)
-                        .clip(CircleShape).background(Color.Black.copy(alpha = 0.48f))
-                ) {
-                    Icon(
-                        if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        contentDescription = if (isInWatchlist) "Remove from Watchlist" else "Add to Watchlist",
-                        tint = if (isInWatchlist) HimeEveAccent else Color.White,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
+                com.himeeve.app.ui.components.HimeEveRichPosterOverlay(
+                    title = poster.title,
+                    type = poster.type,
+                    rating = poster.imdb,
+                    year = poster.year,
+                    status = poster.status,
+                    episodeCount = poster.episodeCount,
+                    category = poster.genres.firstOrNull()?.title.orEmpty(),
+                    isNewRelease = false,
+                    hasPlayableStream = poster.hasPlayableStream,
+                    isInWatchlist = isInWatchlist,
+                    onWatchlistToggle = onWatchlist
+                )
             }
         }
         Text(

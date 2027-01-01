@@ -22,7 +22,11 @@ data class HimeEveSettingsSnapshot(
     val autoPipEnabled: Boolean = true,
     val subtitleSize: String = "Sedang",
     val downloadWifiOnly: Boolean = false,
-    val newReleaseNotifEnabled: Boolean = true
+    val newReleaseNotifEnabled: Boolean = true,
+    val profileDisplayName: String = "",
+    val profileBio: String = "",
+    val profileAvatarType: String = "none",
+    val profileAvatarValue: String = ""
 )
 
 /**
@@ -36,6 +40,10 @@ object HimeEvePreferences {
     val KEY_SUBTITLE_SIZE = stringPreferencesKey("subtitle_size")
     val KEY_DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
     val KEY_NEW_RELEASE_NOTIF = booleanPreferencesKey("new_release_notif_enabled")
+    val KEY_PROFILE_DISPLAY_NAME = stringPreferencesKey("profile_display_name")
+    val KEY_PROFILE_BIO = stringPreferencesKey("profile_bio")
+    val KEY_PROFILE_AVATAR_TYPE = stringPreferencesKey("profile_avatar_type")
+    val KEY_PROFILE_AVATAR_VALUE = stringPreferencesKey("profile_avatar_value")
 
     val QUALITY_OPTIONS = listOf("Otomatis", "1080p", "720p", "480p")
     val SUBTITLE_SIZE_OPTIONS = listOf("Kecil", "Sedang", "Besar")
@@ -48,7 +56,11 @@ object HimeEvePreferences {
                 autoPipEnabled = prefs[KEY_AUTO_PIP] ?: true,
                 subtitleSize = prefs[KEY_SUBTITLE_SIZE] ?: "Sedang",
                 downloadWifiOnly = prefs[KEY_DOWNLOAD_WIFI_ONLY] ?: false,
-                newReleaseNotifEnabled = prefs[KEY_NEW_RELEASE_NOTIF] ?: NewReleaseNotificationManager.isEnabled(context)
+                newReleaseNotifEnabled = prefs[KEY_NEW_RELEASE_NOTIF] ?: NewReleaseNotificationManager.isEnabled(context),
+                profileDisplayName = prefs[KEY_PROFILE_DISPLAY_NAME] ?: "",
+                profileBio = prefs[KEY_PROFILE_BIO] ?: "",
+                profileAvatarType = prefs[KEY_PROFILE_AVATAR_TYPE] ?: "none",
+                profileAvatarValue = prefs[KEY_PROFILE_AVATAR_VALUE] ?: ""
             )
         }
     }
@@ -82,6 +94,25 @@ object HimeEvePreferences {
     suspend fun setNewReleaseNotifEnabled(context: Context, enabled: Boolean) {
         NewReleaseNotificationManager.setEnabled(context, enabled)
         context.applicationContext.himeEveDataStore.edit { it[KEY_NEW_RELEASE_NOTIF] = enabled }
+    }
+
+    suspend fun setProfileInfo(
+        context: Context,
+        displayName: String,
+        bio: String,
+        avatarType: String,
+        avatarValue: String
+    ) {
+        val normalizedType = when (avatarType) {
+            "preset", "file", "none" -> avatarType
+            else -> "none"
+        }
+        context.applicationContext.himeEveDataStore.edit { prefs ->
+            prefs[KEY_PROFILE_DISPLAY_NAME] = displayName.trim().take(40)
+            prefs[KEY_PROFILE_BIO] = bio.trim().take(120)
+            prefs[KEY_PROFILE_AVATAR_TYPE] = normalizedType
+            prefs[KEY_PROFILE_AVATAR_VALUE] = avatarValue
+        }
     }
 
     fun subtitleSizeSp(sizeLabel: String): Float = when (sizeLabel) {

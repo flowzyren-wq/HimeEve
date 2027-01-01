@@ -98,6 +98,7 @@ import com.himeeve.app.utils.StreamingContentFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -357,6 +358,9 @@ fun DetailsScreen(
     val primaryPlayTitle = if (isSeries) firstPlayableEpisode?.title ?: currentMovie.title else currentMovie.title
 
     // UI states
+    val profilePrefs by com.himeeve.app.utils.HimeEvePreferences
+        .observeSettings(context)
+        .collectAsState(initial = com.himeeve.app.utils.HimeEveSettingsSnapshot())
     var selectedTab by rememberSaveable(id, type, "loklok-detail-tab") { mutableIntStateOf(0) } // 0 = Video, 1 = Komentar
     var selectedSeasonIndex by remember(state.seasons, primaryEpisodeLocation?.seasonIndex) {
         mutableIntStateOf((primaryEpisodeLocation?.seasonIndex ?: 0).coerceIn(0, (state.seasons.size - 1).coerceAtLeast(0)))
@@ -932,6 +936,90 @@ fun DetailsScreen(
                             }
                         }
 
+                        // Rich info chips (Ongoing/Tamat, X Ep, year, HD)
+                        val lowerStatus = currentMovie.status.lowercase()
+                        val epTotal = state.seasons.sumOf { it.episodes.size }.takeIf { it > 0 } ?: currentMovie.episodeCount
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val statusChipText = when {
+                                lowerStatus.contains("ongoing") -> "Ongoing"
+                                lowerStatus.contains("tamat") || lowerStatus.contains("completed") || lowerStatus.contains("selesai") -> "Tamat"
+                                isSeries -> "Serial"
+                                else -> "Film"
+                            }
+                            val statusChipColor = when (statusChipText) {
+                                "Ongoing" -> HimeEveAccent
+                                "Tamat" -> Color(0xFF10B981)
+                                else -> HimeEveInk
+                            }
+                            Surface(
+                                color = statusChipColor.copy(alpha = 0.11f),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(0.5.dp, statusChipColor.copy(alpha = 0.30f))
+                            ) {
+                                Text(
+                                    text = statusChipText,
+                                    color = statusChipColor,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (isSeries && epTotal > 0) {
+                                Surface(
+                                    color = HimeEveSurfaceSoft,
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(0.5.dp, HimeEveLine)
+                                ) {
+                                    Text(
+                                        text = "$epTotal Ep",
+                                        color = HimeEveInk,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            if (currentMovie.year > 0) {
+                                Surface(
+                                    color = HimeEveSurfaceSoft,
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(0.5.dp, HimeEveLine)
+                                ) {
+                                    Text(
+                                        text = currentMovie.year.toString(),
+                                        color = HimeEveMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = Color(0xFF13161E),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "HD",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
                         // Creator / Source + Laporkan
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1289,6 +1377,9 @@ fun DetailsScreen(
                             CommentRowCard(
                                 comment = comment,
                                 isOwn = currentUid != null && comment.authorUid == currentUid,
+                                ownAvatarType = profilePrefs.profileAvatarType,
+                                ownAvatarValue = profilePrefs.profileAvatarValue,
+                                ownDisplayName = profilePrefs.profileDisplayName,
                                 onLike = {
                                     scope.launch {
                                         SocialRepository.toggleCommentLike(context, comment).onSuccess { updated ->
@@ -2036,12 +2127,16 @@ private fun CommentComposerCard(
 private fun CommentRowCard(
     comment: CommentItem,
     isOwn: Boolean,
+    ownAvatarType: String = "none",
+    ownAvatarValue: String = "",
+    ownDisplayName: String = "",
     onLike: () -> Unit,
     onReply: () -> Unit,
     onFollowAuthor: () -> Unit,
     onDelete: () -> Unit,
     onReport: () -> Unit
 ) {
+    val shownName = if (isOwn && ownDisplayName.isNotBlank()) ownDisplayName else comment.authorName
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
         shape = RoundedCornerShape(14.dp),
@@ -2050,11 +2145,16 @@ private fun CommentRowCard(
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(30.dp).clip(CircleShape).background(HimeEveAccent), contentAlignment = Alignment.Center) {
-                    Text(comment.authorName.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
+                com.himeeve.app.ui.components.HimeEveUserAvatar(
+                    displayName = shownName,
+                    avatarType = if (isOwn) ownAvatarType else "none",
+                    avatarValue = if (isOwn) ownAvatarValue else "",
+                    size = 32.dp,
+                    showRing = isOwn,
+                    ringWidth = 1.5.dp
+                )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(comment.authorName, color = HimeEveInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(shownName, color = HimeEveInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     Text(formatRelativeTime(comment.createdAtMs), color = HimeEveMuted, fontSize = 11.sp)
                 }
                 if (!isOwn) {

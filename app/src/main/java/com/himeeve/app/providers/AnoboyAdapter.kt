@@ -108,9 +108,16 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
             }
 
             // Sort ascending by extracted episode number if available
-            val ordered = episodes.sortedBy {
-                Regex("\\d+").find(it.title)?.value?.toIntOrNull() ?: Int.MAX_VALUE
-            }
+            val ordered = episodes
+                .distinctBy { it.id }
+                .sortedWith(
+                    compareBy<Episode> { ep ->
+                        Regex("""(?:episode|eps?\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                            .find(ep.title)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                            ?: Regex("""\b(\d+(?:\.\d+)?)\b""").find(ep.title)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                            ?: Double.MAX_VALUE
+                    }.thenBy { it.id }
+                )
             if (ordered.isEmpty()) return@runCatching emptyList()
             val firstResolved = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
                 resolveEpisodeSources(ordered.first().id)

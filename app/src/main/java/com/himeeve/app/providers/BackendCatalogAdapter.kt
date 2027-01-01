@@ -90,6 +90,14 @@ object BackendCatalogAdapter : BaseRepository(), ProviderAdapter {
             val descText = obj.optString("description", "").trim()
             if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(title, descText)) continue
             val itemCat = obj.optString("category", "film").lowercase()
+            if (itemCat == "film") {
+                val lowerTitle = title.lowercase()
+                if (lowerTitle.contains("trailer") || lowerTitle.contains("teaser") ||
+                    lowerTitle.contains("promo") || lowerTitle.contains("preview")
+                ) {
+                    continue
+                }
+            }
             if (itemCat == "tokusatsu" && (title.contains("Fuuto Tantei", ignoreCase = true) || title.contains("Miku", ignoreCase = true))) {
                 continue
             }

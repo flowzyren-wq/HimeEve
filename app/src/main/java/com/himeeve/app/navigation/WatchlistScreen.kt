@@ -336,7 +336,21 @@ private fun WatchlistSection(
                 Text(title, style = MaterialTheme.typography.titleLarge, color = HimeEveInk, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
             }
-            Text(movies.size.toString(), style = MaterialTheme.typography.labelLarge, color = HimeEveMuted)
+            Surface(
+                color = HimeEveSurface,
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.8f))
+            ) {
+                Text(
+                    movies.size.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HimeEveAccent,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
         }
 
         if (movies.isEmpty()) {
@@ -393,12 +407,19 @@ private fun WatchlistPoster(movie: Movie, onOpen: () -> Unit, onRemove: () -> Un
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(33.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.48f))
-            ) {
-                Icon(Icons.Rounded.Bookmark, contentDescription = "Hapus dari Daftar Tonton", tint = HimeEveAccent, modifier = Modifier.size(18.dp))
-            }
+            com.himeeve.app.ui.components.HimeEveRichPosterOverlay(
+                title = movie.title,
+                type = movie.type,
+                rating = movie.imdb,
+                year = movie.year,
+                status = movie.status,
+                episodeCount = movie.episodeCount,
+                category = movie.genres.firstOrNull()?.title.orEmpty(),
+                isNewRelease = false,
+                hasPlayableStream = movie.hasPlayableStream,
+                isInWatchlist = true,
+                onWatchlistToggle = onRemove
+            )
         }
         Text(movie.title, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(

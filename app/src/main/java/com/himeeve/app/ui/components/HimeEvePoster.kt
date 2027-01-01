@@ -1,17 +1,28 @@
 package com.himeeve.app.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -22,10 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -238,3 +252,181 @@ fun EditorialPosterFallback(
         }
     }
 }
+
+/**
+ * LokLok-inspired rich poster overlay shared across Home, Catalog, Search, and Watchlist.
+ *
+ * - Top-left: NEW (#F02D2C), Ongoing/Tamat status pill, or frosted dark HD pill.
+ * - Top-right: Star rating pill (★ 8.5, #FEB800) when rating > 0 + spring-animated bookmark toggle.
+ * - Bottom: Smooth gradient scrim + episode badge (Ep X / Ep X/Y) or Film / Toku / Anime / Donghua tag.
+ */
+@Composable
+fun HimeEveRichPosterOverlay(
+    title: String,
+    type: String,
+    rating: Double,
+    year: Int = 0,
+    status: String = "",
+    episodeCount: Int = 0,
+    category: String = "",
+    isNewRelease: Boolean = false,
+    hasPlayableStream: Boolean = true,
+    isInWatchlist: Boolean = false,
+    onWatchlistToggle: (() -> Unit)? = null,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var bookmarkPulse by remember { mutableStateOf(false) }
+    val bookmarkScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (bookmarkPulse) 1.24f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
+        ),
+        finishedListener = { bookmarkPulse = false },
+        label = "poster-overlay-bookmark-bounce"
+    )
+
+    val pad = if (compact) 5.dp else 6.dp
+    val fontSize = if (compact) 9.sp else 10.sp
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // Bottom smooth gradient scrim
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(if (compact) 48.dp else 58.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.28f),
+                            Color.Black.copy(alpha = 0.72f)
+                        )
+                    )
+                )
+        )
+
+        // Top-left: NEW (#F02D2C), Ongoing/Tamat status pill, or frosted dark HD pill
+        val lowerStatus = status.lowercase()
+        val (topLeftLabel, topLeftBg, topLeftBorder) = when {
+            isNewRelease -> Triple("NEW", Color(0xFFF02D2C), null)
+            lowerStatus.contains("ongoing") -> Triple("Ongoing", Color(0xFFFE6F01), null)
+            lowerStatus.contains("tamat") || lowerStatus.contains("completed") || lowerStatus.contains("selesai") ->
+                Triple("Tamat", Color(0xFF10B981), null)
+            hasPlayableStream -> Triple("HD", Color(0xB312151C), Color.White.copy(alpha = 0.22f))
+            else -> Triple("INFO", Color(0xB3334155), Color.White.copy(alpha = 0.18f))
+        }
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(pad),
+            color = topLeftBg,
+            shape = RoundedCornerShape(6.dp),
+            border = topLeftBorder?.let { androidx.compose.foundation.BorderStroke(0.5.dp, it) }
+        ) {
+            Text(
+                text = topLeftLabel,
+                color = Color.White,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = if (compact) 5.dp else 6.dp, vertical = 2.dp)
+            )
+        }
+
+        // Top-right: Star rating pill (★ 8.5, #FEB800) when rating > 0 + bookmark toggle
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(pad),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (rating > 0.0 && rating < 10.0) {
+                Surface(
+                    color = Color(0xB312151C),
+                    shape = RoundedCornerShape(6.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f))
+                ) {
+                    Text(
+                        text = "★ ${String.format(java.util.Locale.US, "%.1f", rating)}",
+                        color = Color(0xFFFEB800),
+                        fontSize = fontSize,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            if (onWatchlistToggle != null) {
+                val btnSize = if (compact) 26.dp else 30.dp
+                Box(
+                    modifier = Modifier
+                        .size(btnSize)
+                        .graphicsLayer {
+                            scaleX = bookmarkScale
+                            scaleY = bookmarkScale
+                        }
+                        .clip(CircleShape)
+                        .background(Color(0xB312151C))
+                        .clickable {
+                            bookmarkPulse = true
+                            haptic.performExpressiveTick()
+                            onWatchlistToggle()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                        contentDescription = if (isInWatchlist) "Hapus dari Koleksi" else "Simpan ke Koleksi",
+                        tint = if (isInWatchlist) Color(0xFFFE6F01) else Color.White,
+                        modifier = Modifier.size(if (compact) 14.dp else 16.dp)
+                    )
+                }
+            }
+        }
+
+        // Bottom-left: Episode badge (Ep X / Ep X/Y) or Film / Toku / Anime / Donghua tag
+        val lowerCat = category.lowercase()
+        val lowerTitle = title.lowercase()
+        val bottomTag = when {
+            type == "serie" -> {
+                val epMatch = Regex("""(\d+)\s*/\s*(\d+)""").find(status)
+                when {
+                    epMatch != null -> "Ep ${epMatch.groupValues[1]}/${epMatch.groupValues[2]}"
+                    episodeCount > 0 -> "Ep $episodeCount"
+                    else -> "Serial"
+                }
+            }
+            lowerCat.contains("tokusatsu") || lowerCat.contains("kaiju") ||
+                lowerTitle.contains("kamen rider") || lowerTitle.contains("ultraman") || lowerTitle.contains("sentai") -> "Toku"
+            lowerCat.contains("donghua") -> "Donghua"
+            lowerCat.contains("anime") || lowerCat.contains("animasi") -> "Anime"
+            else -> if (year > 0) "Film · $year" else "Film"
+        }
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(pad),
+            color = Color(0xB312151C),
+            shape = RoundedCornerShape(6.dp),
+            border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f))
+        ) {
+            Text(
+                text = bottomTag,
+                color = Color.White,
+                fontSize = fontSize,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = if (compact) 5.dp else 6.dp, vertical = 2.dp)
+            )
+        }
+    }
+}
+

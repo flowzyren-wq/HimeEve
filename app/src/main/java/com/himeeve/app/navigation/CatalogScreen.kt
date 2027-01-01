@@ -431,62 +431,20 @@ private fun CatalogGridPosterCard(
                     contentScale = ContentScale.Crop,
                     onPermanentFailure = onPosterFailed
                 )
-                val isNew = movie.isStrictNewRelease()
-                val badgeText = when {
-                    isNew -> "NEW"
-                    movie.imdb in 8.0..9.9 -> "★ ${String.format(java.util.Locale.US, "%.1f", movie.imdb)}"
-                    else -> "HD"
-                }
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(5.dp),
-                    color = if (isNew) Color(0xFFF02D2C) else HimeEveAccent,
-                    shape = RoundedCornerShape(5.dp)
-                ) {
-                    Text(
-                        text = badgeText,
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .clickable(onClick = onWatchlist)
-                        .padding(6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.Black.copy(alpha = 0.44f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                            contentDescription = if (isInWatchlist) "Hapus dari Koleksi" else "Simpan ke Koleksi",
-                            tint = if (isInWatchlist) HimeEveAccent else Color.White,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                }
-                if (movie.type == "serie" && movie.episodeCount > 0) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(5.dp),
-                        color = Color.Black.copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(5.dp)
-                    ) {
-                        Text(
-                            text = "Ep ${movie.episodeCount}",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                        )
-                    }
-                }
+                com.himeeve.app.ui.components.HimeEveRichPosterOverlay(
+                    title = movie.title,
+                    type = movie.type,
+                    rating = movie.imdb,
+                    year = movie.year,
+                    status = movie.status,
+                    episodeCount = movie.episodeCount,
+                    category = movie.genres.firstOrNull()?.title.orEmpty(),
+                    isNewRelease = movie.isStrictNewRelease(),
+                    hasPlayableStream = movie.hasPlayableStream,
+                    isInWatchlist = isInWatchlist,
+                    onWatchlistToggle = onWatchlist,
+                    compact = true
+                )
             }
         }
         Text(

@@ -514,16 +514,20 @@ fun LoginScreen(navController: NavHostController) {
                                         modifier = Modifier.height(54.dp)
                                     ) {
                                         if (isSendingOtp) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(16.dp),
-                                                strokeWidth = 2.dp,
-                                                color = HimeEveAccent
+                                            Text(
+                                                "Mengirim…",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         } else {
                                             Text(
                                                 if (otpCountdown > 0) "${otpCountdown}d" else if (otpSent) "Kirim Ulang" else "Kirim OTP",
                                                 fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -617,20 +621,18 @@ fun LoginScreen(navController: NavHostController) {
                             contentColor = Color.White
                         )
                     ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = Color.White
-                            )
-                        } else {
-                            Text(
-                                text = if (isRegisterMode) "Daftar Sekarang" else "Masuk",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                        }
+                        Text(
+                            text = when {
+                                isLoading -> "Memproses…"
+                                isRegisterMode -> "Daftar Sekarang"
+                                else -> "Masuk"
+                            },
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
 
                     Spacer(Modifier.height(16.dp))

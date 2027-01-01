@@ -66,7 +66,7 @@ object FirestoreSyncRepository {
     fun sanitizeUserProfile(user: HimeEveUser, nowMs: Long = System.currentTimeMillis()): Map<String, Any>? {
         val cleanUid = user.uid.trim()
         if (cleanUid.isEmpty()) return null
-        val cleanName = user.displayName.trim().ifBlank { "Member HimeEve" }.take(MAX_DISPLAY_NAME)
+        val cleanName = user.displayName.trim().ifBlank { "Pengguna HimeEve" }.take(MAX_DISPLAY_NAME)
         val cleanMethod = user.method.trim().lowercase().takeIf { it in ALLOWED_AUTH_METHODS } ?: "email"
         val handle = cleanName.lowercase().replace(Regex("[^a-z0-9_]+"), "").ifBlank { "user_${cleanUid.take(6)}" }
         return mapOf(

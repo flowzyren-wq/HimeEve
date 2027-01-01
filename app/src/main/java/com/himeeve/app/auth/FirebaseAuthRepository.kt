@@ -315,7 +315,7 @@ object FirebaseAuthRepository {
             safeName != null -> safeName
             safeEmail != null -> safeEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
             safePhone != null -> "Member ${safePhone.takeLast(4)}"
-            else -> "Member HimeEve"
+            else -> "Pengguna HimeEve"
         }
 
         return HimeEveUser(

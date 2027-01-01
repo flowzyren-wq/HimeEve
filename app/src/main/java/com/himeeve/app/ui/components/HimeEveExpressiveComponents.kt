@@ -271,3 +271,96 @@ fun HimeEveEmptyFoxState(
         }
     }
 }
+
+@Composable
+fun LokLokSectionHeader(
+    title: String,
+    subtitle: String? = null,
+    statusBadge: String? = null,
+    statusBadgeColor: Color = HimeEveAccent,
+    itemCount: Int = 0,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.foundation.layout.Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            androidx.compose.foundation.layout.Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppText(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = HimeEveInk,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (!statusBadge.isNullOrBlank()) {
+                    Surface(
+                        color = statusBadgeColor.copy(alpha = 0.13f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(0.5.dp, statusBadgeColor.copy(alpha = 0.35f))
+                    ) {
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(statusBadgeColor)
+                            )
+                            AppText(
+                                text = statusBadge,
+                                color = statusBadgeColor,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+            if (!subtitle.isNullOrBlank()) {
+                AppText(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HimeEveMuted,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (itemCount > 0) {
+            Surface(
+                color = HimeEveSurface,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.8f))
+            ) {
+                AppText(
+                    text = "$itemCount",
+                    color = HimeEveMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+

@@ -112,9 +112,17 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             combined.addAll(searchFromListIndex(queries))
         }
 
+        val needle = clean.lowercase()
+        val ranked = combined.sortedWith(
+            compareByDescending<Movie> { it.title.trim().equals(needle, ignoreCase = true) }
+                .thenByDescending { it.title.trim().lowercase().startsWith(needle) }
+                .thenByDescending { it.title.lowercase().contains(needle) }
+                .thenBy { it.title.length }
+        )
+
         // Pre-verify top search candidates in parallel with strict per-item timeout
         val verified = coroutineScope {
-            combined.take(5).map { candidate ->
+            ranked.take(5).map { candidate ->
                 async {
                     val resolved = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
                         runCatching { resolveSources(candidate.id) }.getOrDefault(emptyList())
@@ -246,7 +254,7 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
         val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
         val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
         val poster = data.optString("poster", "").trim()
-        val episodes = mutableListOf<Episode>()
+        val rawEps = mutableListOf<Pair<Double, Episode>>()
         val total = epArr.length()
         for (i in total - 1 downTo 0) {
             val ep = epArr.optJSONObject(i) ?: continue
@@ -254,8 +262,14 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             val epNum = ep.optString("title", "${total - i}").trim()
             val epNumericId = ID_MIN + 500_000 + (abs(epIdStr.hashCode()) % 450_000)
             episodeIdCache[epNumericId] = epIdStr
-            episodes.add(
-                Episode(
+            val sortKey = epNum.toDoubleOrNull()
+                ?: Regex("""(?:episode|eps?\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                    .find(epNum)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                ?: Regex("""episode[-/](\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                    .find(epIdStr)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                ?: (total - i).toDouble()
+            rawEps.add(
+                sortKey to Episode(
                     id = epNumericId,
                     title = if (epNum.startsWith("Episode", ignoreCase = true)) epNum else "Episode $epNum",
                     image = poster,
@@ -263,7 +277,11 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                 )
             )
         }
-        if (episodes.isEmpty()) return@runCatching emptyList()
+        if (rawEps.isEmpty()) return@runCatching emptyList()
+        val episodes = rawEps
+            .distinctBy { it.second.id }
+            .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+            .map { it.second }
         // Pre-resolve the first episode immediately so Details opens fast and Watch is instant;
         // remaining episodes are resolved on-demand or via background prefetch when selected.
         val firstResolved = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
@@ -689,17 +707,19 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                 .find(html)?.groupValues?.getOrNull(1).orEmpty()
         val epRegex = Regex("""href=["'](https?://[^"']+episode[^"']*)["']""", RegexOption.IGNORE_CASE)
         val seen = HashSet<String>()
-        val rawEps = mutableListOf<Episode>()
+        val rawEps = mutableListOf<Pair<Double, Episode>>()
         for (m in epRegex.findAll(html)) {
             val epUrl = m.groupValues[1].trim()
-            if (epUrl.contains("/batch/")) continue
-            if (!seen.add(epUrl)) continue
+            if (epUrl.contains("/batch/", ignoreCase = true)) continue
+            val normUrl = epUrl.trimEnd('/')
+            if (!seen.add(normUrl)) continue
             val epNum = Regex("""episode[-/](\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
-                .find(epUrl)?.groupValues?.getOrNull(1) ?: (rawEps.size + 1).toString()
-            val epNumId = ID_MIN + 500_000 + (abs("web_ep:$epUrl".hashCode()) % 450_000)
+                .find(normUrl)?.groupValues?.getOrNull(1) ?: (rawEps.size + 1).toString()
+            val sortKey = epNum.toDoubleOrNull() ?: (rawEps.size + 1).toDouble()
+            val epNumId = ID_MIN + 500_000 + (abs("web_ep:$normUrl".hashCode()) % 450_000)
             episodeIdCache[epNumId] = "web:$epUrl"
             rawEps.add(
-                Episode(
+                sortKey to Episode(
                     id = epNumId,
                     title = "Episode $epNum",
                     image = poster,
@@ -708,9 +728,10 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             )
         }
         if (rawEps.isEmpty()) return@runCatching emptyList()
-        val sorted = rawEps.sortedBy {
-            it.title.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 9999.0
-        }
+        val sorted = rawEps
+            .distinctBy { it.second.id }
+            .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+            .map { it.second }
         val firstResolved = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
             episodeIdCache[sorted.first().id]?.removePrefix("web:")?.let { resolveDirectWebEpisode(it) }.orEmpty()
         }.orEmpty()

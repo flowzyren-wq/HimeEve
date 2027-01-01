@@ -691,7 +691,21 @@ fun homescreen(
                                     Text("Rekomendasi terbaik untuk ditonton sekarang", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                                 }
                                 if (featuredPicks.size > 1) {
-                                    Text("${pagerState.currentPage + 1} / ${featuredPicks.size}", style = MaterialTheme.typography.labelMedium, color = HimeEveMuted)
+                                    Surface(
+                                        color = HimeEveSurface.copy(alpha = 0.88f),
+                                        shape = RoundedCornerShape(50),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.85f))
+                                    ) {
+                                        Text(
+                                            "${pagerState.currentPage + 1} / ${featuredPicks.size}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = HimeEveInk,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                             Box(
@@ -703,11 +717,12 @@ fun homescreen(
                                         .background(
                                             Brush.radialGradient(
                                                 colors = listOf(
+                                                    HimeEveAccent.copy(alpha = 0.16f),
                                                     animatedGlowColor.copy(alpha = 0.22f),
                                                     animatedGlowColor.copy(alpha = 0.08f),
                                                     Color.Transparent
                                                 ),
-                                                radius = 580f
+                                                radius = 640f
                                             )
                                         )
                                 )
@@ -798,15 +813,12 @@ fun homescreen(
                 if (state.watchHistory.isNotEmpty()) {
                     item(key = "watch_history_home") {
                         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Lanjutkan Menonton", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                                    Text("Otomatis lanjut dari posisi terakhirmu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
-                                }
-                            }
+                            com.himeeve.app.ui.components.LokLokSectionHeader(
+                                title = "Lanjutkan Menonton",
+                                subtitle = "Otomatis lanjut dari posisi terakhirmu",
+                                statusBadge = "Riwayat",
+                                itemCount = state.watchHistory.take(12).size
+                            )
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -837,6 +849,8 @@ fun homescreen(
                         movies = freshMovies,
                         navController = navController,
                         movieViewModel = movieViewModel,
+                        statusBadge = "Terbaru",
+                        statusBadgeColor = Color(0xFFF02D2C),
                         onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
                     )
                 }
@@ -1572,20 +1586,13 @@ private fun RecommendedForYouSection(
 ) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Column(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text("Direkomendasikan untukmu", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-            Text(
-                lastWatched?.let { "Karena kamu menonton ${it.title}" }
-                    ?: "Daftar khusus berdasarkan genre yang sering kamu tonton",
-                style = MaterialTheme.typography.bodySmall,
-                color = HimeEveMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        com.himeeve.app.ui.components.LokLokSectionHeader(
+            title = "Direkomendasikan untukmu",
+            subtitle = lastWatched?.let { "Karena kamu menonton ${it.title}" }
+                ?: "Daftar khusus berdasarkan genre yang sering kamu tonton",
+            statusBadge = "Untukmu",
+            itemCount = recommendations.size
+        )
 
         if (recommendations.isEmpty()) {
             Surface(
@@ -1655,15 +1662,20 @@ private fun MovieSection(
     movies: List<Movie>,
     navController: NavController,
     movieViewModel: MovieViewModel,
+    statusBadge: String? = null,
+    statusBadgeColor: Color = HimeEveAccent,
     onPosterFailed: (Movie) -> Unit = {}
 ) {
     if (movies.isEmpty()) return
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
-        }
+        com.himeeve.app.ui.components.LokLokSectionHeader(
+            title = title,
+            subtitle = subtitle,
+            statusBadge = statusBadge,
+            statusBadgeColor = statusBadgeColor,
+            itemCount = movies.size
+        )
         LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(movies, key = { "${title}_${it.type}_${it.id}" }) { movie ->
                 MoviePosterCard(
@@ -1688,14 +1700,6 @@ private fun MoviePosterCard(
     modifier: Modifier = Modifier,
     onPosterFailed: () -> Unit = {}
 ) {
-    val haptic = LocalHapticFeedback.current
-    var bookmarkPulse by remember { mutableStateOf(false) }
-    val bookmarkScale by animateFloatAsState(
-        targetValue = if (bookmarkPulse) 1.24f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        finishedListener = { bookmarkPulse = false },
-        label = "card-bookmark-bounce"
-    )
     Column(
         modifier = modifier.bounceClick(pressedScale = 0.94f, onClick = onOpen)
     ) {
@@ -1720,70 +1724,19 @@ private fun MoviePosterCard(
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     onPermanentFailure = onPosterFailed
                 )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f))
-                            )
-                        )
+                com.himeeve.app.ui.components.HimeEveRichPosterOverlay(
+                    title = movie.title,
+                    type = movie.type,
+                    rating = movie.imdb,
+                    year = movie.year,
+                    status = movie.status,
+                    episodeCount = movie.episodeCount,
+                    category = movie.genres.firstOrNull()?.title.orEmpty(),
+                    isNewRelease = movie.isStrictNewRelease(),
+                    hasPlayableStream = movie.hasPlayableStream,
+                    isInWatchlist = isInWatchlist,
+                    onWatchlistToggle = onWatchlist
                 )
-                IconButton(
-                    onClick = {
-                        bookmarkPulse = true
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onWatchlist()
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(32.dp)
-                        .graphicsLayer { scaleX = bookmarkScale; scaleY = bookmarkScale }
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.44f))
-                ) {
-                    Icon(if (isInWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = if (isInWatchlist) "Hapus dari Watchlist" else "Simpan ke Watchlist", tint = if (isInWatchlist) HimeEveAccent else Color.White, modifier = Modifier.size(16.dp))
-                }
-                val isNewRelease = movie.isStrictNewRelease()
-                val badgeLabel = when {
-                    isNewRelease -> "NEW"
-                    movie.status.contains("Sub Indo", ignoreCase = true) -> "Sub Indo"
-                    movie.imdb in 8.0..9.9 -> "★ ${String.format(java.util.Locale.US, "%.1f", movie.imdb)}"
-                    movie.hasPlayableStream -> "HD"
-                    else -> "INFO"
-                }
-                val badgeColor = when {
-                    isNewRelease -> Color(0xFFF02D2C)
-                    movie.hasPlayableStream -> HimeEveAccent
-                    else -> Color(0xFF334155).copy(alpha = 0.88f)
-                }
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                    color = badgeColor,
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        badgeLabel,
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-                if (movie.type == "serie") {
-                    Surface(modifier = Modifier.align(Alignment.BottomStart).padding(6.dp), color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(6.dp)) {
-                        Text(
-                            if (movie.episodeCount > 0) "Ep ${movie.episodeCount}" else "SERIAL",
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
             }
         }
         Text(
@@ -2042,19 +1995,32 @@ private fun Top10RankingSection(
     if (movies.isEmpty()) return
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Top 10 Hari Ini", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                Text("Paling banyak diminati lintas Anime, Donghua, Film, dan Tokusatsu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
-            }
-        }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+        com.himeeve.app.ui.components.LokLokSectionHeader(
+            title = "Top 10 Hari Ini",
+            subtitle = "Paling banyak diminati lintas Anime, Donghua, Film, dan Tokusatsu",
+            statusBadge = "Live",
+            statusBadgeColor = HimeEveAccent,
+            itemCount = movies.take(10).size
+        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                HimeEveAccent.copy(alpha = 0.14f),
+                                HimeEveAccent.copy(alpha = 0.05f),
+                                Color.Transparent
+                            ),
+                            radius = 620f
+                        )
+                    )
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             itemsIndexed(movies.take(10), key = { idx, it -> "top10_${idx}_${it.type}_${it.id}" }) { index, movie ->
                 Box(
                     modifier = Modifier.width(170.dp)
@@ -2090,6 +2056,7 @@ private fun Top10RankingSection(
                     )
                 }
             }
+        }
         }
     }
 }

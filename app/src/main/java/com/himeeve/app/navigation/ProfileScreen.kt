@@ -3,6 +3,9 @@ package com.himeeve.app.navigation
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -33,18 +36,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
@@ -82,12 +85,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
-import coil.compose.AsyncImage
 import com.himeeve.app.R
 import com.himeeve.app.auth.FirebaseAuthRepository
 import com.himeeve.app.data.FirestoreSyncRepository
@@ -99,6 +102,9 @@ import com.himeeve.app.repository.HomeCatalogDiskCache
 import com.himeeve.app.ui.components.AnimatedCounterText
 import com.himeeve.app.ui.components.AppText as Text
 import com.himeeve.app.ui.components.HimeEvePoster
+import com.himeeve.app.ui.components.HimeEvePresetAvatarArtwork
+import com.himeeve.app.ui.components.HimeEvePresetAvatars
+import com.himeeve.app.ui.components.HimeEveUserAvatar
 import com.himeeve.app.ui.components.bounceClick
 import com.himeeve.app.ui.theme.HimeEveAccent
 import com.himeeve.app.ui.theme.HimeEveAccentSoft
@@ -114,6 +120,7 @@ import com.himeeve.app.utils.AppUpdateChecker
 import com.himeeve.app.utils.HimeEvePreferences
 import com.himeeve.app.utils.HimeEveSettingsSnapshot
 import com.himeeve.app.utils.PosterArtworkResolver
+import com.himeeve.app.utils.ProfileAvatarStorage
 import com.himeeve.app.utils.WatchHistoryEntry
 import com.himeeve.app.viewModel.MovieViewModel
 import kotlinx.coroutines.Dispatchers
@@ -153,12 +160,43 @@ fun ProfileScreen(
     var showFullHistorySheet by remember { mutableStateOf(false) }
     var connectionsDialogTitle by remember { mutableStateOf<String?>(null) }
     var connectionsList by remember { mutableStateOf<List<SocialProfileSummary>>(emptyList()) }
-    var showAccountDialog by remember { mutableStateOf(false) }
+    var showEditProfileSheet by remember { mutableStateOf(false) }
     var editedDisplayName by remember { mutableStateOf("") }
+    var editedBio by remember { mutableStateOf("") }
+    var editedAvatarType by remember { mutableStateOf("none") }
+    var editedAvatarValue by remember { mutableStateOf("") }
     var isSavingProfile by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateResultInfo by remember { mutableStateOf<AppReleaseInfo?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+
+    val openEditProfile: () -> Unit = {
+        val currentName = settings.profileDisplayName.ifBlank {
+            user?.let { profileSummary?.displayName ?: it.displayName } ?: "Mode Tamu"
+        }
+        editedDisplayName = currentName
+        editedBio = settings.profileBio
+        editedAvatarType = settings.profileAvatarType
+        editedAvatarValue = settings.profileAvatarValue
+        showEditProfileSheet = true
+    }
+
+    val pickMediaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                ProfileAvatarStorage.saveAvatarFromUri(context, uri)
+                    .onSuccess { savedPath ->
+                        editedAvatarType = "file"
+                        editedAvatarValue = savedPath
+                    }
+                    .onFailure { err ->
+                        Toast.makeText(context, err.message ?: "Gagal memuat gambar", Toast.LENGTH_SHORT).show()
+                    }
+            }
+        }
+    }
 
     val versionName = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -270,6 +308,9 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 val activeUser = user
+                val resolvedDisplayName = settings.profileDisplayName.ifBlank {
+                    activeUser?.let { profileSummary?.displayName ?: it.displayName } ?: "Mode Tamu"
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -277,84 +318,75 @@ fun ProfileScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(66.dp)
+                            .testTag("profile_avatar_button")
                             .clip(CircleShape)
-                            .border(2.dp, HimeEveAccent, CircleShape)
-                            .padding(3.dp)
-                            .clip(CircleShape)
-                            .background(if (activeUser == null) HimeEveSurface else HimeEveAccent),
-                        contentAlignment = Alignment.Center
+                            .clickable { openEditProfile() }
                     ) {
-                        if (activeUser == null) {
-                            AsyncImage(
-                                model = R.drawable.mascot_hime_splash,
-                                contentDescription = "Avatar Tamu",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(CircleShape)
-                            )
-                        } else {
-                            Text(
-                                (profileSummary?.displayName ?: activeUser.displayName).take(1).uppercase(),
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 24.sp
-                            )
+                        HimeEveUserAvatar(
+                            displayName = resolvedDisplayName,
+                            avatarType = settings.profileAvatarType,
+                            avatarValue = settings.profileAvatarValue,
+                            size = 66.dp,
+                            ringColor = Color(0xFFFE6F01),
+                            isGuest = activeUser == null
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(22.dp),
+                            shape = CircleShape,
+                            color = HimeEveAccent,
+                            border = BorderStroke(1.5.dp, Color.White)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Edit,
+                                    contentDescription = "Edit Profil",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
                         }
                     }
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = activeUser?.let { profileSummary?.displayName ?: it.displayName } ?: "Mode Tamu",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = HimeEveInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (activeUser != null) HimeEveAccentSoft else Color(0xFFEEF1F5),
-                                border = BorderStroke(
-                                    0.5.dp,
-                                    if (activeUser != null) Color(0xFFFFD4B0) else HimeEveLine
-                                )
-                            ) {
-                                Text(
-                                    text = if (activeUser != null) "Member HimeEve" else "Tamu",
-                                    color = if (activeUser != null) HimeEveAccent else HimeEveMuted,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = resolvedDisplayName,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = HimeEveInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
 
                         if (activeUser == null) {
                             Text(
-                                "Masuk untuk sinkronisasi riwayat & koleksi",
+                                text = "${state.watchHistory.size} Judul Ditonton • ${state.watchlistMovies.size} Koleksi",
                                 fontSize = 12.sp,
                                 color = HimeEveMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         } else {
+                            val handleOrEmail = profileSummary?.username?.takeIf { it.isNotBlank() }
+                                ?: activeUser.identifier
+                            Text(
+                                text = handleOrEmail,
+                                fontSize = 12.sp,
+                                color = HimeEveMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     "${profileSummary?.followingCount ?: 0} Telah Mengikuti",
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     color = HimeEveMuted,
                                     maxLines = 1,
                                     softWrap = false,
@@ -365,10 +397,10 @@ fun ProfileScreen(
                                         }
                                     }
                                 )
-                                Text("·", fontSize = 12.sp, color = HimeEveMuted)
+                                Text("·", fontSize = 11.sp, color = HimeEveMuted)
                                 Text(
                                     "${profileSummary?.fansCount ?: 0} Fans",
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     color = HimeEveMuted,
                                     maxLines = 1,
                                     softWrap = false,
@@ -381,6 +413,16 @@ fun ProfileScreen(
                                 )
                             }
                         }
+
+                        if (settings.profileBio.isNotBlank()) {
+                            Text(
+                                text = settings.profileBio,
+                                fontSize = 12.sp,
+                                color = HimeEveInk.copy(alpha = 0.8f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
                     Surface(
@@ -392,8 +434,7 @@ fun ProfileScreen(
                                 if (activeUser == null) {
                                     navController.navigate("Login screen")
                                 } else {
-                                    editedDisplayName = profileSummary?.displayName ?: activeUser.displayName
-                                    showAccountDialog = true
+                                    openEditProfile()
                                 }
                             }
                     ) {
@@ -879,92 +920,245 @@ fun ProfileScreen(
         )
     }
 
-    if (showAccountDialog) {
+    if (showEditProfileSheet) {
         val currentUser = user
-        if (currentUser != null) {
-            AlertDialog(
-                onDismissRequest = { if (!isSavingProfile) showAccountDialog = false },
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(
-                            modifier = Modifier.size(42.dp).clip(CircleShape).background(HimeEveAccent),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                (editedDisplayName.ifBlank { currentUser.displayName }).take(1).uppercase(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
-                            )
-                        }
-                        Column {
-                            Text("Detail & Edit Profil", color = HimeEveInk, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                            Text(
-                                "Login via ${currentUser.method.replaceFirstChar { it.uppercase() }}",
-                                color = HimeEveMuted,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Akun: ${currentUser.identifier}", color = HimeEveMuted, fontSize = 12.sp)
-                        OutlinedTextField(
-                            value = editedDisplayName,
-                            onValueChange = { if (it.length <= 40) editedDisplayName = it },
-                            label = { Text("Nama Tampilan") },
-                            singleLine = true,
-                            enabled = !isSavingProfile,
-                            modifier = Modifier.fillMaxWidth()
+        val editSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { if (!isSavingProfile) showEditProfileSheet = false },
+            sheetState = editSheetState,
+            containerColor = HimeEveSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            "Edit Profil",
+                            color = HimeEveInk,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = currentUser?.let { "Akun: ${it.identifier}" } ?: "Tersimpan di perangkat",
+                            color = HimeEveMuted,
+                            fontSize = 12.sp
                         )
                     }
-                },
-                confirmButton = {
-                    Button(
-                        enabled = !isSavingProfile && editedDisplayName.trim().length >= 2,
-                        onClick = {
-                            isSavingProfile = true
-                            scope.launch {
-                                val res = FirebaseAuthRepository.updateDisplayName(context, editedDisplayName)
-                                res.onSuccess { updated ->
-                                    FirestoreSyncRepository.upsertUserProfile(context.applicationContext, updated)
-                                    profileSummary = SocialRepository.loadProfileSummary(context.applicationContext, updated)
-                                    Toast.makeText(context, "Profil diperbarui", Toast.LENGTH_SHORT).show()
-                                    showAccountDialog = false
-                                }.onFailure { err ->
-                                    Toast.makeText(context, err.message ?: "Gagal menyimpan profil", Toast.LENGTH_SHORT).show()
-                                }
-                                isSavingProfile = false
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent)
-                    ) {
-                        Text(if (isSavingProfile) "Menyimpan..." else "Simpan", color = Color.White)
-                    }
-                },
-                dismissButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (currentUser != null) {
                         TextButton(
                             enabled = !isSavingProfile,
                             onClick = {
                                 FirebaseAuthRepository.signOut(context)
-                                showAccountDialog = false
+                                showEditProfileSheet = false
                                 Toast.makeText(context, "Berhasil keluar", Toast.LENGTH_SHORT).show()
                             }
                         ) {
-                            Text("Keluar", color = HimeEveCrimson)
-                        }
-                        TextButton(
-                            enabled = !isSavingProfile,
-                            onClick = { showAccountDialog = false }
-                        ) {
-                            Text("Tutup", color = HimeEveMuted)
+                            Text("Keluar", color = HimeEveCrimson, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                },
-                containerColor = HimeEveSurface
-            )
+                }
+
+                // Live Avatar Preview + Gallery Picker
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HimeEveUserAvatar(
+                        displayName = editedDisplayName.ifBlank { "HimeEve" },
+                        avatarType = editedAvatarType,
+                        avatarValue = editedAvatarValue,
+                        size = 80.dp,
+                        ringColor = Color(0xFFFE6F01),
+                        isGuest = currentUser == null && editedAvatarType == "none"
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            enabled = !isSavingProfile,
+                            onClick = {
+                                pickMediaLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, HimeEveAccent.copy(alpha = 0.5f))
+                        ) {
+                            Icon(
+                                Icons.Rounded.PhotoLibrary,
+                                contentDescription = null,
+                                tint = HimeEveAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Pilih dari Galeri", color = HimeEveAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (editedAvatarType != "none") {
+                            TextButton(
+                                enabled = !isSavingProfile,
+                                onClick = {
+                                    editedAvatarType = "none"
+                                    editedAvatarValue = ""
+                                }
+                            ) {
+                                Text("Reset", color = HimeEveMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+
+                // Built-in Anime Preset Avatars (1-tap select)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Avatar Karakter",
+                        color = HimeEveInk,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(HimeEvePresetAvatars, key = { it.id }) { preset ->
+                            val isSelected = editedAvatarType == "preset" && editedAvatarValue == preset.id
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .testTag("preset_avatar_${preset.id}")
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = !isSavingProfile) {
+                                        editedAvatarType = "preset"
+                                        editedAvatarValue = preset.id
+                                    }
+                                    .padding(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .clip(CircleShape)
+                                        .then(
+                                            if (isSelected) {
+                                                Modifier.border(2.5.dp, Color(0xFFFE6F01), CircleShape).padding(3.dp)
+                                            } else {
+                                                Modifier.border(1.dp, HimeEveLine, CircleShape).padding(2.dp)
+                                            }
+                                        )
+                                        .clip(CircleShape)
+                                ) {
+                                    HimeEvePresetAvatarArtwork(preset = preset, fontSizeSp = 19f)
+                                }
+                                Text(
+                                    text = preset.label,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) HimeEveAccent else HimeEveMuted,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Display Name (non-empty validation)
+                val isNameBlank = editedDisplayName.trim().isEmpty()
+                OutlinedTextField(
+                    value = editedDisplayName,
+                    onValueChange = { if (it.length <= 40) editedDisplayName = it },
+                    label = { Text("Nama Tampilan") },
+                    singleLine = true,
+                    isError = isNameBlank,
+                    supportingText = {
+                        if (isNameBlank) {
+                            Text("Nama tampilan tidak boleh kosong", color = HimeEveCrimson, fontSize = 11.sp)
+                        }
+                    },
+                    enabled = !isSavingProfile,
+                    modifier = Modifier.fillMaxWidth().testTag("edit_profile_name_input")
+                )
+
+                // Short Bio (max 120 chars)
+                OutlinedTextField(
+                    value = editedBio,
+                    onValueChange = { if (it.length <= 120) editedBio = it },
+                    label = { Text("Bio Singkat") },
+                    placeholder = { Text("Tulis bio singkat (opsional)", color = HimeEveMuted) },
+                    maxLines = 3,
+                    supportingText = {
+                        Text("${editedBio.length}/120", color = HimeEveMuted, fontSize = 11.sp)
+                    },
+                    enabled = !isSavingProfile,
+                    modifier = Modifier.fillMaxWidth().testTag("edit_profile_bio_input")
+                )
+            }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        enabled = !isSavingProfile,
+                        onClick = { showEditProfileSheet = false }
+                    ) {
+                        Text("Batal", color = HimeEveMuted)
+                    }
+                    Button(
+                        enabled = !isSavingProfile && editedDisplayName.trim().isNotEmpty(),
+                        onClick = {
+                            isSavingProfile = true
+                            scope.launch {
+                                try {
+                                    HimeEvePreferences.setProfileInfo(
+                                        context = context,
+                                        displayName = editedDisplayName,
+                                        bio = editedBio,
+                                        avatarType = editedAvatarType,
+                                        avatarValue = editedAvatarValue
+                                    )
+                                    if (editedAvatarType == "none") {
+                                        ProfileAvatarStorage.clearAvatarFile(context)
+                                    }
+                                    if (currentUser != null) {
+                                        FirebaseAuthRepository.updateDisplayName(context, editedDisplayName)
+                                            .onSuccess { updated ->
+                                                FirestoreSyncRepository.upsertUserProfile(context.applicationContext, updated)
+                                                profileSummary = SocialRepository.loadProfileSummary(context.applicationContext, updated)
+                                            }
+                                    }
+                                    showEditProfileSheet = false
+                                    Toast.makeText(context, "Profil diperbarui", Toast.LENGTH_SHORT).show()
+                                } finally {
+                                    isSavingProfile = false
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.testTag("edit_profile_save_button")
+                    ) {
+                        Text(if (isSavingProfile) "Menyimpan..." else "Simpan", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }

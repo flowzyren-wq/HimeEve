@@ -23,15 +23,67 @@ class SeasonsRepository : BaseRepository() {
         require(seriesId > 0) { "Invalid series id" }
         return withContext(Dispatchers.IO) {
             val primary = fetchSeasonsById(seriesId)
-            if (primary.isNotEmpty()) return@withContext primary
+            if (primary.isNotEmpty()) return@withContext normalizeSeasons(primary)
 
             val cleanTitle = fallbackTitle.trim()
             if (cleanTitle.length >= 2) {
                 val recovered = recoverSeasonsByTitle(seriesId, cleanTitle)
-                if (recovered.isNotEmpty()) return@withContext recovered
+                if (recovered.isNotEmpty()) return@withContext normalizeSeasons(recovered)
             }
             emptyList()
         }
+    }
+
+    private fun normalizeSeasons(seasons: List<Season>): List<Season> =
+        seasons.mapNotNull { season ->
+            val deduped = season.episodes
+                .distinctBy { it.id }
+                .sortedWith(compareBy<Episode> { extractEpisodeSortKey(it.title) }.thenBy { it.id })
+            if (deduped.isEmpty()) null else season.copy(episodes = deduped)
+        }
+
+    private fun extractEpisodeSortKey(title: String): Double {
+        val explicit = Regex("""(?:episode|eps?\.?)\s*#?\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+            .find(title)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+        if (explicit != null) return explicit
+        val leading = Regex("""^\s*(\d+(?:\.\d+)?)\b""").find(title)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+        if (leading != null) return leading
+        return Double.MAX_VALUE
+    }
+
+    private fun isStrictTitleMatch(requestedTitle: String, candidateTitle: String): Boolean {
+        fun normalize(s: String): String = s.lowercase()
+            .replace(Regex("""\b(sub\s*indo|subtitle\s*indonesia|episode\s*\d+|eps?\s*\d+)\b"""), " ")
+            .replace(Regex("""[^a-z0-9\s]"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+
+        fun extractSeasonNum(s: String): Int? =
+            Regex("""(?:season|s)\s*(\d+)""", RegexOption.IGNORE_CASE).find(s)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                ?: Regex("""\b(\d+)(?:nd|rd|th)\s+season\b""", RegexOption.IGNORE_CASE).find(s)?.groupValues?.getOrNull(1)?.toIntOrNull()
+
+        val reqNorm = normalize(requestedTitle)
+        val candNorm = normalize(candidateTitle)
+        if (reqNorm.isBlank() || candNorm.isBlank()) return false
+        if (reqNorm == candNorm) return true
+
+        val reqSeason = extractSeasonNum(requestedTitle)
+        val candSeason = extractSeasonNum(candidateTitle)
+        if (reqSeason != null && candSeason != null && reqSeason != candSeason) return false
+
+        val spinOffMarkers = listOf("movie", "film", "ova", "ona", "special", "live action", "recap")
+        for (marker in spinOffMarkers) {
+            val reqHas = reqNorm.contains(marker)
+            val candHas = candNorm.contains(marker)
+            if (candHas && !reqHas) return false
+        }
+
+        val reqTokens = reqNorm.split(" ").filter { it.length >= 2 }.toSet()
+        val candTokens = candNorm.split(" ").filter { it.length >= 2 }.toSet()
+        if (reqTokens.isEmpty() || candTokens.isEmpty()) return false
+        val overlap = reqTokens.intersect(candTokens).size
+        val ratio = overlap.toDouble() / reqTokens.size.toDouble()
+        return ratio >= 0.75
     }
 
     private suspend fun fetchSeasonsById(seriesId: Int): List<Season> = when {
@@ -63,7 +115,11 @@ class SeasonsRepository : BaseRepository() {
         val candidates = com.himeeve.app.providers.ProviderManager.searchAll(title)
         val ordered = buildList {
             candidates.firstOrNull { it.id == seriesId }?.let { add(it) }
-            addAll(candidates.filter { it.id != seriesId && it.type == "serie" })
+            addAll(
+                candidates.filter {
+                    it.id != seriesId && it.type == "serie" && isStrictTitleMatch(title, it.title)
+                }
+            )
         }
         for (match in ordered.take(4)) {
             val seasons = runCatching { fetchSeasonsById(match.id) }.getOrDefault(emptyList())

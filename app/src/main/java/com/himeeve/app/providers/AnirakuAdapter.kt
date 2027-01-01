@@ -425,24 +425,34 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
                 val data = JSONObject(raw).optJSONObject("data") ?: return@runCatching emptyList()
                 val epArr = data.optJSONArray("episodeList") ?: return@runCatching emptyList()
                 val poster = data.optString("poster", "").trim()
-                val rawEps = mutableListOf<Episode>()
+                val rawEps = mutableListOf<Pair<Double, Episode>>()
                 for (i in epArr.length() - 1 downTo 0) {
                     val ep = epArr.optJSONObject(i) ?: continue
                     val epId = ep.optString("episodeId", "").trim().ifBlank { continue }
                     val epNum = ID_MIN + 500_000 + (abs("otaku:$epId".hashCode()) % 450_000)
                     epSlugCache[epNum] = "otaku:$epId"
+                    val epTitle = ep.optString("title", "Episode ${rawEps.size + 1}").trim()
+                    val sortKey = Regex("""(?:episode|eps?\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                        .find(epTitle)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                        ?: Regex("""episode[-/](\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                            .find(epId)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                        ?: (rawEps.size + 1).toDouble()
                     rawEps.add(
-                        Episode(
+                        sortKey to Episode(
                             id = epNum,
-                            title = ep.optString("title", "Episode ${rawEps.size + 1}").trim(),
+                            title = epTitle,
                             image = poster,
                             sources = emptyList()
                         )
                     )
                 }
                 if (rawEps.isEmpty()) return@runCatching emptyList()
-                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
-                val updated = rawEps.mapIndexed { idx, ep ->
+                val sorted = rawEps
+                    .distinctBy { it.second.id }
+                    .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+                    .map { it.second }
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(sorted.first().id) }.orEmpty()
+                val updated = sorted.mapIndexed { idx, ep ->
                     if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
                 }
                 listOf(Season(1, "Episode (Aniraku Sub Indo)", updated))
@@ -455,26 +465,32 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
                 val html = executeAnimeGGGet("$ANIMEGG_BASE$path")
                 val poster = extractAnimeGGPoster(html)
                 val epSeen = HashSet<String>()
-                val rawEps = mutableListOf<Episode>()
+                val rawEps = mutableListOf<Pair<Double, Episode>>()
                 val epRegex = Regex("""href="(/(?:[a-z0-9-]+-episode-\d+[^"#]*))"""", RegexOption.IGNORE_CASE)
                 for (m in epRegex.findAll(html)) {
-                    val epPath = m.groupValues[1]
+                    val epPath = m.groupValues[1].trimEnd('/')
                     if (!epSeen.add(epPath)) continue
+                    val epNumStr = Regex("""-episode-(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+                        .find(epPath)?.groupValues?.getOrNull(1).orEmpty()
+                    val sortKey = epNumStr.toDoubleOrNull() ?: (rawEps.size + 1).toDouble()
                     val epNum = ID_MIN + 500_000 + (abs("gg:$epPath".hashCode()) % 450_000)
                     epSlugCache[epNum] = "gg:$epPath"
                     rawEps.add(
-                        Episode(
+                        sortKey to Episode(
                             id = epNum,
-                            title = "Episode ${rawEps.size + 1}",
+                            title = if (epNumStr.isNotBlank()) "Episode $epNumStr" else "Episode ${rawEps.size + 1}",
                             image = poster,
                             sources = emptyList()
                         )
                     )
-                    if (rawEps.size >= 40) break
                 }
                 if (rawEps.isEmpty()) return@runCatching emptyList()
-                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(rawEps.first().id) }.orEmpty()
-                val updated = rawEps.mapIndexed { idx, ep ->
+                val sorted = rawEps
+                    .distinctBy { it.second.id }
+                    .sortedWith(compareBy<Pair<Double, Episode>> { it.first }.thenBy { it.second.id })
+                    .map { it.second }
+                val firstResolved = withTimeoutOrNull(4_000L) { resolveEpisode(sorted.first().id) }.orEmpty()
+                val updated = sorted.mapIndexed { idx, ep ->
                     if (idx == 0 && firstResolved.isNotEmpty()) ep.copy(sources = firstResolved) else ep
                 }
                 listOf(Season(1, "Episodes (Aniraku AnimeGG)", updated))

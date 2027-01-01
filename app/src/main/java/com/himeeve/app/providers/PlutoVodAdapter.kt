@@ -161,6 +161,16 @@ object PlutoVodAdapter : BaseRepository(), ProviderAdapter {
             val isSeries = typeStr == "series"
             val stitchedPath = it.optJSONObject("stitched")?.optString("path", "").orEmpty().trim()
             if (!isSeries && stitchedPath.isBlank()) continue
+            val durMs = it.optLong("duration", it.optLong("originalContentDuration", 0L))
+            if (category.equals("film", ignoreCase = true) && !isSeries) {
+                val lowerName = name.lowercase()
+                if (lowerName.contains("trailer") || lowerName.contains("teaser") ||
+                    lowerName.contains("promo") || lowerName.contains("behind the scenes")
+                ) {
+                    continue
+                }
+                if (durMs in 1L..1_800_000L) continue
+            }
 
             val poster = pickCover(it.optJSONArray("covers"))
             val genresArr = it.optString("genre", "").split(",").map { g -> g.trim() }.filter { g -> g.isNotBlank() }
@@ -189,6 +199,7 @@ object PlutoVodAdapter : BaseRepository(), ProviderAdapter {
                     type = if (isSeries) "serie" else "movie",
                     title = name,
                     description = it.optString("summary", it.optString("description", "")).trim(),
+                    duration = if (durMs > 60_000L) "${durMs / 60_000L} min" else null,
                     image = poster,
                     cover = poster,
                     genres = genreObjs,
@@ -207,37 +218,52 @@ object PlutoVodAdapter : BaseRepository(), ProviderAdapter {
         if (!ref.isSeries) return@withContext emptyList()
         val sess = getOrBootSession() ?: return@withContext emptyList()
         runCatching {
-            val raw = authedGet("${sess.vodBase}/v4/vod/series/${ref.plutoId}/seasons?offset=50&page=1", sess.token)
-            val seasonsArr = JSONObject(raw).optJSONArray("seasons") ?: return@runCatching emptyList()
-            val result = mutableListOf<Season>()
-            for (sIdx in 0 until seasonsArr.length()) {
-                val sObj = seasonsArr.optJSONObject(sIdx) ?: continue
-                val sNum = sObj.optInt("number", sIdx + 1)
-                val epsArr = sObj.optJSONArray("episodes") ?: continue
-                val episodes = mutableListOf<Episode>()
-                for (eIdx in 0 until epsArr.length()) {
-                    val ep = epsArr.optJSONObject(eIdx) ?: continue
-                    val path = ep.optJSONObject("stitched")?.optString("path", "").orEmpty().trim()
-                    if (path.isBlank()) continue
-                    val epNumId = ID_MIN + 500_000 + (abs("${ref.plutoId}:$sNum:${ep.optString("_id")}".hashCode()) % 450_000)
-                    epPathCache[epNumId] = path
-                    val hlsUrl = buildHlsUrl(sess, path)
-                    val epImg = pickCover(ep.optJSONArray("covers"))
-                    episodes.add(
-                        Episode(
-                            id = epNumId,
-                            title = ep.optString("name", "Episode ${eIdx + 1}").trim(),
-                            description = ep.optString("description", "").trim(),
-                            image = epImg,
-                            sources = listOf(Source(1, "Pluto HLS + Subtitle", "m3u8", hlsUrl))
+            val seasonMap = linkedMapOf<Int, MutableList<Pair<Int, Episode>>>()
+            val seenEpIds = HashSet<Int>()
+            for (page in 1..10) {
+                val raw = authedGet("${sess.vodBase}/v4/vod/series/${ref.plutoId}/seasons?offset=50&page=$page", sess.token)
+                val seasonsArr = JSONObject(raw).optJSONArray("seasons") ?: break
+                if (seasonsArr.length() == 0) break
+                var addedOnPage = 0
+                for (sIdx in 0 until seasonsArr.length()) {
+                    val sObj = seasonsArr.optJSONObject(sIdx) ?: continue
+                    val sNum = sObj.optInt("number", sIdx + 1)
+                    val epsArr = sObj.optJSONArray("episodes") ?: continue
+                    val list = seasonMap.getOrPut(sNum) { mutableListOf() }
+                    for (eIdx in 0 until epsArr.length()) {
+                        val ep = epsArr.optJSONObject(eIdx) ?: continue
+                        val path = ep.optJSONObject("stitched")?.optString("path", "").orEmpty().trim()
+                        if (path.isBlank()) continue
+                        val epNumId = ID_MIN + 500_000 + (abs("${ref.plutoId}:$sNum:${ep.optString("_id")}".hashCode()) % 450_000)
+                        if (!seenEpIds.add(epNumId)) continue
+                        epPathCache[epNumId] = path
+                        val hlsUrl = buildHlsUrl(sess, path)
+                        val epImg = pickCover(ep.optJSONArray("covers"))
+                        val epNumber = ep.optInt("number", eIdx + 1)
+                        val rawName = ep.optString("name", "Episode $epNumber").trim()
+                        val epTitle = if (rawName.startsWith("Episode", ignoreCase = true) || rawName.startsWith("Ep", ignoreCase = true)) {
+                            rawName
+                        } else {
+                            "Ep $epNumber · $rawName"
+                        }
+                        list.add(
+                            epNumber to Episode(
+                                id = epNumId,
+                                title = epTitle,
+                                description = ep.optString("description", "").trim(),
+                                image = epImg,
+                                sources = listOf(Source(1, "Pluto HLS + Subtitle", "m3u8", hlsUrl))
+                            )
                         )
-                    )
+                        addedOnPage++
+                    }
                 }
-                if (episodes.isNotEmpty()) {
-                    result.add(Season(id = sNum, title = "Season $sNum", episodes = episodes))
-                }
+                if (addedOnPage == 0) break
             }
-            result
+            seasonMap.entries.sortedBy { it.key }.mapNotNull { (sNum, eps) ->
+                val sortedEps = eps.sortedWith(compareBy<Pair<Int, Episode>> { it.first }.thenBy { it.second.id }).map { it.second }
+                if (sortedEps.isEmpty()) null else Season(id = sNum, title = "Season $sNum", episodes = sortedEps)
+            }
         }.getOrDefault(emptyList())
     }
 
