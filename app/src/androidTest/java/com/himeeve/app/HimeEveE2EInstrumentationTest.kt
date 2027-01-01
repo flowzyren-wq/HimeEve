@@ -154,17 +154,20 @@ class HimeEveE2EInstrumentationTest {
         }
         androidx.test.espresso.Espresso.pressBack()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("Unduhan Saya").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Cek Pembaruan & Tentang HimeEve").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Unduhan Saya").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cek Pembaruan & Tentang HimeEve").performScrollTo()
+        composeRule.onNodeWithText("Unduhan Saya").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("Pengaturan Aplikasi").fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodesWithText("Pengaturan Aplikasi").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("Unduhan").fetchSemanticsNodes().isNotEmpty()
         }
         androidx.test.espresso.Espresso.pressBack()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Pengingat Episode").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Pengingat Episode").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cek Pembaruan & Tentang HimeEve").performScrollTo()
+        composeRule.onNodeWithText("Pengingat Episode").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Pengaturan Aplikasi").fetchSemanticsNodes().isEmpty() &&
                 composeRule.onAllNodesWithText("Pengingat Episode").fetchSemanticsNodes().isNotEmpty()
@@ -173,7 +176,8 @@ class HimeEveE2EInstrumentationTest {
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Pengaturan Aplikasi").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Pengaturan Aplikasi").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cek Pembaruan & Tentang HimeEve").performScrollTo()
+        composeRule.onNodeWithText("Pengaturan Aplikasi").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Notifikasi Rilisan Baru").fetchSemanticsNodes().isNotEmpty()
         }
