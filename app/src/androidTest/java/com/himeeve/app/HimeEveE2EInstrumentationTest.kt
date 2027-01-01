@@ -110,11 +110,11 @@ class HimeEveE2EInstrumentationTest {
         }
         composeRule.onNodeWithText("Kimi no Na wa").performClick()
         composeRule.waitUntil(timeoutMillis = 15_000L) {
-            composeRule.onAllNodesWithText("SIAP TONTON").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("search_result_card").fetchSemanticsNodes().isNotEmpty()
         }
         android.os.SystemClock.sleep(1_200L)
         captureScreen("03_search_360dp.png")
-        composeRule.onAllNodesWithText("SIAP TONTON").onFirst().performClick()
+        composeRule.onAllNodesWithTag("search_result_card").onFirst().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000L) {
             composeRule.onAllNodesWithText("Komentar").fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithText("Video").fetchSemanticsNodes().isNotEmpty()

@@ -1,6 +1,7 @@
 package com.himeeve.app.navigation
 
 import android.content.Context
+import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -595,7 +596,9 @@ private fun SearchPosterCard(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.bounceClick(pressedScale = 0.94f, onClick = onClick)
+        modifier = modifier
+            .testTag("search_result_card")
+            .bounceClick(pressedScale = 0.94f, onClick = onClick)
     ) {
         Surface(
             shape = RoundedCornerShape(17.dp),
