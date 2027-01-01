@@ -99,9 +99,10 @@ object BackendCatalogAdapter : BaseRepository(), ProviderAdapter {
             val sources = listOf(Source(id = 1, quality = quality, type = streamType, url = streamUrl))
             streamCache[numericId] = sources
 
-            val badge = when (itemCat) {
-                "anime" -> Genre(101, "Anime")
-                "tokusatsu" -> Genre(102, "Tokusatsu")
+            val badge = when {
+                itemCat == "tokusatsu" -> Genre(102, "Tokusatsu")
+                itemCat == "donghua" || com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title, "", descText) -> Genre(104, "Donghua")
+                itemCat == "anime" -> Genre(101, "Anime")
                 else -> Genre(103, "Film")
             }
             val parsedGenres = mutableListOf(badge)

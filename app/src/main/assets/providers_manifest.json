@@ -137,7 +137,7 @@
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -150,11 +150,11 @@
     "baseUrl": "https://raw.githubusercontent.com/flowzyren-wq/himeeve-providers/main/verified-live-channels.json",
     "priority": 7,
     "supportsEpisodes": false,
-    "notes": "Direktori siaran TV film free-to-air global (HLS LIVE)."
+    "notes": "Dinonaktifkan (siaran TV di luar 4 kategori Anime/Donghua/Film/Tokusatsu)."
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -167,11 +167,11 @@
     "baseUrl": "https://raw.githubusercontent.com/flowzyren-wq/himeeve-providers/main/verified-live-channels.json",
     "priority": 7,
     "supportsEpisodes": false,
-    "notes": "Direktori siaran TV animasi free-to-air global (HLS LIVE)."
+    "notes": "Dinonaktifkan (siaran TV di luar 4 kategori Anime/Donghua/Film/Tokusatsu)."
   },
   {
     "version": "3.0.0",
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsStream": true,
     "role": "playable_stream",
@@ -184,7 +184,7 @@
     "baseUrl": "https://raw.githubusercontent.com/flowzyren-wq/himeeve-providers/main/verified-live-channels.json",
     "priority": 8,
     "supportsEpisodes": false,
-    "notes": "Siaran TV publik free-to-air Indonesia (HLS LIVE)."
+    "notes": "Dinonaktifkan (siaran TV di luar 4 kategori Anime/Donghua/Film/Tokusatsu)."
   },
   {
     "display_name": "OpenSubtitles v3 (Keyless · ind/eng)",
@@ -276,7 +276,7 @@
     "value": "donghua",
     "version": "3.0.0",
     "icon": "",
-    "type": "anime",
+    "type": "donghua",
     "role": "playable_stream",
     "sourceType": "donghua",
     "source": "on_device_adapter",
@@ -424,11 +424,11 @@
     "baseUrl": "https://sepiasearch.org/api/v1/search/videos",
     "query": "kamen rider",
     "priority": 3,
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsEpisodes": false,
     "supportsStream": true,
-    "notes": "Pencarian PeerTube terfederasi (Kamen Rider, Super Sentai, Ultraman)."
+    "notes": "Dinonaktifkan untuk menjaga integritas 4 kategori."
   },
   {
     "display_name": "PeerTube Federated · Film Lengkap",
@@ -442,18 +442,18 @@
     "baseUrl": "https://sepiasearch.org/api/v1/search/videos",
     "query": "full movie",
     "priority": 4,
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsEpisodes": false,
     "supportsStream": true,
-    "notes": "Film panjang PeerTube terfederasi (HLS/MP4 langsung dari host asal)."
+    "notes": "Dinonaktifkan untuk menjaga integritas 4 kategori."
   },
   {
     "display_name": "Donghub + Animekompi · Donghua & Anime Sub Indo",
     "value": "donghubKompi",
     "version": "3.1.0",
     "icon": "",
-    "type": "anime",
+    "type": "donghua",
     "role": "playable_stream",
     "sourceType": "donghub_kompi",
     "source": "on_device_adapter",
@@ -495,10 +495,10 @@
     "baseUrl": "https://sepiasearch.org/api/v1/search/videos",
     "query": "anime",
     "priority": 4,
-    "disabled": false,
+    "disabled": true,
     "supportsSearch": true,
     "supportsEpisodes": false,
     "supportsStream": true,
-    "notes": "Koleksi anime & OVA PeerTube terfederasi (HLS/MP4 langsung dari host asal)."
+    "notes": "Dinonaktifkan untuk menjaga integritas 4 kategori."
   }
 ]

@@ -39,6 +39,7 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         val q = config.query.trim().ifBlank {
             when (cat) {
                 "tokusatsu" -> "kamen rider full episode"
+                "donghua" -> "donghua sub indo full"
                 "anime" -> "anime full episode sub indo"
                 else -> "film indonesia full movie"
             }
@@ -93,11 +94,22 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
     suspend fun fetchAnimeCatalog(page: Int = 0): List<Movie> = coroutineScope {
         val queries = when (page) {
             0 -> listOf("anime sub indo full episode", "anime movie sub indo")
-            1 -> listOf("anime action full episode", "donghua sub indo full")
+            1 -> listOf("anime action full episode", "anime fantasy sub indo")
             else -> return@coroutineScope emptyList()
         }
         queries.map { q ->
             async { fetchQuery(q, category = "anime", minMinutes = 14, page = 0, limit = 6) }
+        }.awaitAll().flatten().distinctBy { it.id }
+    }
+
+    suspend fun fetchDonghuaCatalog(page: Int = 0): List<Movie> = coroutineScope {
+        val queries = when (page) {
+            0 -> listOf("donghua sub indo full", "battle through the heavens sub indo")
+            1 -> listOf("soul land sub indo", "perfect world donghua sub indo")
+            else -> return@coroutineScope emptyList()
+        }
+        queries.map { q ->
+            async { fetchQuery(q, category = "donghua", minMinutes = 12, page = 0, limit = 6) }
         }.awaitAll().flatten().distinctBy { it.id }
     }
 
@@ -139,9 +151,14 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
             val releaseYear = isoDate.take(4).toIntOrNull() ?: 0
             val numId = ID_MIN + (abs("dm:$vid".hashCode()) % 900_000)
             videoIdCache[numId] = vid
-            val cat = if (isTokusatsu(title)) "tokusatsu" else category
+            val cat = when {
+                isTokusatsu(title) -> "tokusatsu"
+                com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title) -> "donghua"
+                else -> category
+            }
             val genre = when (cat) {
                 "tokusatsu" -> Genre(102, "Tokusatsu")
+                "donghua" -> Genre(104, "Donghua")
                 "anime" -> Genre(101, "Anime")
                 else -> Genre(103, "Film")
             }
@@ -178,7 +195,15 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
     }
 
     private suspend fun resolveMetadataAndStream(vid: String, baseMovie: Movie): Movie? = runCatching {
-        val raw = executeRequest("https://www.dailymotion.com/player/metadata/video/$vid")
+        val metaReq = okhttp3.Request.Builder()
+            .url("https://www.dailymotion.com/player/metadata/video/$vid")
+            .header("User-Agent", "Mozilla/5.0")
+            .header("Referer", "https://www.dailymotion.com/")
+            .build()
+        val raw = fastClient.newCall(metaReq).execute().use { res ->
+            if (!res.isSuccessful) return@runCatching null
+            res.body?.string().orEmpty()
+        }
         val j = JSONObject(raw)
         if (j.optBoolean("protected_delivery", false) || j.has("error")) return@runCatching null
         val resolvedTitle = j.optString("title", baseMovie.title).ifBlank { baseMovie.title }
@@ -222,8 +247,10 @@ object DailymotionAdapter : BaseRepository(), ProviderAdapter {
         if (!com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(text)) return true
         val t = text.lowercase()
         return listOf(
-            "trailer", "teaser", "relaxing vibe", "ceo", "billionaire",
-            "alpha king", "ai drama", "lycan", "werewolf", "heiress"
+            "trailer", "teaser", "promo", "relaxing vibe", "ceo", "billionaire",
+            "alpha king", "ai drama", "lycan", "werewolf", "heiress",
+            "ghost show", "stage show", "hero show", "live show",
+            "figma", "unboxing", "toy review", "alur cerita"
         ).any { t.contains(it) }
     }
 

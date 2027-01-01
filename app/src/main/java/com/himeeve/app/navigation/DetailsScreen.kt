@@ -7,8 +7,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,12 +27,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -68,7 +72,6 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,6 +90,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.himeeve.app.ui.components.AppText as Text
 import com.himeeve.app.ui.components.HimeEvePoster
+import com.himeeve.app.ui.components.ShimmerEpisodeRow
+import com.himeeve.app.ui.components.ShimmerListCard
+import com.himeeve.app.ui.components.bounceClick
+import com.himeeve.app.ui.components.himeEveSharedPoster
+import com.himeeve.app.utils.StreamingContentFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -164,7 +172,8 @@ fun DetailsScreen(
     id: Int,
     movieViewModel: MovieViewModel,
     fallbackTitle: String = "",
-    fallbackPoster: String = ""
+    fallbackPoster: String = "",
+    autoPlay: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -202,9 +211,12 @@ fun DetailsScreen(
         }
     }
 
-    val officialCategory = remember(currentMovie.genres) {
+    val officialCategory = remember(currentMovie.genres, currentMovie.title) {
         when {
-            currentMovie.genres.any { it.id == 102 || it.title.contains("tokusatsu", ignoreCase = true) } -> "tokusatsu"
+            currentMovie.genres.any { it.id == 104 || it.title.contains("donghua", ignoreCase = true) } ||
+                StreamingContentFilter.isDonghuaTitle(currentMovie.title) -> "donghua"
+            currentMovie.genres.any { it.id == 102 || it.title.contains("tokusatsu", ignoreCase = true) } ||
+                StreamingContentFilter.isTokusatsuTitle(currentMovie.title) -> "tokusatsu"
             currentMovie.genres.any { it.id == 101 || it.title.contains("anime", ignoreCase = true) || it.title.contains("animasi", ignoreCase = true) } -> "anime"
             else -> "film"
         }
@@ -346,7 +358,10 @@ fun DetailsScreen(
 
     // UI states
     var selectedTab by rememberSaveable(id, type, "loklok-detail-tab") { mutableIntStateOf(0) } // 0 = Video, 1 = Komentar
-    var selectedSeasonIndex by remember(state.seasons) { mutableIntStateOf(0) }
+    var selectedSeasonIndex by remember(state.seasons, primaryEpisodeLocation?.seasonIndex) {
+        mutableIntStateOf((primaryEpisodeLocation?.seasonIndex ?: 0).coerceIn(0, (state.seasons.size - 1).coerceAtLeast(0)))
+    }
+    var resolvingEpisodeId by remember(id) { mutableStateOf<Int?>(null) }
     var showSeasonDropdown by remember { mutableStateOf(false) }
     var showSynopsisSheet by remember { mutableStateOf(false) }
     var showAllEpisodesSheet by remember { mutableStateOf(false) }
@@ -488,94 +503,89 @@ fun DetailsScreen(
     fun launchPlayback(
         valid: List<Source>,
         title: String,
-        episodeTracking: EpisodeTrackingLaunch? = null
+        episodeTracking: EpisodeTrackingLaunch? = null,
+        preferAutoSelect: Boolean = false
     ) {
         val candidates = valid.filter { it.url.trim().startsWith("http", ignoreCase = true) }
         if (candidates.isEmpty()) {
             Toast.makeText(context, "Sumber video belum tersedia.", Toast.LENGTH_SHORT).show()
             return
         }
-        when (candidates.size) {
-            1 -> {
-                movieViewModel.recordLastWatched(
-                    context = context,
-                    movie = currentMovie,
-                    seasonNumber = episodeTracking?.seasonNumber ?: 0,
-                    episodeNumber = episodeTracking?.episodeNumber ?: 0,
-                    episodeTitle = episodeTracking?.episodeTitle.orEmpty()
-                )
-                navigateToPlayer(
-                    navController = navController,
-                    title = title,
-                    source = candidates.first(),
-                    sources = candidates,
-                    episodeTracking = episodeTracking,
-                    movie = currentMovie,
-                    officialCategory = officialCategory
-                )
-            }
-            else -> {
-                pendingTitle = title
-                pendingSources = candidates
-                pendingEpisodeTracking = episodeTracking
-                showQualityDialog = true
-            }
+        val prefQuality = AppSettingsManager.getPreferredQuality(context)
+        val matchedPreferred = if (!prefQuality.equals("Auto", ignoreCase = true) && !prefQuality.equals("Otomatis", ignoreCase = true)) {
+            candidates.firstOrNull { it.quality.contains(prefQuality, ignoreCase = true) }
+        } else null
+        val singleOrPreferred = when {
+            candidates.size == 1 -> candidates.first()
+            matchedPreferred != null -> matchedPreferred
+            preferAutoSelect -> candidates.first()
+            else -> null
+        }
+        if (singleOrPreferred != null) {
+            movieViewModel.recordLastWatched(
+                context = context,
+                movie = currentMovie,
+                seasonNumber = episodeTracking?.seasonNumber ?: 0,
+                episodeNumber = episodeTracking?.episodeNumber ?: 0,
+                episodeTitle = episodeTracking?.episodeTitle.orEmpty()
+            )
+            navigateToPlayer(
+                navController = navController,
+                title = title,
+                source = singleOrPreferred,
+                sources = candidates,
+                episodeTracking = episodeTracking,
+                movie = currentMovie,
+                officialCategory = officialCategory
+            )
+        } else {
+            pendingTitle = title
+            pendingSources = candidates
+            pendingEpisodeTracking = episodeTracking
+            showQualityDialog = true
         }
     }
 
     fun playSources(
         title: String,
         sources: List<Source>,
-        episodeTracking: EpisodeTrackingLaunch? = null
+        episodeTracking: EpisodeTrackingLaunch? = null,
+        preferAutoSelect: Boolean = false
     ) {
         val valid = sources.filter {
             val url = it.url.trim()
             url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
         }
         if (valid.isEmpty() && episodeTracking != null) {
-            // On-demand episode resolution (Samehadaku/Anoboy/VidPrime): fetch the stream
+            // On-demand episode resolution (Samehadaku/Anoboy/Donghua): fetch the stream
             // for the tapped episode right now, store it, then continue playback.
             scope.launch {
                 val epId = episodeTracking.episodeId
-                val resolved = runCatching { ProviderManager.resolveSources(epId) }.getOrDefault(emptyList())
-                if (resolved.isNotEmpty()) {
-                    movieViewModel.updateEpisodeSources(epId, resolved)
-                    // Signed HLS URLs have no .m3u8 extension, so hand the resolved list
-                    // straight to the player instead of re-filtering it here.
-                    val prepared = resolved.filter { it.url.startsWith("http", ignoreCase = true) }
-                    if (prepared.isNotEmpty()) launchPlayback(prepared, title, episodeTracking)
-                } else {
-                    Toast.makeText(context, "Sumber video belum tersedia.", Toast.LENGTH_SHORT).show()
+                resolvingEpisodeId = epId
+                try {
+                    val resolved = runCatching { ProviderManager.resolveSources(epId) }.getOrDefault(emptyList())
+                    if (resolved.isNotEmpty()) {
+                        movieViewModel.updateEpisodeSources(epId, resolved)
+                        val prepared = resolved.filter { it.url.startsWith("http", ignoreCase = true) }
+                        if (prepared.isNotEmpty()) launchPlayback(prepared, title, episodeTracking, preferAutoSelect = preferAutoSelect)
+                    } else {
+                        Toast.makeText(context, "Sumber video belum tersedia.", Toast.LENGTH_SHORT).show()
+                    }
+                } finally {
+                    if (resolvingEpisodeId == epId) resolvingEpisodeId = null
                 }
             }
             return
         }
-        when (valid.size) {
-            0 -> Toast.makeText(context, "Sumber video belum tersedia.", Toast.LENGTH_SHORT).show()
-            1 -> {
-                movieViewModel.recordLastWatched(
-                    context = context,
-                    movie = currentMovie,
-                    seasonNumber = episodeTracking?.seasonNumber ?: 0,
-                    episodeNumber = episodeTracking?.episodeNumber ?: 0,
-                    episodeTitle = episodeTracking?.episodeTitle.orEmpty()
-                )
-                navigateToPlayer(
-                    navController = navController,
-                    title = title,
-                    source = valid.first(),
-                    sources = valid,
-                    episodeTracking = episodeTracking,
-                    movie = currentMovie,
-                    officialCategory = officialCategory
-                )
-            }
-            else -> {
-                pendingTitle = title
-                pendingSources = valid
-                pendingEpisodeTracking = episodeTracking
-                showQualityDialog = true
-            }
+        launchPlayback(valid, title, episodeTracking, preferAutoSelect = preferAutoSelect)
+    }
+
+    var autoPlayTriggered by rememberSaveable(id, type, "autoplay-triggered") { mutableStateOf(false) }
+    LaunchedEffect(autoPlay, isResolvingStreams, isSeries, state.isDetailsLoading, primarySources.isNotEmpty()) {
+        val loadingNow = isResolvingStreams || (isSeries && state.isDetailsLoading)
+        if (autoPlay && !autoPlayTriggered && !loadingNow && primarySources.isNotEmpty()) {
+            autoPlayTriggered = true
+            playSources(primaryPlayTitle, primarySources, primaryEpisodeTracking, preferAutoSelect = true)
         }
     }
 
@@ -616,7 +626,10 @@ fun DetailsScreen(
 
     val isLoadingTopPlayer = isResolvingStreams || (isSeries && state.isDetailsLoading)
 
-    Scaffold(containerColor = HimeEveBackground) { innerPadding ->
+    Scaffold(
+        containerColor = HimeEveBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding).testTag("details_lazy_column"),
             contentPadding = PaddingValues(bottom = 32.dp)
@@ -626,8 +639,9 @@ fun DetailsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(228.dp)
+                        .height(250.dp)
                         .background(Color(0xFF13161E))
+                        .himeEveSharedPoster("poster_${type}_${id}")
                         .clickable(enabled = !isLoadingTopPlayer && primarySources.isNotEmpty()) {
                             playSources(primaryPlayTitle, primarySources, primaryEpisodeTracking)
                         }
@@ -640,7 +654,7 @@ fun DetailsScreen(
                         type = currentMovie.type,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
-                        isBackdrop = currentMovie.cover.isNotBlank() && currentMovie.cover != currentMovie.image,
+                        isBackdrop = true,
                         showFallbackArtwork = false
                     )
                     Box(
@@ -656,7 +670,10 @@ fun DetailsScreen(
 
                     // Top overlay controls (Back left, Quality/Play right)
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -691,13 +708,41 @@ fun DetailsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (isLoadingTopPlayer) {
-                            CircularProgressIndicator(color = HimeEveAccent, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
-                            Text("Memuat", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color.Black.copy(alpha = 0.62f),
+                                border = BorderStroke(1.dp, HimeEveAccent.copy(alpha = 0.6f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(HimeEveAccent)
+                                    )
+                                    Text(
+                                        "Memuat stream…",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
                         } else if (primarySources.isNotEmpty()) {
                             Surface(
                                 shape = CircleShape,
                                 color = HimeEveAccent.copy(alpha = 0.94f),
-                                modifier = Modifier.size(56.dp)
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .bounceClick(pressedScale = 0.90f) {
+                                        playSources(primaryPlayTitle, primarySources, primaryEpisodeTracking)
+                                    }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(Icons.Rounded.PlayArrow, contentDescription = "Putar Video", tint = Color.White, modifier = Modifier.size(32.dp))
@@ -861,13 +906,14 @@ fun DetailsScreen(
                                     item {
                                         MetaPillBadge(
                                             text = when (officialCategory) {
+                                                "donghua" -> "Donghua"
                                                 "tokusatsu" -> "Tokusatsu"
                                                 "anime" -> "Anime"
                                                 else -> "Film"
                                             }
                                         )
                                     }
-                                    items(currentMovie.genres.filter { it.id !in setOf(101, 102, 103) }.take(2), key = { it.id }) { g ->
+                                    items(currentMovie.genres.filter { it.id !in setOf(101, 102, 103, 104) }.take(2), key = { it.id }) { g ->
                                         MetaPillBadge(text = g.title)
                                     }
                                 }
@@ -1036,16 +1082,19 @@ fun DetailsScreen(
 
                             when {
                                 state.isDetailsLoading -> {
-                                    Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator(color = HimeEveAccent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                                    }
+                                    ShimmerEpisodeRow(count = 6, modifier = Modifier.padding(vertical = 4.dp))
                                 }
                                 currentSeason != null && currentSeason.episodes.isNotEmpty() -> {
                                     val totalEps = currentSeason.episodes.size
                                     val pageSize = 24
                                     val rangeCount = (totalEps + pageSize - 1) / pageSize
-                                    var selectedRangeIndex by remember(currentSeason.id, totalEps) {
-                                        mutableIntStateOf(0)
+                                    val targetDefaultRange = if (
+                                        primaryEpisodeLocation?.seasonIndex == selectedSeasonIndex
+                                    ) {
+                                        ((primaryEpisodeLocation.episodeIndex) / pageSize).coerceIn(0, (rangeCount - 1).coerceAtLeast(0))
+                                    } else 0
+                                    var selectedRangeIndex by remember(currentSeason.id, totalEps, targetDefaultRange) {
+                                        mutableIntStateOf(targetDefaultRange)
                                     }
                                     val safeRangeIndex = selectedRangeIndex.coerceIn(0, (rangeCount - 1).coerceAtLeast(0))
                                     val rangeStart = safeRangeIndex * pageSize
@@ -1096,29 +1145,35 @@ fun DetailsScreen(
                                             val progress = state.episodeProgress[tracking.progressKey]
                                             val isCurrentNext = primaryEpisodeTracking?.progressKey == tracking.progressKey
                                             val isWatched = progress?.watched == true
+                                            val isResolvingThis = resolvingEpisodeId == ep.id
                                             val playable = ep.sources.any { SeasonsRepository.isDirectPlayableVideoUrl(it.url) } ||
                                                 ProviderManager.ownsId(ep.id)
 
                                             Surface(
                                                 modifier = Modifier
                                                     .size(52.dp)
-                                                    .clickable(enabled = playable) {
+                                                    .bounceClick(
+                                                        pressedScale = 0.90f,
+                                                        enabled = playable && resolvingEpisodeId == null
+                                                    ) {
                                                         playSources("${currentMovie.title} · ${ep.title}", ep.sources, tracking)
                                                     },
                                                 shape = RoundedCornerShape(10.dp),
                                                 color = when {
+                                                    isResolvingThis -> HimeEveAccent
                                                     isCurrentNext -> HimeEveAccentSoft
                                                     else -> HimeEveSurface
                                                 },
                                                 border = BorderStroke(
                                                     1.dp,
-                                                    if (isCurrentNext) HimeEveAccent else HimeEveLine.copy(alpha = 0.7f)
+                                                    if (isCurrentNext || isResolvingThis) HimeEveAccent else HimeEveLine.copy(alpha = 0.7f)
                                                 )
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Text(
-                                                        text = (index + 1).toString(),
+                                                        text = if (isResolvingThis) "…" else (index + 1).toString(),
                                                         color = when {
+                                                            isResolvingThis -> Color.White
                                                             !playable -> HimeEveMuted.copy(alpha = 0.45f)
                                                             isCurrentNext -> HimeEveAccent
                                                             isWatched -> HimeEveMuted
@@ -1127,7 +1182,7 @@ fun DetailsScreen(
                                                         fontWeight = FontWeight.SemiBold,
                                                         fontSize = 15.sp
                                                     )
-                                                    if (isWatched) {
+                                                    if (isWatched && !isResolvingThis) {
                                                         Box(
                                                             Modifier
                                                                 .align(Alignment.TopEnd)
@@ -1218,8 +1273,8 @@ fun DetailsScreen(
 
                 when {
                     commentsLoading -> item(key = "comments_loading") {
-                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = HimeEveAccent, modifier = Modifier.size(26.dp))
+                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            ShimmerListCard(count = 3)
                         }
                     }
                     comments.isEmpty() -> item(key = "comments_empty") {
@@ -1409,29 +1464,33 @@ fun DetailsScreen(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        for (score in 1..10) {
-                            val selected = ratingDraft == score
-                            Surface(
-                                onClick = { ratingDraft = score },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (selected) HimeEveAccent else HimeEveBackground,
-                                border = BorderStroke(1.dp, if (selected) HimeEveAccent else HimeEveLine),
-                                modifier = Modifier.weight(1f)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(1..5, 6..10).forEach { range ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        text = score.toString(),
-                                        color = if (selected) Color.White else HimeEveInk,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                range.forEach { score ->
+                                    val selected = ratingDraft == score
+                                    Surface(
+                                        onClick = { ratingDraft = score },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (selected) HimeEveAccent else HimeEveBackground,
+                                        border = BorderStroke(1.dp, if (selected) HimeEveAccent else HimeEveLine),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = score.toString(),
+                                                color = if (selected) Color.White else HimeEveInk,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1706,6 +1765,11 @@ fun DetailsScreen(
 
 @Composable
 private fun LokLokDetailTab(title: String, selected: Boolean, onClick: () -> Unit) {
+    val indicatorWidth by animateDpAsState(
+        targetValue = if (selected) 26.dp else 0.dp,
+        animationSpec = tween(220),
+        label = "detail-tab-indicator"
+    )
     Column(
         modifier = Modifier.clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1719,7 +1783,7 @@ private fun LokLokDetailTab(title: String, selected: Boolean, onClick: () -> Uni
         )
         Box(
             modifier = Modifier
-                .width(22.dp)
+                .width(indicatorWidth)
                 .height(3.dp)
                 .clip(CircleShape)
                 .background(if (selected) HimeEveAccent else Color.Transparent)
@@ -1764,7 +1828,7 @@ private fun LokLokActionButton(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .bounceClick(pressedScale = 0.92f, enabled = enabled, onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1779,7 +1843,8 @@ private fun LokLokActionButton(
             text = label,
             color = if (enabled) HimeEveInk else HimeEveMuted.copy(alpha = 0.5f),
             fontSize = 12.sp,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -1793,7 +1858,7 @@ private fun LokLokRecommendationRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .bounceClick(pressedScale = 0.97f, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1951,11 +2016,15 @@ private fun CommentComposerCard(
                         onClick = onSend,
                         enabled = !isPosting && draft.isNotBlank()
                     ) {
-                        if (isPosting) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = HimeEveAccent)
-                        } else {
-                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Kirim", tint = if (draft.isNotBlank()) HimeEveAccent else HimeEveMuted)
-                        }
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = if (isPosting) "Mengirim" else "Kirim",
+                            tint = when {
+                                isPosting -> HimeEveAccent.copy(alpha = 0.45f)
+                                draft.isNotBlank() -> HimeEveAccent
+                                else -> HimeEveMuted
+                            }
+                        )
                     }
                 }
             }

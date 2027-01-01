@@ -1,15 +1,10 @@
 package com.himeeve.app.navigation
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.*
-
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,43 +15,51 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import com.himeeve.app.ui.components.AppText as Text
-import com.himeeve.app.ui.components.PersianScriptVisualTransformation
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +67,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -75,17 +77,63 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
 import com.himeeve.app.models.Poster
+import com.himeeve.app.ui.components.AnimatedCounterText
+import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.ExpressiveFilterPill
+import com.himeeve.app.ui.components.PersianScriptVisualTransformation
+import com.himeeve.app.ui.components.ShimmerPosterRow
+import com.himeeve.app.ui.components.bounceClick
+import com.himeeve.app.ui.components.himeEveSharedPoster
 import com.himeeve.app.ui.theme.HimeEveAccent
 import com.himeeve.app.ui.theme.HimeEveAccentSoft
 import com.himeeve.app.ui.theme.HimeEveBackground
 import com.himeeve.app.ui.theme.HimeEveInk
+import com.himeeve.app.ui.theme.HimeEveLine
 import com.himeeve.app.ui.theme.HimeEveMuted
 import com.himeeve.app.ui.theme.HimeEveRating
 import com.himeeve.app.ui.theme.HimeEveSurface
 import com.himeeve.app.ui.theme.HimeEveSurfaceSoft
+import com.himeeve.app.utils.PosterPreloader
+import com.himeeve.app.utils.StreamingContentFilter
 import com.himeeve.app.viewModel.MovieViewModel
+import org.json.JSONArray
+
+private const val SEARCH_HISTORY_PREFS = "himeeve_search_history"
+private const val SEARCH_HISTORY_KEY = "recent_queries"
+
+private fun loadRecentSearchQueries(context: Context): List<String> = runCatching {
+    val raw = context.applicationContext
+        .getSharedPreferences(SEARCH_HISTORY_PREFS, Context.MODE_PRIVATE)
+        .getString(SEARCH_HISTORY_KEY, null)
+        ?: return@runCatching emptyList()
+    val arr = JSONArray(raw)
+    List(arr.length()) { idx -> arr.optString(idx).trim() }.filter { it.isNotBlank() }
+}.getOrDefault(emptyList())
+
+private fun saveRecentSearchQuery(context: Context, query: String): List<String> {
+    val clean = query.trim()
+    if (clean.length < 2) return loadRecentSearchQueries(context)
+    val updated = (listOf(clean) + loadRecentSearchQueries(context)
+        .filterNot { it.equals(clean, ignoreCase = true) })
+        .take(8)
+    val arr = JSONArray().apply { updated.forEach { put(it) } }
+    context.applicationContext
+        .getSharedPreferences(SEARCH_HISTORY_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putString(SEARCH_HISTORY_KEY, arr.toString())
+        .apply()
+    return updated
+}
+
+private fun clearRecentSearchQueries(context: Context): List<String> {
+    context.applicationContext
+        .getSharedPreferences(SEARCH_HISTORY_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .remove(SEARCH_HISTORY_KEY)
+        .apply()
+    return emptyList()
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -96,9 +144,13 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
     var showFilters by remember { mutableStateOf(false) }
     var selectedType by remember { mutableStateOf("Semua") }
     var selectedGenreId by remember { mutableStateOf(0) }
+    var recentQueries by remember { mutableStateOf(loadRecentSearchQueries(context)) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    androidx.compose.runtime.LaunchedEffect(Unit) { movieViewModel.loadWatchlist(context) }
+    LaunchedEffect(Unit) {
+        movieViewModel.loadWatchlist(context)
+        recentQueries = loadRecentSearchQueries(context)
+    }
 
     val filteredResults = remember(state.searchResults, state.brokenPosterIds, selectedType, selectedGenreId, state.genres) {
         val selectedGenreTitle = state.genres.firstOrNull { it.id == selectedGenreId }?.title.orEmpty().lowercase()
@@ -106,8 +158,8 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
             .filter {
                 it.hasPlayableStream &&
                     "${it.type}_${it.id}" !in state.brokenPosterIds &&
-                    com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(it.title, it.description) &&
-                    com.himeeve.app.utils.PosterPreloader.isValidPosterUrl(it.image.ifBlank { it.cover })
+                    StreamingContentFilter.isValidStreamingEntry(it.title, it.description) &&
+                    PosterPreloader.isValidPosterUrl(it.image.ifBlank { it.cover })
             }
             .filter { poster ->
                 val matchesType = when (selectedType) {
@@ -115,22 +167,48 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                     "Serial" -> poster.isSeries()
                     else -> true
                 }
-                val matchesGenre = selectedGenreId == 0 || poster.genres.any { g ->
-                    g.id == selectedGenreId ||
-                        (selectedGenreTitle.isNotBlank() && g.title.lowercase().contains(selectedGenreTitle)) ||
-                        (selectedGenreId == 101 && g.title.equals("Animasi", ignoreCase = true)) ||
-                        (selectedGenreId == 102 && (g.title.contains("kaiju", true) || poster.title.contains("kamen rider", true) || poster.title.contains("ultraman", true) || poster.title.contains("sentai", true) || poster.title.contains("garo", true) || poster.title.contains("godzilla", true)))
+                val isDonghua = poster.genres.any { it.id == 104 || it.title.equals("Donghua", true) } ||
+                    StreamingContentFilter.isDonghuaTitle(poster.title)
+                val isToku = poster.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) || it.title.contains("kaiju", true) } ||
+                    StreamingContentFilter.isTokusatsuTitle(poster.title)
+                val matchesGenre = when (selectedGenreId) {
+                    0 -> true
+                    104 -> isDonghua
+                    102 -> isToku
+                    101 -> !isDonghua && !isToku && poster.genres.any {
+                        it.id == 101 || it.title.equals("Anime", true) || it.title.equals("Animasi", true)
+                    }
+                    103 -> !isDonghua && !isToku && poster.genres.any {
+                        it.id == 103 || it.title.equals("Film", true)
+                    }
+                    else -> poster.genres.any { g ->
+                        g.id == selectedGenreId ||
+                            (selectedGenreTitle.isNotBlank() && g.title.lowercase().contains(selectedGenreTitle))
+                    }
                 }
                 matchesType && matchesGenre
             }
     }
     val activeFilterCount = (if (selectedType == "Semua") 0 else 1) + (if (selectedGenreId == 0) 0 else 1)
 
-    Scaffold(containerColor = HimeEveBackground) { innerPadding ->
+    val triggerSearch = { rawQuery: String ->
+        val trimmed = rawQuery.trim()
+        if (trimmed.isNotBlank()) {
+            recentQueries = saveRecentSearchQuery(context, trimmed)
+        }
+        movieViewModel.onSearchQueryChanged(rawQuery)
+        movieViewModel.submitSearch(rawQuery)
+    }
+
+    Scaffold(
+        containerColor = HimeEveBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .statusBarsPadding()
                 .padding(horizontal = 20.dp)
         ) {
             Row(
@@ -142,7 +220,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 }
                 Column(modifier = Modifier.weight(1f).padding(start = 7.dp)) {
                     Text("Cari & Temukan", style = MaterialTheme.typography.headlineMedium, color = HimeEveInk)
-                    Text("Menampilkan hasil tercepat langsung dari seluruh sumber", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                    Text("Anime, donghua, film, dan tokusatsu siap putar", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                 }
             }
 
@@ -153,7 +231,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge,
                 visualTransformation = PersianScriptVisualTransformation,
-                placeholder = { Text("Cari anime, film, atau tokusatsu...", color = HimeEveMuted) },
+                placeholder = { Text("Cari anime, donghua, film, atau tokusatsu…", color = HimeEveMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = HimeEveMuted) },
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
@@ -165,6 +243,9 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {
                     keyboardController?.hide()
+                    if (state.searchQuery.isNotBlank()) {
+                        recentQueries = saveRecentSearchQuery(context, state.searchQuery)
+                    }
                     movieViewModel.submitSearch(state.searchQuery)
                 }),
                 shape = RoundedCornerShape(17.dp),
@@ -179,18 +260,16 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 )
             )
 
-            androidx.compose.foundation.lazy.LazyRow(
+            LazyRow(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val quickCats = listOf(0 to "Semua", 101 to "Anime", 103 to "Film", 102 to "Tokusatsu")
-                items(quickCats.size, key = { quickCats[it].first }) { idx ->
-                    val (gid, label) = quickCats[idx]
-                    FilterChip(
+                val quickCats = listOf(0 to "Semua", 101 to "Anime", 104 to "Donghua", 103 to "Film", 102 to "Tokusatsu")
+                items(quickCats, key = { it.first }) { (gid, label) ->
+                    ExpressiveFilterPill(
+                        label = label,
                         selected = selectedGenreId == gid,
-                        onClick = { selectedGenreId = gid },
-                        label = { Text(label) },
-                        colors = searchFilterChipColors()
+                        onClick = { selectedGenreId = gid }
                     )
                 }
             }
@@ -200,23 +279,35 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = when {
-                        state.searchQuery.isBlank() -> "Jelajahi"
-                        state.isSearchLoading && filteredResults.isNotEmpty() -> "Hasil (${filteredResults.size}) · mencari sumber lain..."
-                        state.isSearchLoading -> "Mencari stream..."
-                        else -> "Hasil (${filteredResults.size})"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = HimeEveInk,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                )
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    when {
+                        state.searchQuery.isBlank() ->
+                            Text("Jelajahi", style = MaterialTheme.typography.titleMedium, color = HimeEveInk, maxLines = 1)
+                        state.isSearchLoading && filteredResults.isEmpty() ->
+                            Text("Mencari stream...", style = MaterialTheme.typography.titleMedium, color = HimeEveInk, maxLines = 1)
+                        else -> {
+                            Text("Hasil", style = MaterialTheme.typography.titleMedium, color = HimeEveInk, maxLines = 1)
+                            AnimatedCounterText(
+                                count = filteredResults.size,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = HimeEveAccent,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (state.isSearchLoading) {
+                                Text("· sumber lain…", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
                 Surface(
                     color = HimeEveSurface,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.clickable { showFilters = true }
+                    border = BorderStroke(0.5.dp, HimeEveLine),
+                    modifier = Modifier.bounceClick(pressedScale = 0.94f) { showFilters = true }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -224,13 +315,19 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Icon(Icons.Rounded.FilterList, contentDescription = null, tint = HimeEveInk, modifier = Modifier.size(17.dp))
-                        Text(if (activeFilterCount > 0) "Filter ($activeFilterCount)" else "Filter", style = MaterialTheme.typography.labelLarge, color = HimeEveInk)
+                        Text(
+                            if (activeFilterCount > 0) "Filter ($activeFilterCount)" else "Filter",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = HimeEveInk,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
 
             if (state.isSearchLoading && filteredResults.isNotEmpty()) {
-                androidx.compose.material3.LinearProgressIndicator(
+                LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).height(2.5.dp),
                     color = HimeEveAccent,
                     trackColor = HimeEveAccentSoft
@@ -241,41 +338,103 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 when {
                     state.searchQuery.isBlank() -> {
                         Column(
-                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .padding(top = 12.dp, bottom = 104.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Surface(color = HimeEveAccentSoft, shape = CircleShape, modifier = Modifier.size(72.dp)) {
+                            if (recentQueries.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.History, contentDescription = null, tint = HimeEveMuted, modifier = Modifier.size(16.dp))
+                                            Text("Riwayat Pencarian", style = MaterialTheme.typography.labelLarge, color = HimeEveInk)
+                                        }
+                                        TextButton(
+                                            onClick = { recentQueries = clearRecentSearchQueries(context) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        ) {
+                                            Text("Hapus", color = HimeEveAccent, fontSize = 12.sp)
+                                        }
+                                    }
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        recentQueries.forEach { past ->
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = HimeEveSurface,
+                                                border = BorderStroke(0.5.dp, HimeEveLine),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .bounceClick(pressedScale = 0.94f) {
+                                                        keyboardController?.hide()
+                                                        triggerSearch(past)
+                                                    }
+                                            ) {
+                                                Text(
+                                                    past,
+                                                    color = HimeEveInk,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+                            Surface(color = HimeEveAccentSoft, shape = CircleShape, modifier = Modifier.size(68.dp)) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Search, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(32.dp))
+                                    Icon(Icons.Rounded.Search, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(30.dp))
                                 }
                             }
                             Text("Mau nonton apa hari ini?", style = MaterialTheme.typography.titleLarge, color = HimeEveInk)
                             Text(
-                                "Cari anime, film, atau tokusatsu, lalu pakai filter untuk hasil lebih akurat.",
+                                "Cari anime, donghua, film, atau tokusatsu, lalu pakai filter untuk hasil lebih akurat.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = HimeEveMuted
+                                color = HimeEveMuted,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
-                            Spacer(Modifier.height(4.dp))
                             Text("Pencarian Populer", style = MaterialTheme.typography.labelLarge, color = HimeEveInk)
-                            androidx.compose.foundation.layout.FlowRow(
+                            FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                listOf("Kimi no Na wa", "One Piece", "Kamen Rider", "Ultraman", "Naruto", "Godzilla").forEach { suggestion ->
+                                listOf("One Piece", "Soul Land", "Kamen Rider", "Ultraman", "Kimi no Na wa", "Godzilla").forEach { suggestion ->
                                     Surface(
-                                        onClick = {
-                                            movieViewModel.onSearchQueryChanged(suggestion)
-                                            movieViewModel.submitSearch(suggestion)
-                                        },
                                         shape = RoundedCornerShape(50),
                                         color = HimeEveSurface,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .bounceClick(pressedScale = 0.94f) {
+                                                keyboardController?.hide()
+                                                triggerSearch(suggestion)
+                                            }
                                     ) {
                                         Text(
                                             suggestion,
                                             color = HimeEveInk,
                                             style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                                         )
                                     }
@@ -288,8 +447,8 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                             modifier = Modifier.fillMaxSize().padding(top = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            com.himeeve.app.ui.components.ShimmerPosterRow(count = 3)
-                            com.himeeve.app.ui.components.ShimmerPosterRow(count = 3)
+                            ShimmerPosterRow(count = 3)
+                            ShimmerPosterRow(count = 3)
                         }
                     }
                     filteredResults.isEmpty() -> {
@@ -301,7 +460,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                             androidx.compose.foundation.Image(
                                 painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.mascot_hime_splash),
                                 contentDescription = null,
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier.size(116.dp)
                             )
                             Text(
@@ -312,7 +471,8 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                             Text(
                                 state.searchError ?: if (state.searchResults.isEmpty()) "Coba kata kunci atau ejaan lain." else "Coba hapus salah satu filter aktif.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = HimeEveMuted
+                                color = HimeEveMuted,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (activeFilterCount > 0) {
@@ -325,7 +485,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)
                                 ) {
-                                    Text("Coba lagi", fontWeight = FontWeight.SemiBold)
+                                    Text("Coba lagi", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -335,7 +495,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(2),
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = 5.dp, bottom = 26.dp),
+                                contentPadding = PaddingValues(top = 5.dp, bottom = 104.dp),
                                 horizontalArrangement = Arrangement.spacedBy(13.dp),
                                 verticalArrangement = Arrangement.spacedBy(17.dp)
                             ) {
@@ -353,7 +513,8 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                                             )
                                         },
                                         onWatchlist = { movieViewModel.toggleWatchlist(context, poster.toMovie()) },
-                                        onPosterFailed = { movieViewModel.markPosterBroken(poster.type, poster.id) }
+                                        onPosterFailed = { movieViewModel.markPosterBroken(poster.type, poster.id) },
+                                        modifier = Modifier.animateItem()
                                     )
                                 }
                             }
@@ -377,7 +538,7 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Filter hasil", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                        Text("Sesuaikan jenis tayangan dan genre", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                        Text("Sesuaikan jenis tayangan dan kategori", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                     }
                     TextButton(onClick = { selectedType = "Semua"; selectedGenreId = 0 }) {
                         Text("Atur Ulang", color = HimeEveAccent)
@@ -394,12 +555,12 @@ fun SearchScreen(navController: NavController, movieViewModel: MovieViewModel) {
                         )
                     }
                 }
-                Text("Genre", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
+                Text("Kategori", style = MaterialTheme.typography.titleMedium, color = HimeEveInk)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = selectedGenreId == 0,
                         onClick = { selectedGenreId = 0 },
-                        label = { Text("Semua genre") },
+                        label = { Text("Semua") },
                         colors = searchFilterChipColors()
                     )
                     state.genres.forEach { genre ->
@@ -430,27 +591,24 @@ private fun SearchPosterCard(
     isInWatchlist: Boolean,
     onClick: () -> Unit,
     onWatchlist: () -> Unit,
-    onPosterFailed: () -> Unit = {}
+    onPosterFailed: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val cardScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.975f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "searchPosterPressScale"
-    )
     Column(
-        modifier = Modifier
-            .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+        modifier = modifier.bounceClick(pressedScale = 0.94f, onClick = onClick)
     ) {
-        Card(
+        Surface(
             shape = RoundedCornerShape(17.dp),
-            colors = CardDefaults.cardColors(containerColor = HimeEveSurface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            color = HimeEveSurface,
+            shadowElevation = 0.dp,
+            border = BorderStroke(0.5.dp, HimeEveLine.copy(alpha = 0.85f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .himeEveSharedPoster("poster_${poster.type}_${poster.id}")
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(HimeEveSurfaceSoft)
+                modifier = Modifier.fillMaxSize().background(HimeEveSurfaceSoft)
             ) {
                 com.himeeve.app.ui.components.HimeEvePoster(
                     title = poster.title,
@@ -513,7 +671,6 @@ private fun SearchPosterCard(
     }
 }
 
-
 @Composable
 private fun AnimatedSearchResults(content: @Composable () -> Unit) {
     AnimatedVisibility(
@@ -523,7 +680,6 @@ private fun AnimatedSearchResults(content: @Composable () -> Unit) {
         content()
     }
 }
-
 
 @Composable
 private fun searchFilterChipColors() = FilterChipDefaults.filterChipColors(

@@ -718,7 +718,7 @@ fun PlayerScreen(
         }
     }
 
-    fun persistHistorySnapshot(pos: Long, dur: Long, completed: Boolean, capturedAt: Long) {
+    suspend fun persistHistorySnapshot(pos: Long, dur: Long, completed: Boolean, capturedAt: Long) {
         val hMeta = historyMeta
         val tracking = episodeTracking
         val entry = when {
@@ -756,9 +756,7 @@ fun PlayerScreen(
         }
         if (entry != null) {
             runCatching {
-                kotlinx.coroutines.runBlocking {
-                    FirestoreSyncRepository.syncWatchHistoryEntry(context.applicationContext, entry)
-                }
+                FirestoreSyncRepository.syncWatchHistoryEntry(context.applicationContext, entry)
             }
         }
     }
@@ -1171,7 +1169,18 @@ fun PlayerScreen(
                         startPosMs = exoPlayer.currentPosition.coerceAtLeast(0L)
                         dragSeekMs = startPosMs
                         val winAttrs = activity?.window?.attributes
-                        startBrightness = winAttrs?.screenBrightness?.takeIf { it in 0f..1f } ?: 0.5f
+                        val winBrightness = winAttrs?.screenBrightness
+                        startBrightness = if (winBrightness != null && winBrightness in 0f..1f) {
+                            winBrightness
+                        } else {
+                            runCatching {
+                                android.provider.Settings.System.getInt(
+                                    context.contentResolver,
+                                    android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                                    128
+                                ) / 255f
+                            }.getOrDefault(0.5f).coerceIn(0.05f, 1.0f)
+                        }
                         maxVolume = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
                         startVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: (maxVolume / 2)
                         if (startOffset.x < containerWidthPx * 0.45f) {
@@ -1182,7 +1191,9 @@ fun PlayerScreen(
                         if (gestureKind == 1 && duration > 0L) {
                             exoPlayer.seekTo(dragSeekMs)
                             currentPosition = dragSeekMs
+                            seekDraft = dragSeekMs.toFloat()
                         }
+                        isSeeking = false
                         if (meterHudDragging) {
                             meterHudDragging = false
                             meterHudHideNonce++
@@ -1190,6 +1201,7 @@ fun PlayerScreen(
                         gestureKind = 0
                     },
                     onDragCancel = {
+                        isSeeking = false
                         if (meterHudDragging) {
                             meterHudDragging = false
                             meterHudHideNonce++
@@ -1214,6 +1226,8 @@ fun PlayerScreen(
                             1 -> if (duration > 0L) {
                                 val deltaMs = ((accumX / containerWidthPx.toFloat()) * 90_000f).toLong()
                                 dragSeekMs = (startPosMs + deltaMs).coerceIn(0L, duration)
+                                isSeeking = true
+                                seekDraft = dragSeekMs.toFloat()
                                 val deltaSec = ((dragSeekMs - startPosMs) / 1000L)
                                 val sign = if (deltaSec >= 0) "+" else ""
                                 showHud("${formatTime(dragSeekMs)} (${sign}${deltaSec} dtk)")
@@ -1554,16 +1568,16 @@ fun PlayerScreen(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 20.dp, vertical = 16.dp),
+                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     PlayerRoundButton(onClick = { navController.popBackStack() }, description = "Kembali") {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = Color.White)
                     }
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(2.dp))
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             buildString {
                                 append(activeSource?.quality?.takeIf { it.isNotBlank() } ?: "Kualitas Otomatis")
@@ -1579,8 +1593,27 @@ fun PlayerScreen(
                                 )
                             },
                             color = Color.White.copy(alpha = 0.74f),
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    if (availableSources.size > 1) {
+                        Surface(
+                            onClick = { showSettings = true },
+                            shape = RoundedCornerShape(50),
+                            color = Color.Black.copy(alpha = 0.44f)
+                        ) {
+                            Text(
+                                text = activeSource?.quality?.ifBlank { "Server" } ?: "Server",
+                                color = HimeEveAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            )
+                        }
                     }
                     if (seriesEpisodes.isNotEmpty()) {
                         Surface(
@@ -1589,32 +1622,34 @@ fun PlayerScreen(
                             color = Color.Black.copy(alpha = 0.44f)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Rounded.PlaylistPlay, contentDescription = "Daftar Episode", tint = Color.White, modifier = Modifier.size(18.dp))
-                                Text("Episode", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                Icon(Icons.Rounded.PlaylistPlay, contentDescription = "Daftar Episode", tint = Color.White, modifier = Modifier.size(17.dp))
+                                Text("Ep", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
-                    PlayerRoundButton(
-                        onClick = {
-                            resizeMode = when (resizeMode) {
-                                AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            }
-                            val label = when (resizeMode) {
-                                AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom (Penuh Potong)"
-                                AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Penuh (Stretch)"
-                                else -> "Pas (Asli)"
-                            }
-                            showHud("Rasio Layar: $label")
-                        },
-                        description = "Rasio Layar"
-                    ) {
-                        Icon(Icons.Rounded.AspectRatio, contentDescription = null, tint = Color.White)
+                    if (containerWidthPx >= 1100) {
+                        PlayerRoundButton(
+                            onClick = {
+                                resizeMode = when (resizeMode) {
+                                    AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                }
+                                val label = when (resizeMode) {
+                                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom (Penuh Potong)"
+                                    AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Penuh (Stretch)"
+                                    else -> "Pas (Asli)"
+                                }
+                                showHud("Rasio Layar: $label")
+                            },
+                            description = "Rasio Layar"
+                        ) {
+                            Icon(Icons.Rounded.AspectRatio, contentDescription = null, tint = Color.White)
+                        }
                     }
                     PlayerRoundButton(
                         onClick = {
@@ -1625,11 +1660,13 @@ fun PlayerScreen(
                     ) {
                         Icon(Icons.Rounded.LockOpen, contentDescription = null, tint = Color.White)
                     }
-                    PlayerRoundButton(
-                        onClick = { activity?.let { com.himeeve.app.utils.PipHelper.enterPip(it) } },
-                        description = "Picture in Picture"
-                    ) {
-                        Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null, tint = Color.White)
+                    if (containerWidthPx >= 1000) {
+                        PlayerRoundButton(
+                            onClick = { activity?.let { com.himeeve.app.utils.PipHelper.enterPip(it) } },
+                            description = "Picture in Picture"
+                        ) {
+                            Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null, tint = Color.White)
+                        }
                     }
                     PlayerRoundButton(onClick = { showSettings = true }, description = "Pengaturan Pemutaran") {
                         Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.White)
@@ -1776,6 +1813,8 @@ fun PlayerScreen(
                 ) {
                     itemsIndexed(seriesEpisodes, key = { idx, item -> "${item.tracking.progressKey}_$idx" }) { _, item ->
                         val isCurrent = item.episode.id == episodeTracking?.episodeId
+                        val epProgress = movieViewModel?.state?.episodeProgress?.get(item.tracking.progressKey)
+                        val isWatched = epProgress?.watched == true
                         Surface(
                             color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(14.dp),
@@ -1784,35 +1823,61 @@ fun PlayerScreen(
                                 else showEpisodeDrawer = false
                             }
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Text(
-                                    "S${item.seasonNumber}:E${item.episodeNumber}",
-                                    color = HimeEveAccent,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
-                                )
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
                                     Text(
-                                        item.episode.title,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        "S${item.seasonNumber}:E${item.episodeNumber}",
+                                        color = HimeEveAccent,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
                                     )
-                                    item.episode.duration?.takeIf { it.isNotBlank() }?.let { dur ->
-                                        Text(dur, color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            item.episode.title,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        item.episode.duration?.takeIf { it.isNotBlank() }?.let { dur ->
+                                            Text(dur, color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    if (isWatched && !isCurrent) {
+                                        Text(
+                                            "Selesai ✓",
+                                            color = Color(0xFF059669),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    } else {
+                                        Text(
+                                            if (isCurrent) "Sedang diputar" else "Putar",
+                                            color = if (isCurrent) HimeEveAccent else HimeEveMuted,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     }
                                 }
-                                Text(
-                                    if (isCurrent) "Sedang diputar" else "Putar",
-                                    color = if (isCurrent) HimeEveAccent else HimeEveMuted,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                val frac = epProgress?.let {
+                                    if (it.durationMs > 0L) (it.positionMs.toFloat() / it.durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                                } ?: 0f
+                                if (frac > 0.02f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(if (isWatched) 1f else frac)
+                                            .height(2.5.dp)
+                                            .background(if (isWatched) Color(0xFF059669) else HimeEveAccent)
+                                    )
+                                }
                             }
                         }
                     }

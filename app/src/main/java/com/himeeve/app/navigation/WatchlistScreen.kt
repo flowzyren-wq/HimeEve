@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -50,6 +52,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.HimeEvePoster
+import com.himeeve.app.ui.components.bounceClick
+import com.himeeve.app.ui.components.himeEveSharedPoster
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,9 +114,15 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
     // Refresh when returning from a collection or title detail screen.
     LaunchedEffect(backStackEntry) { refreshCollections() }
 
-    Scaffold(containerColor = HimeEveBackground) { innerPadding ->
+    Scaffold(
+        containerColor = HimeEveBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .statusBarsPadding()
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
@@ -169,7 +180,7 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                 if (target == LibraryTab.WATCHLIST.name) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 22.dp, bottom = 30.dp),
+                        contentPadding = PaddingValues(top = 22.dp, bottom = 104.dp),
                         verticalArrangement = Arrangement.spacedBy(27.dp)
                     ) {
                         item(key = "watchlist_movies") {
@@ -179,7 +190,7 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                                 icon = { Icon(Icons.Rounded.Movie, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(19.dp)) },
                                 movies = movies,
                                 emptyMessage = "Film yang kamu simpan akan muncul di sini",
-                                onOpen = { movie -> openDetails(navController, movie.type, movie.id) },
+                                onOpen = { movie -> openDetails(navController, movie) },
                                 onRemove = { movieViewModel.toggleWatchlist(context, it) }
                             )
                         }
@@ -190,9 +201,32 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                                 icon = { Icon(Icons.Rounded.Tv, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(19.dp)) },
                                 movies = series,
                                 emptyMessage = "Serial yang kamu simpan akan muncul di sini",
-                                onOpen = { movie -> openDetails(navController, movie.type, movie.id) },
+                                onOpen = { movie -> openDetails(navController, movie) },
                                 onRemove = { movieViewModel.toggleWatchlist(context, it) }
                             )
+                        }
+                        if (movies.isEmpty() && series.isEmpty()) {
+                            item(key = "watchlist_empty_cta") {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    androidx.compose.foundation.Image(
+                                        painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.mascot_fox_sleeping),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(110.dp)
+                                    )
+                                    Button(
+                                        onClick = { navController.navigate("Home screen") { launchSingleTop = true } },
+                                        shape = RoundedCornerShape(13.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White)
+                                    ) {
+                                        Text("Jelajahi Katalog", color = Color.White, maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
                         }
                     }
                 } else {
@@ -213,7 +247,7 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Daftar Baru", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                                Text("Daftar Baru", style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, softWrap = false)
                             }
                         }
 
@@ -223,14 +257,16 @@ fun WatchlistScreen(navController: NavController, movieViewModel: MovieViewModel
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(2),
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+                                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 104.dp),
                                 horizontalArrangement = Arrangement.spacedBy(13.dp),
                                 verticalArrangement = Arrangement.spacedBy(15.dp)
                             ) {
                                 items(collections, key = { it.id }) { collection ->
-                                    CollectionCard(collection = collection) {
-                                        navController.navigate("Collection screen/${collection.id}")
-                                    }
+                                    CollectionCard(
+                                        collection = collection,
+                                        modifier = Modifier.animateItem(),
+                                        onClick = { navController.navigate("Collection screen/${collection.id}") }
+                                    )
                                 }
                             }
                         }
@@ -335,11 +371,20 @@ private fun WatchlistSection(
 @Composable
 private fun WatchlistPoster(movie: Movie, onOpen: () -> Unit, onRemove: () -> Unit) {
     Column(
-        modifier = Modifier.width(132.dp).clickable(onClick = onOpen),
+        modifier = Modifier
+            .width(132.dp)
+            .bounceClick(pressedScale = 0.94f, onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(16.dp)).background(HimeEveSurfaceSoft)) {
-            com.himeeve.app.ui.components.HimeEvePoster(
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(190.dp)
+                .himeEveSharedPoster("poster_${movie.type}_${movie.id}")
+                .clip(RoundedCornerShape(16.dp))
+                .background(HimeEveSurfaceSoft)
+        ) {
+            HimeEvePoster(
                 title = movie.title,
                 posterUrl = movie.image.ifBlank { movie.cover },
                 year = movie.year,
@@ -365,18 +410,18 @@ private fun WatchlistPoster(movie: Movie, onOpen: () -> Unit, onRemove: () -> Un
 }
 
 @Composable
-private fun CollectionCard(collection: CustomCollection, onClick: () -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "collection-card-scale"
-    )
+private fun CollectionCard(
+    collection: CustomCollection,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     Column(
-        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(18.dp)).background(HimeEveSurface)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick).padding(10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(HimeEveSurface)
+            .bounceClick(pressedScale = 0.95f, onClick = onClick)
+            .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(modifier = Modifier.fillMaxWidth().height(142.dp).clip(RoundedCornerShape(13.dp)).background(HimeEveSurfaceSoft)) {
@@ -385,26 +430,51 @@ private fun CollectionCard(collection: CustomCollection, onClick: () -> Unit) {
                 0 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.CollectionsBookmark, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(32.dp))
                 }
-                1 -> AsyncImage(
-                    model = covers.first().image.ifBlank { covers.first().cover },
-                    contentDescription = covers.first().title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
+                1 -> covers.first().let { m ->
+                    HimeEvePoster(
+                        title = m.title,
+                        posterUrl = m.image.ifBlank { m.cover },
+                        year = m.year,
+                        type = m.type,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
                 2 -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    covers.forEach { movie ->
-                        AsyncImage(model = movie.image.ifBlank { movie.cover }, contentDescription = movie.title, modifier = Modifier.weight(1f).fillMaxSize(), contentScale = ContentScale.Crop)
+                    covers.forEach { m ->
+                        HimeEvePoster(
+                            title = m.title,
+                            posterUrl = m.image.ifBlank { m.cover },
+                            year = m.year,
+                            type = m.type,
+                            modifier = Modifier.weight(1f).fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
                     }
                 }
                 else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        covers.take(2).forEach { movie ->
-                            AsyncImage(model = movie.image.ifBlank { movie.cover }, contentDescription = movie.title, modifier = Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Crop)
+                        covers.take(2).forEach { m ->
+                            HimeEvePoster(
+                                title = m.title,
+                                posterUrl = m.image.ifBlank { m.cover },
+                                year = m.year,
+                                type = m.type,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                contentScale = ContentScale.Crop
+                            )
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        covers.drop(2).forEach { movie ->
-                            AsyncImage(model = movie.image.ifBlank { movie.cover }, contentDescription = movie.title, modifier = Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Crop)
+                        covers.drop(2).forEach { m ->
+                            HimeEvePoster(
+                                title = m.title,
+                                posterUrl = m.image.ifBlank { m.cover },
+                                year = m.year,
+                                type = m.type,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                contentScale = ContentScale.Crop
+                            )
                         }
                     }
                 }

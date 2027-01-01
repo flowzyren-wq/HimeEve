@@ -95,9 +95,10 @@ class OpenVideoAndUrlValidationTest {
     @Test
     fun curatedGenres_includePlayableIndonesianCategories() {
         assertEquals("Anime", GenreRepository.titleForId(101))
+        assertEquals("Donghua", GenreRepository.titleForId(104))
         assertEquals("Tokusatsu", GenreRepository.titleForId(102))
         assertEquals("Film", GenreRepository.titleForId(103))
-        assertEquals("Live TV", GenreRepository.titleForId(110))
+        assertEquals(null, GenreRepository.titleForId(110))
         assertTrue(GenreRepository.CURATED_GENRES.size >= 12)
     }
 }

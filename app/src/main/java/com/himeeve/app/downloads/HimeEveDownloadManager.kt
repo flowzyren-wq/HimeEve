@@ -131,8 +131,13 @@ object HimeEveDownloadManager {
                 "https://samehadaku.email/" to "https://samehadaku.email"
             else -> null to null
         }
+        val userAgent = if (host.contains("dailymotion.com") || host.contains("dmcdn.net")) {
+            "Mozilla/5.0"
+        } else {
+            HimeEveHttpClient.BROWSER_USER_AGENT
+        }
         return buildMap {
-            put("User-Agent", HimeEveHttpClient.BROWSER_USER_AGENT)
+            put("User-Agent", userAgent)
             if (referer != null) put("Referer", referer)
             if (origin != null) put("Origin", origin)
             if (cookieHeader.isNotBlank()) put("Cookie", cookieHeader)

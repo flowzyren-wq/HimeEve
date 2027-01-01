@@ -83,8 +83,90 @@ object StreamingContentFilter {
             "vietsub",
             "tokuvn\\.com",
             "tập\\s*\\d+",
-            "kamen\\s+rider\\s+kamen\\s+rider"
+            "\\bdublado\\b",
+            "\\bvostfr\\b",
+            "\\bsub\\s*esp\\b",
+            "\\bita\\b",
+            "kamen\\s+rider\\s+kamen\\s+rider",
+            "\\biptv\\b",
+            "\\bbrtv\\b",
+            "\\bbtv\\b",
+            "ahsan\\s*tv",
+            "al\\s*wafa\\s*tarim",
+            "3abn",
+            "abn\\s*bible",
+            "adult\\s*swim",
+            "\\btvri\\b",
+            "\\brcti\\b",
+            "\\bsctv\\b",
+            "\\bindosiar\\b",
+            "\\bkompas\\s*tv\\b",
+            "\\bmetro\\s*tv\\b",
+            "\\blive\\s*tv\\b",
+            "breaking\\s*news",
+            "berita\\s*terkini"
         ).joinToString("|"),
+        option = RegexOption.IGNORE_CASE
+    )
+
+    private val DONGHUA_TITLE_REGEX = Regex(
+        pattern = listOf(
+            "\\bdonghua\\b",
+            "\\banichin\\b",
+            "\\bdonghub\\b",
+            "battle\\s+through\\s+the\\s+heavens",
+            "\\bbtth\\b",
+            "soul\\s+land",
+            "douluo\\s+dalu",
+            "renegade\\s+immortal",
+            "xian\\s+ni",
+            "perfect\\s+world",
+            "wanmei\\s+shijie",
+            "swallowed\\s+star",
+            "tunshi\\s+xingkong",
+            "throne\\s+of\\s+seal",
+            "shen\\s+yin\\s+wangzuo",
+            "martial\\s+universe",
+            "wu\\s+dong\\s+qian\\s+kun",
+            "jade\\s+dynasty",
+            "zhu\\s+xian",
+            "stellar\\s+transformations",
+            "xingchen\\s+bian",
+            "apotheosis",
+            "tales\\s+of\\s+demons\\s+and\\s+gods",
+            "a\\s+record\\s+of\\s+a\\s+mortal",
+            "fanren\\s+xiuxian",
+            "shrouding\\s+the\\s+heavens",
+            "zhe\\s+tian",
+            "warriors\\s+brisk\\s+in\\s+snow",
+            "the\\s+demon\\s+hunter",
+            "cang\\s+yuan\\s+tu",
+            "big\\s+brother",
+            "my\\s+senior\\s+brother\\s+is\\s+too\\s+steady",
+            "sword\\s+of\\s+coming",
+            "jian\\s+lai",
+            "slay\\s+the\\s+gods",
+            "fog\\s+hill\\s+of\\s+five\\s+elements",
+            "link\\s+click",
+            "shiguang\\s+dailiren",
+            "heaven\\s+official'?s\\s+blessing",
+            "tian\\s+guan\\s+ci\\s+fu",
+            "mo\\s+dao\\s+zu\\s+shi",
+            "grandmaster\\s+of\\s+demonic\\s+cultivation",
+            "king'?s\\s+avatar",
+            "quanzhi\\s+gaoshou",
+            "against\\s+the\\s+sky\\s+supreme",
+            "legend\\s+of\\s+constancy",
+            "tales\\s+of\\s+herding\\s+gods",
+            "mu\\s+shen\\s+ji",
+            "eclipse\\s+of\\s+illusion",
+            "lord\\s+of\\s+mysteries"
+        ).joinToString("|"),
+        option = RegexOption.IGNORE_CASE
+    )
+
+    private val TOKUSATSU_TITLE_REGEX = Regex(
+        pattern = "\\b(kamen\\s+rider|ultraman|super\\s+sentai|sentai|garo|godzilla|gridman|metal\\s+hero|power\\s+rangers|zeztz|gavv|gozyuger|boonboomger|gotchard|geats)\\b",
         option = RegexOption.IGNORE_CASE
     )
 
@@ -94,8 +176,17 @@ object StreamingContentFilter {
         "commons.wikimedia.org",
         "loc.gov",
         "exode.me",
-        "virtual-girls-are"
+        "virtual-girls-are",
+        "iptv-org.github.io"
     )
+
+    fun isDonghuaTitle(title: String, status: String = "", description: String = ""): Boolean {
+        val combined = "$title $status $description"
+        return DONGHUA_TITLE_REGEX.containsMatchIn(combined)
+    }
+
+    fun isTokusatsuTitle(title: String): Boolean =
+        TOKUSATSU_TITLE_REGEX.containsMatchIn(title)
 
     fun isValidStreamingEntry(title: String, description: String = ""): Boolean {
         val cleanTitle = title.trim()
@@ -104,7 +195,9 @@ object StreamingContentFilter {
         if (description.isNotBlank() && (
                 description.contains("archive.org", ignoreCase = true) ||
                     description.contains("blender", ignoreCase = true) ||
-                    description.contains("godot", ignoreCase = true)
+                    description.contains("godot", ignoreCase = true) ||
+                    description.contains("iptv", ignoreCase = true) ||
+                    description.contains("free-to-air", ignoreCase = true)
                 )
         ) return false
         if (cleanTitle.equals("Spring", ignoreCase = true) && description.isBlank()) return false
@@ -113,6 +206,7 @@ object StreamingContentFilter {
 
     fun isValidStreamingMovie(movie: Movie): Boolean {
         if (!isValidStreamingEntry(movie.title, movie.description)) return false
+        if (movie.genres.orEmpty().any { it.id == 110 || it.title.equals("Live TV", ignoreCase = true) }) return false
         if (!movie.hasPlayableStream) return false
         if (movie.streamHealth.equals("unavailable", ignoreCase = true) ||
             movie.streamHealth.equals("dead", ignoreCase = true)

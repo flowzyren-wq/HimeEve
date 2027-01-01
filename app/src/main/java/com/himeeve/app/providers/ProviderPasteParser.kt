@@ -45,7 +45,7 @@ object ProviderPasteParser {
             return ParsedProviderInput.Invalid("Sumber archive.org diblokir sesuai aturan HimeEve.")
         }
 
-        val cat = defaultCategory.lowercase().takeIf { it in setOf("anime", "film", "tokusatsu") } ?: "film"
+        val cat = defaultCategory.lowercase().takeIf { it in setOf("anime", "donghua", "film", "tokusatsu") } ?: "film"
         val cleanName = customDisplayName.trim()
 
         if (input.startsWith("[")) {
@@ -118,7 +118,7 @@ object ProviderPasteParser {
         }
         if (!baseUrl.startsWith("https://", ignoreCase = true)) return null
         val effectiveType = (raw.type as String?).orEmpty().trim().lowercase()
-            .takeIf { it in setOf("anime", "film", "tokusatsu", "global") }
+            .takeIf { it in setOf("anime", "donghua", "film", "tokusatsu", "global") }
             ?: defaultCategory
         val effectiveRole = (raw.role as String?).orEmpty().trim().ifBlank { "playable_stream" }
         val effectiveValue = (raw.value as String?).orEmpty().trim().ifBlank {

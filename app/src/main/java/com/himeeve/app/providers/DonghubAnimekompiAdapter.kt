@@ -51,9 +51,29 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
     override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> =
         withContext(Dispatchers.IO) {
             val cat = category.lowercase()
-            if (cat != "anime" && cat != "all" && cat.isNotBlank()) return@withContext emptyList()
-            fetchHome(page)
+            when (cat) {
+                "donghua" -> fetchDonghuaHome(page)
+                "anime" -> fetchHome(page).filter { m -> m.genres.any { it.id == 101 } }
+                "", "all" -> fetchHome(page)
+                else -> emptyList()
+            }
         }
+
+    suspend fun fetchAnimeHome(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        if (page > 0) return@withContext emptyList()
+        val ak = withTimeoutOrNull(5_000L) {
+            runCatching { fetchAnimekompiHome().take(10) }.getOrDefault(emptyList())
+        }.orEmpty()
+        filterPlayable(ak).filter { m -> m.genres.any { it.id == 101 } }
+    }
+
+    suspend fun fetchDonghuaHome(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
+        if (page > 1) return@withContext emptyList()
+        val direct = withTimeoutOrNull(6_000L) {
+            runCatching { fetchDonghiveDirectHome(page).take(10) }.getOrDefault(emptyList())
+        }.orEmpty()
+        filterPlayable(direct)
+    }
 
     suspend fun fetchHome(page: Int = 0): List<Movie> = withContext(Dispatchers.IO) {
         if (page > 1) return@withContext emptyList()
@@ -157,7 +177,7 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
                     description = "Tersedia via Donghub Sub Indo.",
                     image = poster,
                     cover = poster,
-                    genres = inferGenres(title),
+                    genres = inferGenres(title, isDonghive = true),
                     status = "Donghub Sub Indo",
                     hasPlayableStream = true,
                     streamHealth = "active"
@@ -375,13 +395,14 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
         val req = Request.Builder()
             .url("https://www.dailymotion.com/player/metadata/video/$videoId")
             .header("User-Agent", "Mozilla/5.0")
+            .header("Referer", "https://www.dailymotion.com/")
             .build()
-        fastClient.newCall(req).execute().use { res ->
+        val hls = fastClient.newCall(req).execute().use { res ->
             if (!res.isSuccessful) return@runCatching null
             val json = JSONObject(res.body?.string().orEmpty())
-            val hls = json.optJSONObject("qualities")?.optJSONArray("auto")?.optJSONObject(0)?.optString("url").orEmpty()
-            if (hls.startsWith("https://")) Source(1, "Donghub HLS", "hls", hls) else null
+            json.optJSONObject("qualities")?.optJSONArray("auto")?.optJSONObject(0)?.optString("url").orEmpty()
         }
+        if (hls.startsWith("https://")) Source(1, "Donghub HLS", "hls", hls) else null
     }.getOrNull()
 
     private fun resolveOkRuEmbed(embedUrl: String): List<Source> = runCatching {
@@ -419,10 +440,14 @@ object DonghubAnimekompiAdapter : BaseRepository(), ProviderAdapter {
         .replace("&quot;", "\"")
         .replace("&#8211;", "-")
 
-    private fun inferGenres(title: String): List<Genre> {
+    private fun inferGenres(title: String, isDonghive: Boolean = false): List<Genre> {
         val lower = title.lowercase()
         val isToku = lower.contains("kamen rider") || lower.contains("ultraman") ||
             lower.contains("super sentai") || lower.contains("garo") || lower.contains("godzilla")
-        return if (isToku) listOf(Genre(102, "Tokusatsu"), Genre(101, "Anime")) else listOf(Genre(101, "Anime"))
+        return when {
+            isToku -> listOf(Genre(102, "Tokusatsu"))
+            isDonghive || com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title) -> listOf(Genre(104, "Donghua"))
+            else -> listOf(Genre(101, "Anime"))
+        }
     }
 }

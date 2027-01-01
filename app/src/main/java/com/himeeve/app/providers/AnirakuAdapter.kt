@@ -698,6 +698,10 @@ object AnirakuAdapter : BaseRepository(), ProviderAdapter {
         val lower = title.lowercase()
         val isToku = lower.contains("kamen rider") || lower.contains("ultraman") ||
             lower.contains("super sentai") || lower.contains("godzilla") || lower.contains("garo")
-        return if (isToku) listOf(Genre(102, "Tokusatsu"), Genre(101, "Anime")) else listOf(Genre(101, "Anime"))
+        return when {
+            isToku -> listOf(Genre(102, "Tokusatsu"))
+            com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title) -> listOf(Genre(104, "Donghua"))
+            else -> listOf(Genre(101, "Anime"))
+        }
     }
 }

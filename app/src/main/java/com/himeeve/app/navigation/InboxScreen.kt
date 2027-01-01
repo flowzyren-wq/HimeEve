@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -45,6 +44,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.ShimmerListCard
+import com.himeeve.app.ui.components.bounceClick
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -184,8 +185,11 @@ fun InboxScreen(
             }
 
             when {
-                isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = HimeEveAccent)
+                isLoading -> Column(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ShimmerListCard(count = 4)
                 }
                 currentUser == null -> Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -228,25 +232,27 @@ fun InboxScreen(
                 }
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 104.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(displayed, key = { it.id }) { notif ->
-                        InboxNotificationCard(
-                            notif = notif,
-                            onClick = {
-                                scope.launch {
-                                    if (!notif.read) {
-                                        SocialRepository.markNotificationRead(context, notif.id)
-                                        notifications = notifications.map { if (it.id == notif.id) it.copy(read = true) else it }
-                                        movieViewModel.refreshInboxUnreadCount(context)
-                                    }
-                                    if (notif.mediaId > 0 && notif.mediaType.isNotBlank()) {
-                                        navController.navigate("Details screen/${notif.mediaType}/${notif.mediaId}")
+                        Box(modifier = Modifier.animateItem()) {
+                            InboxNotificationCard(
+                                notif = notif,
+                                onClick = {
+                                    scope.launch {
+                                        if (!notif.read) {
+                                            SocialRepository.markNotificationRead(context, notif.id)
+                                            notifications = notifications.map { if (it.id == notif.id) it.copy(read = true) else it }
+                                            movieViewModel.refreshInboxUnreadCount(context)
+                                        }
+                                        if (notif.mediaId > 0 && notif.mediaType.isNotBlank()) {
+                                            navController.navigate("Details screen/${notif.mediaType}/${notif.mediaId}")
+                                        }
                                     }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }

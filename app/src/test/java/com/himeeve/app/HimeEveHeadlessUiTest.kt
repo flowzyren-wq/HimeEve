@@ -172,7 +172,7 @@ class HimeEveHeadlessUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Masuk / Daftar").assertIsDisplayed()
-        composeRule.onNodeWithText("Pengaturan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Pengaturan Aplikasi").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -756,15 +756,23 @@ class HimeEveHeadlessUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Koleksi Saya").assertDoesNotExist()
-        composeRule.onNodeWithText("Pengingat").assertIsDisplayed()
-        composeRule.onNodeWithText("Unduh").assertIsDisplayed()
-        composeRule.onNodeWithText("Pengaturan").assertIsDisplayed()
+        composeRule.onNodeWithText("Masuk / Daftar").assertIsDisplayed()
+        composeRule.onNodeWithText("Ditonton").assertIsDisplayed()
+        composeRule.onNodeWithText("Koleksi").assertIsDisplayed()
+        composeRule.onNodeWithText("Unduhan").assertIsDisplayed()
+        composeRule.onNodeWithText("Riwayat Tontonan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Unduhan Saya").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Preferensi Player").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Bersihkan Cache").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Pengaturan Aplikasi").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Pengingat Episode").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun homeScreenNavbarCategoryTabsActuallyFilterContent() {
         val vm = MovieViewModel()
         val animeTitle = "Frieren Beyond Journey Test"
+        val donghuaTitle = "Soul Land Donghua Test"
         val filmTitle = "Interstellar Cinema Test"
         val tokuTitle = "Kamen Rider Gavv Test"
 
@@ -779,6 +787,19 @@ class HimeEveHeadlessUiTest {
             genres = listOf(com.himeeve.app.models.Genre(101, "Anime")),
             sources = listOf(com.himeeve.app.models.Source(1, "1080p", "hls", "https://cdn.example.com/frieren.m3u8")),
             episodeCount = 12,
+            hasPlayableStream = true
+        )
+        val donghuaMovie = com.himeeve.app.models.Movie(
+            id = 910_004,
+            type = "serie",
+            title = donghuaTitle,
+            description = "Donghua 3D fantasy test entry",
+            year = 2026,
+            imdb = 8.9,
+            image = "https://cdn.example.com/soulland.jpg",
+            genres = listOf(com.himeeve.app.models.Genre(104, "Donghua")),
+            sources = listOf(com.himeeve.app.models.Source(4, "1080p", "hls", "https://cdn.example.com/soulland.m3u8")),
+            episodeCount = 24,
             hasPlayableStream = true
         )
         val filmMovie = com.himeeve.app.models.Movie(
@@ -807,9 +828,22 @@ class HimeEveHeadlessUiTest {
             hasPlayableStream = true
         )
 
+        val appContext = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val testBmp = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
+        val memCache = coil.Coil.imageLoader(appContext).memoryCache
+        listOf(animeMovie, donghuaMovie, filmMovie, tokuMovie).forEach { m ->
+            val u = m.image
+            listOf(false, true).forEach { backdrop ->
+                memCache?.set(
+                    coil.memory.MemoryCache.Key(com.himeeve.app.utils.PosterPreloader.memoryCacheKey(u, backdrop)),
+                    coil.memory.MemoryCache.Value(testBmp)
+                )
+            }
+        }
+
         vm.seedCatalogForTesting(
-            movies = listOf(animeMovie, filmMovie, tokuMovie),
-            latestReleases = listOf(animeMovie, filmMovie, tokuMovie)
+            movies = listOf(animeMovie, donghuaMovie, filmMovie, tokuMovie),
+            latestReleases = listOf(animeMovie, donghuaMovie, filmMovie, tokuMovie)
         )
 
         composeRule.setContent {
@@ -826,9 +860,9 @@ class HimeEveHeadlessUiTest {
         }
         composeRule.waitForIdle()
 
-        // 1. Default: Semua (category 0) contains all 3 items in StateFlow
+        // 1. Default: Semua (category 0) contains all 4 items in StateFlow
         assertEquals(0, vm.selectedCategory.value)
-        assertEquals(setOf(animeTitle, filmTitle, tokuTitle), vm.homeUiState.value.movies.map { it.title }.toSet())
+        assertEquals(setOf(animeTitle, donghuaTitle, filmTitle, tokuTitle), vm.homeUiState.value.movies.map { it.title }.toSet())
 
         // 2. Click Anime chip -> StateFlow & rendered HomeScreen MUST only contain Anime
         composeRule.onNodeWithTag("home_cat_101").performClick()
@@ -840,12 +874,30 @@ class HimeEveHeadlessUiTest {
             composeRule.onAllNodesWithText(animeTitle).fetchSemanticsNodes().isNotEmpty()
         )
         assertTrue(
+            "Donghua title must NOT be rendered when Anime tab is selected",
+            composeRule.onAllNodesWithText(donghuaTitle).fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
             "Film title must NOT be rendered when Anime tab is selected",
             composeRule.onAllNodesWithText(filmTitle).fetchSemanticsNodes().isEmpty()
         )
         assertTrue(
             "Tokusatsu title must NOT be rendered when Anime tab is selected",
             composeRule.onAllNodesWithText(tokuTitle).fetchSemanticsNodes().isEmpty()
+        )
+
+        // 2b. Click Donghua chip -> StateFlow & rendered HomeScreen MUST only contain Donghua
+        composeRule.onNodeWithTag("home_cat_104").performClick()
+        composeRule.waitForIdle()
+        assertEquals(104, vm.selectedCategory.value)
+        assertEquals(listOf(donghuaTitle), vm.homeUiState.value.movies.map { it.title })
+        assertTrue(
+            "Donghua title must be rendered when Donghua tab is selected",
+            composeRule.onAllNodesWithText(donghuaTitle).fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            "Anime title must NOT be rendered when Donghua tab is selected",
+            composeRule.onAllNodesWithText(animeTitle).fetchSemanticsNodes().isEmpty()
         )
 
         // 3. Click Film chip -> StateFlow & rendered HomeScreen MUST only contain Film
@@ -888,7 +940,7 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithTag("home_cat_0").performClick()
         composeRule.waitForIdle()
         assertEquals(0, vm.selectedCategory.value)
-        assertEquals(3, vm.homeUiState.value.movies.size)
+        assertEquals(4, vm.homeUiState.value.movies.size)
 
         composeRule.onNodeWithTag("home_type_SERIES").performClick()
         composeRule.waitForIdle()
@@ -898,8 +950,8 @@ class HimeEveHeadlessUiTest {
             vm.homeUiState.value.movies.none { it.title == filmTitle }
         )
         assertTrue(
-            "Serial toggle must retain episodic Anime & Tokusatsu titles",
-            vm.homeUiState.value.movies.map { it.title }.containsAll(listOf(animeTitle, tokuTitle))
+            "Serial toggle must retain episodic Anime, Donghua, & Tokusatsu titles",
+            vm.homeUiState.value.movies.map { it.title }.containsAll(listOf(animeTitle, donghuaTitle, tokuTitle))
         )
     }
 }

@@ -59,6 +59,8 @@ fun HimeEvePoster(
     resolveRemoteIfMissing: Boolean = true,
     isBackdrop: Boolean = false,
     showFallbackArtwork: Boolean = false,
+    showLoadingShimmer: Boolean = true,
+    onBitmapLoaded: ((android.graphics.Bitmap) -> Unit)? = null,
     onPermanentFailure: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -113,7 +115,7 @@ fun HimeEvePoster(
     }
 
     Box(modifier = modifier) {
-        if (resolvedUrl.isNotBlank() && !imageLoaded && !loadFailed && showFallbackArtwork) {
+        if (resolvedUrl.isNotBlank() && !imageLoaded && !loadFailed && (showLoadingShimmer || showFallbackArtwork)) {
             val shimmerBrush = rememberHimeEveShimmerBrush()
             Box(modifier = Modifier.fillMaxSize().background(shimmerBrush))
         } else if ((resolvedUrl.isBlank() || loadFailed) && showFallbackArtwork) {
@@ -139,9 +141,13 @@ fun HimeEvePoster(
                 contentDescription = title,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
-                onSuccess = {
+                onSuccess = { success ->
                     imageLoaded = true
                     loadFailed = false
+                    if (onBitmapLoaded != null) {
+                        val bmp = (success.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                        if (bmp != null) onBitmapLoaded(bmp)
+                    }
                 },
                 onError = {
                     imageLoaded = false

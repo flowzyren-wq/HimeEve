@@ -100,6 +100,7 @@ class MovieViewModel : ViewModel() {
     private var appContext: Context? = null
     private var searchJob: Job? = null
     private var contentJob: Job? = null
+    private var latestReleasesJob: Job? = null
     private var detailsJob: Job? = null
     private var recommendationPoolJob: Job? = null
     private val episodeProgressRefreshVersions = mutableMapOf<Int, Long>()
@@ -166,7 +167,7 @@ class MovieViewModel : ViewModel() {
                                 seriesRepository.getSeries(page = 0, genreId = reqGenre, filterType = reqFilter)
                                     .map { it.toMovie() }
                             }
-                            if (reqVersion != contentRequestVersion) return@runCatching
+                            if (reqVersion != contentRequestVersion || suppressRemoteFetchForTesting) return@runCatching
                             val mergedFresh = deduplicateItems(freshItems).take(maxHomeItems)
                             if (mergedFresh.isNotEmpty()) {
                                 com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, key, mergedFresh)
@@ -183,14 +184,19 @@ class MovieViewModel : ViewModel() {
     }
 
     private fun loadLatestReleases(forceRefresh: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
+        if (suppressRemoteFetchForTesting) return
+        latestReleasesJob?.cancel()
+        latestReleasesJob = viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 val items = movieRepository.fetchLatestReleases(forceRefresh = forceRefresh)
+                if (suppressRemoteFetchForTesting) return@runCatching
                 if (items.isNotEmpty()) {
                     com.himeeve.app.repository.HomeCatalogDiskCache.save(appContext, RILIS_BARU_CACHE_KEY, items)
                     com.himeeve.app.utils.PosterPreloader.preloadBackground(appContext, items, maxItems = 24)
                     withContext(Dispatchers.Main) {
-                        state = state.copy(latestReleases = items)
+                        if (!suppressRemoteFetchForTesting) {
+                            state = state.copy(latestReleases = items)
+                        }
                     }
                 }
             }
@@ -292,6 +298,8 @@ class MovieViewModel : ViewModel() {
         suppressRemoteFetchForTesting = true
         contentRequestVersion++
         contentJob?.cancel()
+        latestReleasesJob?.cancel()
+        recommendationPoolJob?.cancel()
         catalogPool.clear()
         categoryMoviesCache.clear()
         recordInCatalogPool(movies)
@@ -330,38 +338,41 @@ class MovieViewModel : ViewModel() {
             contentType: ContentType? = null
         ): Boolean {
             if (contentType == ContentType.SERIES && movie.type != "serie" && movie.episodeCount <= 0) {
-                // Allow episodic anime/toku even if source tagged movie, otherwise require series type
                 val isEpisodicCat = movie.genres.any {
-                    it.id == 101 || it.id == 102 ||
+                    it.id == 101 || it.id == 102 || it.id == 104 ||
                         it.title.equals("Anime", ignoreCase = true) ||
+                        it.title.equals("Donghua", ignoreCase = true) ||
                         it.title.equals("Tokusatsu", ignoreCase = true)
                 }
                 if (!isEpisodicCat) return false
             }
-            if (contentType == ContentType.MOVIES && genreId == 103) {
-                // Film category explicitly excludes anime/tokusatsu below
-            }
             if (genreId == 0) return true
-            val isAnime = movie.genres.any {
-                it.id == 101 || it.id == 3 ||
-                    it.title.equals("Anime", ignoreCase = true) ||
-                    it.title.equals("Animasi", ignoreCase = true)
+
+            val hasTokuGenre = movie.genres.any { it.id == 102 || it.title.equals("Tokusatsu", ignoreCase = true) }
+            val isExplicitTokuTitle = com.himeeve.app.utils.StreamingContentFilter.isTokusatsuTitle(movie.title)
+            val isTokusatsu = hasTokuGenre || isExplicitTokuTitle
+
+            val hasDonghuaGenre = movie.genres.any {
+                it.id == 104 || it.title.equals("Donghua", ignoreCase = true)
             }
-            val titleLower = movie.title.lowercase()
-            val isExplicitTokuTitle = titleLower.contains("kamen rider") ||
-                titleLower.contains("ultraman") ||
-                titleLower.contains("super sentai") ||
-                titleLower.contains("sentai") ||
-                titleLower.contains("garo") ||
-                titleLower.contains("godzilla") ||
-                titleLower.contains("gridman") ||
-                titleLower.contains("metal hero") ||
-                titleLower.contains("power rangers")
-            val isTokusatsu = (!isAnime && movie.genres.any { it.id == 102 || it.title.equals("Tokusatsu", ignoreCase = true) }) || isExplicitTokuTitle
+            val isDonghua = !isTokusatsu && (
+                hasDonghuaGenre ||
+                    com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(
+                        movie.title,
+                        movie.status.orEmpty(),
+                        movie.description.orEmpty()
+                    )
+                )
+
+            val isAnime = !isTokusatsu && !isDonghua && movie.genres.any {
+                it.id == 101 || it.title.equals("Anime", ignoreCase = true) || it.title.equals("Animasi", ignoreCase = true)
+            }
+
             return when (genreId) {
-                101, 3 -> isAnime
+                101 -> isAnime
+                104 -> isDonghua
                 102 -> isTokusatsu
-                103 -> !isAnime && !isTokusatsu && (
+                103 -> !isAnime && !isDonghua && !isTokusatsu && (
                     movie.genres.any { it.id == 103 || it.title.equals("Film", ignoreCase = true) } ||
                         movie.type == "movie"
                     )
@@ -371,6 +382,7 @@ class MovieViewModel : ViewModel() {
     }
 
     fun loadNextItems(forceRefresh: Boolean = false) {
+        if (suppressRemoteFetchForTesting) return
         if (state.isLoading || state.isEndReached) return
         if (state.page >= maxHomePages || state.movies.size >= maxHomeItems) {
             commitState(state.copy(isEndReached = true, isLoading = false))
@@ -724,6 +736,8 @@ class MovieViewModel : ViewModel() {
         when (key) {
             "anime" -> seriesRepository.getSeries(page = page, genreId = 101, filterType = FilterType.DEFAULT)
                 .map { it.toMovie() }
+            "donghua" -> seriesRepository.getSeries(page = page, genreId = 104, filterType = FilterType.DEFAULT)
+                .map { it.toMovie() }
             "tokusatsu" -> movieRepository.getMovies(page = page, genreId = 102, filterType = FilterType.DEFAULT)
             "film" -> movieRepository.getMovies(page = page, genreId = 103, filterType = FilterType.DEFAULT)
             "trending" -> movieRepository.getMovies(page = page, genreId = 0, filterType = FilterType.BY_IMDB)
@@ -732,25 +746,10 @@ class MovieViewModel : ViewModel() {
         }
 
     private fun filterForCatalogKey(items: List<Movie>, key: String, nowMs: Long): List<Movie> = when (key) {
-        "anime" -> items.filter { m ->
-            m.genres.any { it.id == 101 || it.title.equals("Anime", true) || it.title.equals("Animasi", true) }
-        }
-        "tokusatsu" -> items.filter { m ->
-            val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
-            !isAnime && (
-                m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) } ||
-                    m.title.contains("kamen rider", true) ||
-                    m.title.contains("ultraman", true) ||
-                    m.title.contains("sentai", true) ||
-                    m.title.contains("garo", true) ||
-                    m.title.contains("godzilla", true)
-                )
-        }
-        "film" -> items.filter { m ->
-            val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
-            val isToku = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) }
-            !isAnime && !isToku && (m.genres.any { it.id == 103 || it.title.equals("Film", true) } || m.type == "movie")
-        }
+        "anime" -> items.filter { matchesCategory(it, 101) }
+        "donghua" -> items.filter { matchesCategory(it, 104) }
+        "tokusatsu" -> items.filter { matchesCategory(it, 102) }
+        "film" -> items.filter { matchesCategory(it, 103) }
         "new" -> items.filter { it.isEligibleForRilisBaru(nowMs) }
             .sortedByDescending { it.effectiveReleaseTimestampMs(nowMs) }
         "trending" -> items.sortedByDescending { it.imdb }
@@ -836,31 +835,32 @@ class MovieViewModel : ViewModel() {
     fun loadWatchlist(context: Context) {
         val local = WatchlistManager.getWatchlist(context)
         com.himeeve.app.utils.PosterPreloader.preloadBackground(context, local, maxItems = 24)
-        state = state.copy(watchlistMovies = local)
+        commitState(state.copy(watchlistMovies = local))
         syncCloudIfSignedIn(context)
     }
 
     fun loadLastWatched(context: Context) {
         val lastWatched = LastWatchedManager.load(context)
         val history = WatchHistoryManager.getAll(context)
-        state = state.copy(lastWatchedMovie = lastWatched, watchHistory = history)
+        commitState(state.copy(lastWatchedMovie = lastWatched, watchHistory = history))
         if (lastWatched != null) loadRecommendationPool()
         syncCloudIfSignedIn(context)
     }
 
     fun loadWatchHistory(context: Context) {
         val history = WatchHistoryManager.getAll(context)
-        state = state.copy(watchHistory = history)
+        commitState(state.copy(watchHistory = history))
     }
 
     fun removeWatchHistoryEntry(context: Context, id: Int, type: String) {
         WatchHistoryManager.removeEntry(context, id, type)
-        state = state.copy(watchHistory = WatchHistoryManager.getAll(context))
+        commitState(state.copy(watchHistory = WatchHistoryManager.getAll(context)))
     }
 
     fun clearWatchHistory(context: Context) {
         WatchHistoryManager.clearAll(context)
-        state = state.copy(watchHistory = emptyList())
+        LastWatchedManager.clear(context)
+        commitState(state.copy(watchHistory = emptyList(), lastWatchedMovie = null))
     }
 
     fun refreshInboxUnreadCount(context: Context) {
@@ -870,7 +870,7 @@ class MovieViewModel : ViewModel() {
                 SocialRepository.fetchInboxNotifications(appContext).count { !it.read }
             }.getOrDefault(0)
             withContext(Dispatchers.Main) {
-                state = state.copy(inboxUnreadCount = count)
+                commitState(state.copy(inboxUnreadCount = count))
             }
         }
     }
@@ -886,7 +886,7 @@ class MovieViewModel : ViewModel() {
         durationMs: Long = 0L
     ) {
         if (LastWatchedManager.save(context, movie)) {
-            state = state.copy(lastWatchedMovie = movie)
+            commitState(state.copy(lastWatchedMovie = movie))
             loadRecommendationPool()
             val appContext = context.applicationContext
             viewModelScope.launch(Dispatchers.IO) {
@@ -895,6 +895,7 @@ class MovieViewModel : ViewModel() {
         }
         val cat = when {
             movie.genres.any { it.id == 102 || it.title.contains("tokusatsu", true) } -> "tokusatsu"
+            movie.genres.any { it.id == 104 || it.title.contains("donghua", true) } -> "donghua"
             movie.genres.any { it.id == 101 || it.title.contains("anime", true) || it.title.contains("animasi", true) } -> "anime"
             else -> "film"
         }
@@ -913,7 +914,7 @@ class MovieViewModel : ViewModel() {
             durationMs = durationMs
         )
         if (entry != null) {
-            state = state.copy(watchHistory = WatchHistoryManager.getAll(context))
+            commitState(state.copy(watchHistory = WatchHistoryManager.getAll(context)))
             val appContext = context.applicationContext
             viewModelScope.launch(Dispatchers.IO) {
                 FirestoreSyncRepository.syncWatchHistoryEntry(appContext, entry)

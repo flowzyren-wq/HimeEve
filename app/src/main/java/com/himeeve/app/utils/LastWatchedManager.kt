@@ -32,6 +32,10 @@ object LastWatchedManager {
         runCatching { JSONObject(raw).toMovie() }.getOrNull()
     }
 
+    fun clear(context: Context) = synchronized(lock) {
+        runCatching { preferences(context).edit().remove(KEY_LAST_WATCHED).apply() }
+    }
+
     private fun Movie.toCompactJson() = JSONObject().apply {
         put("id", id)
         put("type", type)

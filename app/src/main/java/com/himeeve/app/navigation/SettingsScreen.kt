@@ -142,7 +142,7 @@ fun SettingsScreen(
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
-            ?: "2.0.0"
+            ?: "3.1.0"
     }
 
     Scaffold(containerColor = HimeEveBackground) { innerPadding ->
@@ -151,7 +151,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
@@ -415,6 +415,7 @@ fun SettingsScreen(
                 TextButton(
                     onClick = {
                         HimeEvePreferences.clearSearchAndWatchHistory(context)
+                        movieViewModel.clearWatchHistory(context)
                         showClearHistoryDialog = false
                         Toast.makeText(context, "Riwayat pencarian & tontonan dihapus", Toast.LENGTH_SHORT).show()
                     },

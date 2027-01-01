@@ -77,6 +77,7 @@ object CustomJsonProviderAdapter : BaseRepository(), ProviderAdapter {
                     val cover = obj.optString("cover", obj.optString("background", poster)).trim()
                     val badge = when (itemCat) {
                         "anime" -> Genre(101, "Anime")
+                        "donghua" -> Genre(104, "Donghua")
                         "tokusatsu" -> Genre(102, "Tokusatsu")
                         else -> Genre(103, "Film")
                     }

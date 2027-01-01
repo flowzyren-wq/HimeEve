@@ -157,7 +157,11 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                                             title = title,
                                             image = obj.optString("poster", "").trim(),
                                             cover = obj.optString("poster", "").trim(),
-                                            genres = if (isToku) listOf(Genre(102, "Tokusatsu"), Genre(101, "Anime")) else listOf(Genre(101, "Anime")),
+                                            genres = when {
+                                                isToku -> listOf(Genre(102, "Tokusatsu"))
+                                                com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title) -> listOf(Genre(104, "Donghua"))
+                                                else -> listOf(Genre(101, "Anime"))
+                                            },
                                             status = "Samehadaku Sub Indo",
                                             hasPlayableStream = true,
                                             streamHealth = "active"
@@ -482,10 +486,12 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             val status = obj.optString("status", "").trim()
             val rawType = obj.optString("type", "").trim()
             val typeStr = if (rawType.equals("Movie", ignoreCase = true)) "movie" else "serie"
-            val genres = mutableListOf(Genre(101, "Anime"))
-            if (isTokusatsuTitle(title)) {
-                genres.add(Genre(102, "Tokusatsu"))
+            val primaryGenre = when {
+                isTokusatsuTitle(title) -> Genre(102, "Tokusatsu")
+                com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title, status) -> Genre(104, "Donghua")
+                else -> Genre(101, "Anime")
             }
+            val genres = mutableListOf(primaryGenre)
             val gArr = obj.optJSONArray("genreList")
             if (gArr != null) {
                 for (gi in 0 until gArr.length()) {
@@ -577,8 +583,13 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
             }
             val numericId = ID_MIN + (abs("web:$slug".hashCode()) % 490_000)
             animeIdCache[numericId] = "web:$slug|$fullUrl"
-            val genres = mutableListOf(Genre(101, "Anime"))
-            if (isTokusatsuTitle(title)) genres.add(Genre(102, "Tokusatsu"))
+            val genres = mutableListOf(
+                when {
+                    isTokusatsuTitle(title) -> Genre(102, "Tokusatsu")
+                    com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title) -> Genre(104, "Donghua")
+                    else -> Genre(101, "Anime")
+                }
+            )
             val parsedYear = parsedDate.isoDate.take(4).toIntOrNull() ?: 0
             out.add(
                 Movie(
@@ -643,8 +654,13 @@ object SamehadakuAdapter : BaseRepository(), ProviderAdapter {
                 }
             val numericId = ID_MIN + (abs("web:$slug".hashCode()) % 490_000)
             animeIdCache[numericId] = "web:$slug|$fullUrl"
-            val genres = mutableListOf(Genre(101, "Anime"))
-            if (isTokusatsuTitle(title)) genres.add(Genre(102, "Tokusatsu"))
+            val genres = mutableListOf(
+                when {
+                    isTokusatsuTitle(title) -> Genre(102, "Tokusatsu")
+                    com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title) -> Genre(104, "Donghua")
+                    else -> Genre(101, "Anime")
+                }
+            )
             out.add(
                 Movie(
                     id = numericId,

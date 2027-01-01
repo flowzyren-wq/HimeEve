@@ -41,7 +41,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
     override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> {
-        if (!category.equals("anime", ignoreCase = true) && category != "all" && category.isNotBlank()) {
+        if (!category.equals("donghua", ignoreCase = true) && category != "all" && category.isNotBlank()) {
             return emptyList()
         }
         return fetchHome(page)
@@ -119,7 +119,7 @@ object DonghuaAdapter : BaseRepository(), ProviderAdapter {
                     year = isoDate.take(4).toIntOrNull() ?: 0,
                     image = poster,
                     cover = poster,
-                    genres = listOf(Genre(101, "Anime"), Genre(4, "Donghua")),
+                    genres = listOf(Genre(104, "Donghua")),
                     status = "Donghua Sub Indo",
                     hasPlayableStream = true,
                     streamHealth = "active",

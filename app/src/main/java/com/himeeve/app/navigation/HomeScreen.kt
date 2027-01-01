@@ -32,12 +32,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -52,7 +56,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -64,7 +67,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.AnimatedCounterText
 import com.himeeve.app.ui.components.ShimmerPosterRow
+import com.himeeve.app.ui.components.bounceClick
+import com.himeeve.app.ui.components.himeEveSharedPoster
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -73,6 +79,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,11 +96,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.palette.graphics.Palette
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.himeeve.app.R
@@ -238,9 +249,15 @@ fun homescreen(
         )
     }
 
+    val heroPaletteColors = remember { mutableStateMapOf<String, Color>() }
+
     val animeSection = remember(distinctMovies, activeCategory) {
         if (activeCategory != 0 && activeCategory != 101) emptyList()
         else distinctMovies.filter { MovieViewModel.matchesCategory(it, 101) }.take(12)
+    }
+    val donghuaSection = remember(distinctMovies, activeCategory) {
+        if (activeCategory != 0 && activeCategory != 104) emptyList()
+        else distinctMovies.filter { MovieViewModel.matchesCategory(it, 104) }.take(12)
     }
     val filmSection = remember(distinctMovies, activeCategory) {
         if (activeCategory != 0 && activeCategory != 103) emptyList()
@@ -256,7 +273,7 @@ fun homescreen(
             .sortedByDescending { it.imdb }
             .take(12)
     }
-    val primaryCategoryIds = remember { setOf(101, 102, 103) }
+    val primaryCategoryIds = remember { setOf(101, 102, 103, 104) }
     val genreRows = remember(distinctMovies, state.genres, activeCategory) {
         if (activeCategory != 0) emptyList()
         else state.genres
@@ -297,6 +314,7 @@ fun homescreen(
 
     Scaffold(
         containerColor = HimeEveBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             HomeHeader(
                 inboxUnreadCount = state.inboxUnreadCount,
@@ -330,7 +348,8 @@ fun homescreen(
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
             label = "home-category-crossfade",
             modifier = Modifier.fillMaxSize()
-        ) { _ ->
+        ) { (_, panelCategory, _) ->
+            val isCategoryGridMode = panelCategory in setOf(101, 102, 103, 104)
             val tabListState = rememberLazyListState()
             val scrolledNow by remember {
                 derivedStateOf { tabListState.firstVisibleItemIndex > 0 || tabListState.firstVisibleItemScrollOffset > 20 }
@@ -339,12 +358,14 @@ fun homescreen(
             LazyColumn(
                 state = tabListState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
             item(key = "top_controls_strip") {
-                val quickCats = listOf(0 to "Semua", 101 to "Anime", 103 to "Film", 102 to "Tokusatsu")
+                val quickCats = remember { listOf(0 to "Semua", 101 to "Anime", 104 to "Donghua", 103 to "Film", 102 to "Tokusatsu") }
                 val navHaptic = LocalHapticFeedback.current
+                val density = LocalDensity.current
+                val catItemMetrics = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -399,14 +420,75 @@ fun homescreen(
                         }
                     }
 
-                    items(quickCats, key = { it.first }) { (gid, label) ->
-                        val isSelected = activeCategory == gid && state.filterType != FilterType.BY_IMDB
-                        ExpressiveFilterPill(
-                            label = label,
-                            selected = isSelected,
-                            onClick = { movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, gid) },
-                            modifier = Modifier.testTag("home_cat_$gid")
+                    item(key = "quick_cats_sliding_track") {
+                        val activeMetric = if (state.filterType != FilterType.BY_IMDB) catItemMetrics[activeCategory] else null
+                        val targetOffsetDp = activeMetric?.let { with(density) { it.first.toDp() } } ?: 0.dp
+                        val targetWidthDp = activeMetric?.let { with(density) { it.second.toDp() } } ?: 0.dp
+                        val pillOffset by animateDpAsState(
+                            targetValue = targetOffsetDp,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                            label = "home-cat-sliding-x"
                         )
+                        val pillWidth by animateDpAsState(
+                            targetValue = targetWidthDp,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                            label = "home-cat-sliding-w"
+                        )
+                        Surface(
+                            color = HimeEveSurface,
+                            shape = RoundedCornerShape(50),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.72f))
+                        ) {
+                            Box(modifier = Modifier.padding(3.dp)) {
+                                if (activeMetric != null && pillWidth > 0.dp) {
+                                    Box(
+                                        modifier = Modifier
+                                            .offset(x = pillOffset)
+                                            .width(pillWidth)
+                                            .height(34.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(HimeEveAccent)
+                                    )
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    quickCats.forEach { (gid, label) ->
+                                        val isSelected = activeCategory == gid && state.filterType != FilterType.BY_IMDB
+                                        val labelColor by animateColorAsState(
+                                            targetValue = if (isSelected) Color.White else HimeEveMuted,
+                                            animationSpec = tween(180),
+                                            label = "cat-label-$gid"
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .testTag("home_cat_$gid")
+                                                .heightIn(min = 34.dp)
+                                                .onGloballyPositioned { coords ->
+                                                    catItemMetrics[gid] = coords.positionInParent().x to coords.size.width.toFloat()
+                                                }
+                                                .clip(RoundedCornerShape(50))
+                                                .background(if (isSelected && pillWidth == 0.dp) HimeEveAccent else Color.Transparent)
+                                                .bounceClick(pressedScale = 0.94f) {
+                                                    movieViewModel.onCatalogFiltersChanged(FilterType.DEFAULT, gid)
+                                                }
+                                                .padding(horizontal = 13.dp, vertical = 7.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                color = labelColor,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     item(key = "popular_chip") {
@@ -436,7 +518,7 @@ fun homescreen(
 
                     item(key = "filter_sheet_chip") {
                         FilterChip(
-                            selected = state.filterType != FilterType.DEFAULT || activeCategory !in setOf(0, 101, 102, 103),
+                            selected = state.filterType != FilterType.DEFAULT || activeCategory !in setOf(0, 101, 102, 103, 104),
                             onClick = {
                                 pendingFilterType = state.filterType
                                 pendingGenreId = activeCategory
@@ -458,6 +540,7 @@ fun homescreen(
                     ) {
                         ShimmerPosterRow(count = 3)
                         ShimmerPosterRow(count = 3)
+                        ShimmerPosterRow(count = 3)
                     }
                 }
             } else if (distinctMovies.isEmpty()) {
@@ -469,9 +552,135 @@ fun homescreen(
                         onAction = movieViewModel::retryCatalog
                     )
                 }
+            } else if (isCategoryGridMode) {
+                val (catTitle, catSlug) = when (activeCategory) {
+                    101 -> "Anime" to "anime"
+                    104 -> "Donghua" to "donghua"
+                    103 -> "Film" to "film"
+                    else -> "Tokusatsu" to "tokusatsu"
+                }
+                item(key = "category_grid_header_$activeCategory") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Katalog $catTitle", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AnimatedCounterText(
+                                    count = distinctMovies.size,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = HimeEveAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    suffix = " judul"
+                                )
+                                Text("siap ditonton", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                            }
+                        }
+                        Surface(
+                            color = HimeEveAccentSoft,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.bounceClick(pressedScale = 0.94f) {
+                                navController.navigate("Catalog screen/$catSlug?title=${android.net.Uri.encode(catTitle)}")
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    "Semua",
+                                    color = HimeEveAccent,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = HimeEveAccent, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+
+                val catGridRows = distinctMovies.take(visibleGridCount.coerceAtLeast(30)).chunked(3)
+                itemsIndexed(
+                    items = catGridRows,
+                    key = { idx, row -> "catgrid_${activeCategory}_${idx}_${row.firstOrNull()?.type}_${row.firstOrNull()?.id ?: 0}" }
+                ) { _, row ->
+                    Row(
+                        modifier = Modifier
+                            .animateItem()
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        row.forEach { movie ->
+                            MoviePosterCard(
+                                movie = movie,
+                                isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
+                                onOpen = { openDetails(navController, movie) },
+                                onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
+                                onPosterFailed = { brokenPosterKeys["${movie.type}_${movie.id}"] = true },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+
+                val hasMoreLocalCat = visibleGridCount.coerceAtLeast(30) < distinctMovies.size
+                val canLoadMoreCat = !state.isEndReached
+                if (state.isLoading) {
+                    item(key = "cat_pagination_loading") {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            ShimmerPosterRow(count = 3)
+                        }
+                    }
+                } else if (hasMoreLocalCat || canLoadMoreCat) {
+                    item(key = "cat_load_more") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    visibleGridCount = visibleGridCount.coerceAtLeast(30) + 18
+                                    if (!hasMoreLocalCat && canLoadMoreCat) {
+                                        movieViewModel.loadNextItems()
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine),
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Text("Muat lebih banyak $catTitle", color = HimeEveInk, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+
+                item(key = "home_end_footer_cat") {
+                    HomeEndFooter(
+                        totalShown = distinctMovies.take(visibleGridCount.coerceAtLeast(30)).size,
+                        onScrollToTop = { coroutineScope.launch { tabListState.animateScrollToItem(0) } },
+                        onOpenSearch = { navController.navigate("Search screen") }
+                    )
+                }
             } else {
                 if (featuredPicks.isNotEmpty()) {
                     item(key = "himeeve_picks") {
+                        val currentHero = featuredPicks.getOrNull(pagerState.currentPage)
+                        val targetGlowColor = currentHero?.let { heroPaletteColors["${it.type}_${it.id}"] } ?: HimeEveAccent
+                        val animatedGlowColor by animateColorAsState(
+                            targetValue = targetGlowColor,
+                            animationSpec = tween(500),
+                            label = "hero-palette-ambient-glow"
+                        )
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 21.dp),
@@ -493,8 +702,12 @@ fun homescreen(
                                         .matchParentSize()
                                         .background(
                                             Brush.radialGradient(
-                                                colors = listOf(HimeEveAccent.copy(alpha = 0.14f), Color.Transparent),
-                                                radius = 520f
+                                                colors = listOf(
+                                                    animatedGlowColor.copy(alpha = 0.22f),
+                                                    animatedGlowColor.copy(alpha = 0.08f),
+                                                    Color.Transparent
+                                                ),
+                                                radius = 580f
                                             )
                                         )
                                 )
@@ -507,7 +720,7 @@ fun homescreen(
                                 ) { page ->
                                     val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                                     val pageOffset = abs(signedOffset).coerceIn(0f, 1f)
-                                    val scale = 1f - 0.06f * pageOffset
+                                    val scale = 1f - 0.08f * pageOffset
                                     val cardAlpha = 1f - 0.18f * pageOffset
                                     featuredPicks.getOrNull(page)?.let { movie ->
                                         Box(
@@ -517,14 +730,17 @@ fun homescreen(
                                                     scaleX = scale
                                                     scaleY = scale
                                                     alpha = cardAlpha
-                                                    translationX = signedOffset * 18f
+                                                    translationX = signedOffset * 20f
                                                 }
                                         ) {
                                             FeaturedMovieCard(
                                                 movie = movie,
                                                 isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
                                                 onOpen = { openDetails(navController, movie) },
-                                                onWatchlist = { movieViewModel.toggleWatchlist(context, movie) }
+                                                onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
+                                                onAccentExtracted = { extracted ->
+                                                    heroPaletteColors["${movie.type}_${movie.id}"] = extracted
+                                                }
                                             )
                                         }
                                     }
@@ -562,6 +778,7 @@ fun homescreen(
                         onSelectTrending = { navController.navigate("Catalog screen/trending?title=${android.net.Uri.encode("Trending")}") },
                         onSelectNew = { navController.navigate("Catalog screen/new?title=${android.net.Uri.encode("Rilis Baru")}") },
                         onSelectAnime = { navController.navigate("Catalog screen/anime?title=${android.net.Uri.encode("Anime")}") },
+                        onSelectDonghua = { navController.navigate("Catalog screen/donghua?title=${android.net.Uri.encode("Donghua")}") },
                         onSelectTokusatsu = { navController.navigate("Catalog screen/tokusatsu?title=${android.net.Uri.encode("Tokusatsu")}") },
                         onSelectFilm = { navController.navigate("Catalog screen/film?title=${android.net.Uri.encode("Film")}") }
                     )
@@ -590,7 +807,7 @@ fun homescreen(
                                     Text("Otomatis lanjut dari posisi terakhirmu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
                                 }
                             }
-                        LazyRow(
+                            LazyRow(
                                 contentPadding = PaddingValues(horizontal = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -648,11 +865,24 @@ fun homescreen(
                     }
                 }
 
+                if (donghuaSection.isNotEmpty()) {
+                    item(key = "donghua_section") {
+                        MovieSection(
+                            title = "Donghua 3D & Fantasi",
+                            subtitle = "Animasi Tiongkok terpopuler sub Indo",
+                            movies = donghuaSection,
+                            navController = navController,
+                            movieViewModel = movieViewModel,
+                            onPosterFailed = { m -> brokenPosterKeys["${m.type}_${m.id}"] = true }
+                        )
+                    }
+                }
+
                 if (filmSection.isNotEmpty()) {
                     item(key = "film_section") {
                         MovieSection(
                             title = "Film Populer & Bioskop",
-                            subtitle = "Film trending, klasik, dokumenter, dan kanal pilihan",
+                            subtitle = "Film trending, klasik, dokumenter, dan pilihan layar lebar",
                             movies = filmSection,
                             navController = navController,
                             movieViewModel = movieViewModel,
@@ -700,7 +930,7 @@ fun homescreen(
                     }
                 }
 
-                val maxHomeGridItems = 32
+                val maxHomeGridItems = 30
                 val cappedGridItems = distinctMovies.take(visibleGridCount.coerceAtMost(maxHomeGridItems))
                 val hasMoreLocalItems = visibleGridCount < distinctMovies.size && visibleGridCount < maxHomeGridItems
                 val canLoadMoreFromApi = !state.isEndReached && distinctMovies.size < maxHomeGridItems
@@ -721,14 +951,17 @@ fun homescreen(
                     }
                 }
 
-                val gridRows = cappedGridItems.chunked(2)
+                val gridRows = cappedGridItems.chunked(3)
                 itemsIndexed(
                     items = gridRows,
-                    key = { _, row -> "catalog_${row.firstOrNull()?.type}_${row.firstOrNull()?.id ?: 0}" }
+                    key = { idx, row -> "catalog_${idx}_${row.firstOrNull()?.type}_${row.firstOrNull()?.id ?: 0}" }
                 ) { _, row ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp),
-                        horizontalArrangement = Arrangement.spacedBy(13.dp)
+                        modifier = Modifier
+                            .animateItem()
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         row.forEach { movie ->
                             MoviePosterCard(
@@ -740,14 +973,14 @@ fun homescreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
 
                 if (state.isLoading) {
                     item(key = "pagination_loading") {
-                        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                            com.himeeve.app.ui.components.ShimmerPosterRow(count = 2)
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            ShimmerPosterRow(count = 3)
                         }
                     }
                 } else if (hasMoreLocalItems || canLoadMoreFromApi) {
@@ -759,9 +992,9 @@ fun homescreen(
                             OutlinedButton(
                                 onClick = {
                                     if (hasMoreLocalItems) {
-                                        visibleGridCount = (visibleGridCount + 16).coerceAtMost(maxHomeGridItems)
+                                        visibleGridCount = (visibleGridCount + 15).coerceAtMost(maxHomeGridItems)
                                     } else if (canLoadMoreFromApi) {
-                                        visibleGridCount = (visibleGridCount + 16).coerceAtMost(maxHomeGridItems)
+                                        visibleGridCount = (visibleGridCount + 15).coerceAtMost(maxHomeGridItems)
                                         movieViewModel.loadNextItems()
                                     }
                                 },
@@ -795,7 +1028,7 @@ fun homescreen(
                     )
                 }
             }
-        }
+            }
         }
         }
     }
@@ -983,109 +1216,117 @@ private fun HomeHeader(
     onOpenSearch: () -> Unit = {}
 ) {
     val headerBg by animateColorAsState(
-        targetValue = if (isScrolled) Color.White else HimeEveBackground,
+        targetValue = if (isScrolled) Color.White.copy(alpha = 0.92f) else HimeEveBackground,
         animationSpec = tween(220),
         label = "home-header-bg"
     )
-    val headerElevation by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (isScrolled) 4.dp else 0.dp,
+    val dividerAlpha by animateFloatAsState(
+        targetValue = if (isScrolled) 1f else 0f,
         animationSpec = tween(220),
-        label = "home-header-elevation"
+        label = "home-header-divider"
     )
-    Surface(
-        color = headerBg,
-        shadowElevation = headerElevation
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(headerBg)
+            .statusBarsPadding()
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)
+                .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
         ) {
-        val compact = maxWidth < 380.dp
-        val logoSize = if (compact) 32.dp else 36.dp
-        val actionSize = 44.dp
+            val compact = maxWidth < 380.dp
+            val logoSize = if (compact) 32.dp else 36.dp
+            val actionSize = 44.dp
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(actionSize)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onOpenInbox),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                androidx.compose.material3.BadgedBox(
-                    badge = {
-                        if (inboxUnreadCount > 0) {
-                            androidx.compose.material3.Badge(
-                                containerColor = HimeEveAccent,
-                                contentColor = Color.White
-                            ) {
-                                Text(
-                                    if (inboxUnreadCount > 99) "99+" else inboxUnreadCount.toString(),
-                                    color = Color.White,
-                                    fontSize = 10.sp
-                                )
+                Box(
+                    modifier = Modifier
+                        .size(actionSize)
+                        .clip(CircleShape)
+                        .bounceClick(pressedScale = 0.90f, onClick = onOpenInbox),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.material3.BadgedBox(
+                        badge = {
+                            if (inboxUnreadCount > 0) {
+                                androidx.compose.material3.Badge(
+                                    containerColor = HimeEveAccent,
+                                    contentColor = Color.White
+                                ) {
+                                    Text(
+                                        if (inboxUnreadCount > 99) "99+" else inboxUnreadCount.toString(),
+                                        color = Color.White,
+                                        fontSize = 10.sp
+                                    )
+                                }
                             }
                         }
+                    ) {
+                        Icon(
+                            Icons.Rounded.MailOutline,
+                            contentDescription = "Inbox",
+                            tint = HimeEveInk,
+                            modifier = Modifier.size(21.dp)
+                        )
                     }
-                ) {
-                    Icon(
-                        Icons.Rounded.MailOutline,
-                        contentDescription = "Inbox",
-                        tint = HimeEveInk,
-                        modifier = Modifier.size(21.dp)
+                }
+                AsyncImage(
+                    model = R.drawable.himeeve_logo,
+                    contentDescription = "HimeEve logo",
+                    modifier = Modifier.size(logoSize),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                )
+                if (!compact) {
+                    Text(
+                        "HIMEEVE",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = HimeEveInk,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        letterSpacing = 0.2.sp
                     )
                 }
-            }
-            AsyncImage(
-                model = R.drawable.himeeve_logo,
-                contentDescription = "HimeEve logo",
-                modifier = Modifier.size(logoSize),
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit
-            )
-            Text(
-                "HIMEEVE",
-                style = MaterialTheme.typography.titleMedium,
-                color = HimeEveInk,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = if (compact) 15.sp else 17.sp,
-                maxLines = 1,
-                softWrap = false,
-                letterSpacing = 0.2.sp
-            )
-            Surface(
-                onClick = onOpenSearch,
-                modifier = Modifier.weight(1f).height(40.dp),
-                shape = RoundedCornerShape(50),
-                color = HimeEveSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.78f))
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                Surface(
+                    onClick = onOpenSearch,
+                    modifier = Modifier.weight(1f).height(40.dp),
+                    shape = RoundedCornerShape(50),
+                    color = HimeEveSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.78f))
                 ) {
-                    Icon(
-                        Icons.Rounded.Search,
-                        contentDescription = "Cari Judul",
-                        tint = HimeEveMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        if (compact) "Cari judul…" else "Cari anime, film, toku…",
-                        color = HimeEveMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = "Cari Judul",
+                            tint = HimeEveMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            if (compact) "Cari judul…" else "Cari anime, film, toku…",
+                            color = HimeEveMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
-    }
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = Color(0xFFE6E8EC).copy(alpha = dividerAlpha)
+        )
     }
 }
 
@@ -1142,16 +1383,18 @@ internal fun FeaturedMovieCard(
     movie: Movie,
     isInWatchlist: Boolean,
     onOpen: () -> Unit,
-    onWatchlist: () -> Unit
+    onWatchlist: () -> Unit,
+    onAccentExtracted: (Color) -> Unit = {}
 ) {
     Card(
-        modifier = Modifier.fillMaxSize().clickable(onClick = onOpen),
+        modifier = Modifier.fillMaxSize().bounceClick(pressedScale = 0.97f, onClick = onOpen),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFEAECEF)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box(Modifier.fillMaxSize().background(Color(0xFF171A20))) {
-            // Soft full-bleed backdrop (uses landscape cover or portrait poster softly tinted)
+            // Soft full-bleed backdrop (always apply backdrop-safe scaling & blurring)
             com.himeeve.app.ui.components.HimeEvePoster(
                 title = movie.title,
                 posterUrl = movie.cover.ifEmpty { movie.image },
@@ -1160,7 +1403,16 @@ internal fun FeaturedMovieCard(
                 type = movie.type,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                isBackdrop = movie.cover.isNotBlank() && movie.cover != movie.image
+                isBackdrop = true,
+                onBitmapLoaded = { bitmap ->
+                    Palette.from(bitmap).maximumColorCount(12).generate { palette ->
+                        val extractedInt = palette?.getVibrantColor(0)?.takeIf { it != 0 }
+                            ?: palette?.getDominantColor(0)?.takeIf { it != 0 }
+                        if (extractedInt != null) {
+                            onAccentExtracted(Color(extractedInt))
+                        }
+                    }
+                }
             )
             Box(
                 Modifier.fillMaxSize().background(
@@ -1216,7 +1468,7 @@ internal fun FeaturedMovieCard(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(end = 112.dp),
+                    modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     FlowRow(
@@ -1437,13 +1689,6 @@ private fun MoviePosterCard(
     onPosterFailed: () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "poster-scale"
-    )
     var bookmarkPulse by remember { mutableStateOf(false) }
     val bookmarkScale by animateFloatAsState(
         targetValue = if (bookmarkPulse) 1.24f else 1f,
@@ -1452,19 +1697,17 @@ private fun MoviePosterCard(
         label = "card-bookmark-bounce"
     )
     Column(
-        modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clickable(interactionSource = interactionSource, indication = null) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onOpen()
-            }
+        modifier = modifier.bounceClick(pressedScale = 0.94f, onClick = onOpen)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .himeEveSharedPoster("poster_${movie.type}_${movie.id}"),
             shape = RoundedCornerShape(14.dp),
             color = HimeEveSurfaceSoft,
-            shadowElevation = 2.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine)
+            shadowElevation = 0.dp,
+            border = androidx.compose.foundation.BorderStroke(0.5.dp, HimeEveLine.copy(alpha = 0.9f))
         ) {
             Box(Modifier.fillMaxSize()) {
                 com.himeeve.app.ui.components.HimeEvePoster(
@@ -1659,7 +1902,7 @@ private fun HomeEndFooter(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Menampilkan $totalShown pilihan terkurasi dari Anime, Film, dan Tokusatsu.",
+                    "Menampilkan $totalShown pilihan terkurasi dari Anime, Donghua, Film, dan Tokusatsu.",
                     style = MaterialTheme.typography.bodySmall,
                     color = HimeEveMuted
                 )
@@ -1675,7 +1918,7 @@ private fun HomeEndFooter(
                     ) {
                         Icon(Icons.Rounded.ArrowUpward, contentDescription = null, tint = HimeEveInk, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Ke atas", color = HimeEveInk, style = MaterialTheme.typography.labelLarge)
+                        Text("Ke atas", color = HimeEveInk, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                     Button(
                         onClick = onOpenSearch,
@@ -1685,7 +1928,7 @@ private fun HomeEndFooter(
                     ) {
                         Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Cari Judul", style = MaterialTheme.typography.labelLarge)
+                        Text("Cari Judul", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -1734,6 +1977,7 @@ private fun QuickAccessStrip(
     onSelectTrending: () -> Unit,
     onSelectNew: () -> Unit,
     onSelectAnime: () -> Unit,
+    onSelectDonghua: () -> Unit,
     onSelectTokusatsu: () -> Unit,
     onSelectFilm: () -> Unit
 ) {
@@ -1741,6 +1985,7 @@ private fun QuickAccessStrip(
         QuickAccessItem("Trending", Icons.Rounded.LocalFireDepartment, Color(0xFFFE6F01), Color(0xFFFFF0E3), onSelectTrending),
         QuickAccessItem("Rilis Baru", Icons.Rounded.NewReleases, Color(0xFF2563EB), Color(0xFFEFF6FF), onSelectNew),
         QuickAccessItem("Anime", Icons.Rounded.AutoAwesome, Color(0xFFDB2777), Color(0xFFFDF2F8), onSelectAnime),
+        QuickAccessItem("Donghua", Icons.Rounded.Whatshot, Color(0xFFEA580C), Color(0xFFFFF7ED), onSelectDonghua),
         QuickAccessItem("Tokusatsu", Icons.Rounded.Bolt, Color(0xFF7C3AED), Color(0xFFF5F3FF), onSelectTokusatsu),
         QuickAccessItem("Film", Icons.Rounded.Movie, Color(0xFF059669), Color(0xFFECFDF5), onSelectFilm)
     )
@@ -1750,12 +1995,14 @@ private fun QuickAccessStrip(
     ) {
         items(items, key = { it.label }) { item ->
             Surface(
-                onClick = item.onClick,
                 shape = RoundedCornerShape(14.dp),
                 color = HimeEveSurface,
-                shadowElevation = 1.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, HimeEveLine),
-                modifier = Modifier.testTag("quick_access_${item.label}")
+                shadowElevation = 0.dp,
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, HimeEveLine),
+                modifier = Modifier
+                    .testTag("quick_access_${item.label}")
+                    .clip(RoundedCornerShape(14.dp))
+                    .bounceClick(pressedScale = 0.94f, onClick = item.onClick)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1776,7 +2023,8 @@ private fun QuickAccessStrip(
                         style = MaterialTheme.typography.labelLarge,
                         color = HimeEveInk,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -1800,7 +2048,7 @@ private fun Top10RankingSection(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Top 10 Hari Ini", style = MaterialTheme.typography.headlineSmall, color = HimeEveInk)
-                Text("Paling banyak diminati lintas Anime, Film, dan Tokusatsu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
+                Text("Paling banyak diminati lintas Anime, Donghua, Film, dan Tokusatsu", style = MaterialTheme.typography.bodySmall, color = HimeEveMuted)
             }
         }
         LazyRow(

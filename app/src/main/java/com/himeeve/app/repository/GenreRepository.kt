@@ -9,18 +9,18 @@ class GenreRepository : BaseRepository() {
     companion object {
         val CURATED_GENRES: List<Genre> = listOf(
             Genre(101, "Anime"),
+            Genre(104, "Donghua"),
             Genre(103, "Film"),
             Genre(102, "Tokusatsu"),
-            Genre(105, "Film Noir"),
-            Genre(7, "Sci-Fi"),
-            Genre(107, "Horor"),
+            Genre(1, "Aksi"),
+            Genre(2, "Petualangan"),
             Genre(4, "Komedi"),
+            Genre(5, "Drama"),
+            Genre(6, "Fantasi"),
+            Genre(7, "Sci-Fi"),
             Genre(8, "Misteri"),
-            Genre(106, "Western"),
-            Genre(108, "Dokumenter"),
-            Genre(109, "Klasik Bisu"),
-            Genre(110, "Live TV"),
-            Genre(3, "Animasi")
+            Genre(9, "Romansa"),
+            Genre(107, "Horor")
         )
 
         fun titleForId(genreId: Int): String? =

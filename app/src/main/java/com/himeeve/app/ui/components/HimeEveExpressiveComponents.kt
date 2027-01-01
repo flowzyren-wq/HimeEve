@@ -1,13 +1,25 @@
 package com.himeeve.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +34,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,6 +48,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -45,6 +61,10 @@ import com.himeeve.app.ui.theme.HimeEveLine
 import com.himeeve.app.ui.theme.HimeEveMuted
 import com.himeeve.app.ui.theme.HimeEveSurface
 
+@OptIn(ExperimentalSharedTransitionApi::class)
+val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { null }
+val LocalNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
 fun <T> himeEveBouncySpring() = spring<T>(
     dampingRatio = Spring.DampingRatioMediumBouncy,
     stiffness = Spring.StiffnessMediumLow
@@ -52,6 +72,82 @@ fun <T> himeEveBouncySpring() = spring<T>(
 
 fun HapticFeedback.performExpressiveTick() {
     performHapticFeedback(HapticFeedbackType.TextHandleMove)
+}
+
+/**
+ * Tactile press physics (Emil Kowalski / aiforui.dev):
+ * interruptible spring scale (0.94f) + subtle haptic confirmation.
+ */
+fun Modifier.bounceClick(
+    pressedScale: Float = 0.94f,
+    enableHaptic: Boolean = true,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+): Modifier = composed {
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) pressedScale else 1f,
+        animationSpec = himeEveBouncySpring(),
+        label = "bounce-click-scale"
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled
+        ) {
+            if (enableHaptic) haptic.performExpressiveTick()
+            onClick()
+        }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.himeEveSharedPoster(key: String): Modifier {
+    val sharedScope = LocalSharedTransitionScope.current
+    val animScope = LocalNavAnimatedVisibilityScope.current
+    if (sharedScope == null || animScope == null || key.isBlank()) return this
+    return with(sharedScope) {
+        this@himeEveSharedPoster.sharedElement(
+            sharedContentState = rememberSharedContentState(key = key),
+            animatedVisibilityScope = animScope
+        )
+    }
+}
+
+@Composable
+fun AnimatedCounterText(
+    count: Int,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    color: Color = HimeEveInk,
+    fontWeight: FontWeight = FontWeight.Bold,
+    suffix: String = ""
+) {
+    AnimatedContent(
+        targetState = count,
+        transitionSpec = {
+            (slideInVertically(tween(220)) { -it / 2 } + fadeIn(tween(180)))
+                .togetherWith(slideOutVertically(tween(180)) { it / 2 } + fadeOut(tween(140)))
+        },
+        label = "animated-counter",
+        modifier = modifier
+    ) { target ->
+        AppText(
+            text = "$target$suffix",
+            style = style,
+            color = color,
+            fontWeight = fontWeight,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
 }
 
 @Composable
@@ -63,8 +159,14 @@ fun ExpressiveFilterPill(
     accentColor: Color = HimeEveAccent
 ) {
     val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.03f else 1f,
+        targetValue = when {
+            pressed -> 0.94f
+            selected -> 1.02f
+            else -> 1f
+        },
         animationSpec = himeEveBouncySpring(),
         label = "pill-scale"
     )
@@ -86,7 +188,7 @@ fun ExpressiveFilterPill(
                 scaleY = scale
             }
             .clip(RoundedCornerShape(50))
-            .clickable {
+            .clickable(interactionSource = interactionSource, indication = null) {
                 haptic.performExpressiveTick()
                 onClick()
             },

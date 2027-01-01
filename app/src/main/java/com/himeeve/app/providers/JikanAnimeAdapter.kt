@@ -28,8 +28,8 @@ object JikanAnimeAdapter : BaseRepository(), ProviderAdapter {
 
     override val sourceType: String = "jikan_anime"
 
-    private const val ID_MIN = 13_000_000
-    private const val ID_MAX = 13_999_999
+    private const val ID_MIN = 28_000_000
+    private const val ID_MAX = 28_999_999
     private const val ANILIST_URL = "https://graphql.anilist.co"
     private const val KITSU_BASE = "https://kitsu.io/api/edge"
     private const val JIKAN_BASE = "https://api.jikan.moe/v4"

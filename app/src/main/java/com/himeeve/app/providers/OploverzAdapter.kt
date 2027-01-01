@@ -81,11 +81,24 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
     override fun ownsId(numericId: Int): Boolean = numericId in ID_MIN..ID_MAX
 
     override suspend fun fetchCatalog(config: ProviderConfig, page: Int, category: String): List<Movie> {
-        if (category.equals("film", ignoreCase = true) || category.equals("tokusatsu", ignoreCase = true)) {
-            return emptyList()
+        val cat = category.lowercase()
+        if (cat == "film" || cat == "tokusatsu") return emptyList()
+        val raw = if (page == 0) fetchLatest(0) else fetchAllSeries(page)
+        return when (cat) {
+            "donghua" -> raw.filter { m -> m.genres.any { it.id == 104 || it.title.equals("Donghua", ignoreCase = true) } }
+            "anime" -> raw.filter { m ->
+                m.genres.any { it.id == 101 || it.title.equals("Anime", ignoreCase = true) } &&
+                    m.genres.none { it.id == 104 || it.id == 102 || it.title.equals("Donghua", ignoreCase = true) }
+            }
+            else -> raw
         }
-        return if (page == 0) fetchLatest(0) else fetchAllSeries(page)
     }
+
+    suspend fun fetchLatestAnime(page: Int = 0, forceRefresh: Boolean = false): List<Movie> =
+        fetchLatest(page, forceRefresh).filter { m ->
+            m.genres.any { it.id == 101 || it.title.equals("Anime", ignoreCase = true) } &&
+                m.genres.none { it.id == 104 || it.id == 102 || it.title.equals("Donghua", ignoreCase = true) }
+        }
 
     suspend fun fetchLatest(page: Int = 0, forceRefresh: Boolean = false): List<Movie> = withContext(Dispatchers.IO) {
         if (page > 0) return@withContext fetchAllSeries(page)
@@ -525,15 +538,31 @@ object OploverzAdapter : BaseRepository(), ProviderAdapter {
             seriesRelRaw.take(10)
         }
 
-        val genres = mutableListOf(Genre(101, "Anime"))
-        val gArr = obj.optJSONArray("genres")
-        if (gArr != null) {
-            for (i in 0 until gArr.length()) {
-                val gName = gArr.optJSONObject(i)?.optString("name", "")?.trim().orEmpty()
-                if (gName.isNotBlank() && genres.none { it.title.equals(gName, ignoreCase = true) }) {
-                    val gid = 500 + (abs(gName.lowercase().hashCode()) % 400)
-                    genres += Genre(gid, gName)
+        val parsedGenreNames = buildList {
+            val gArr = obj.optJSONArray("genres")
+            if (gArr != null) {
+                for (i in 0 until gArr.length()) {
+                    val gName = gArr.optJSONObject(i)?.optString("name", "")?.trim().orEmpty()
+                    if (gName.isNotBlank()) add(gName)
                 }
+            }
+        }
+        val hasTokuGenre = parsedGenreNames.any { it.equals("Tokusatsu", ignoreCase = true) }
+        val hasDonghuaGenre = parsedGenreNames.any {
+            it.equals("Donghua", ignoreCase = true) || it.contains("Chinese", ignoreCase = true)
+        }
+        val primaryGenre = when {
+            hasTokuGenre || com.himeeve.app.utils.StreamingContentFilter.isTokusatsuTitle(title) ->
+                Genre(102, "Tokusatsu")
+            hasDonghuaGenre || com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title, statusRaw, desc) ->
+                Genre(104, "Donghua")
+            else -> Genre(101, "Anime")
+        }
+        val genres = mutableListOf(primaryGenre)
+        for (gName in parsedGenreNames) {
+            if (genres.none { it.title.equals(gName, ignoreCase = true) }) {
+                val gid = 500 + (abs(gName.lowercase().hashCode()) % 400)
+                genres += Genre(gid, gName)
             }
         }
 

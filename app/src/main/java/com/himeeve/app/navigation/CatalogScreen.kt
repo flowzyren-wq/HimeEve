@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -32,15 +34,18 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -58,24 +63,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.himeeve.app.models.ContentType
-import com.himeeve.app.models.FilterType
 import com.himeeve.app.models.Movie
 import com.himeeve.app.models.effectiveReleaseTimestampMs
 import com.himeeve.app.models.isAllowedCatalogueItem
 import com.himeeve.app.models.isEligibleForRilisBaru
 import com.himeeve.app.models.isStrictNewRelease
+import com.himeeve.app.ui.components.AnimatedCounterText
+import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.ExpressiveFilterPill
 import com.himeeve.app.ui.components.HimeEvePoster
+import com.himeeve.app.ui.components.ShimmerPosterGrid
+import com.himeeve.app.ui.components.ShimmerPosterRow
+import com.himeeve.app.ui.components.bounceClick
+import com.himeeve.app.ui.components.himeEveSharedPoster
 import com.himeeve.app.ui.theme.HimeEveAccent
-import com.himeeve.app.ui.theme.HimeEveAccentSoft
 import com.himeeve.app.ui.theme.HimeEveBackground
 import com.himeeve.app.ui.theme.HimeEveInk
 import com.himeeve.app.ui.theme.HimeEveLine
 import com.himeeve.app.ui.theme.HimeEveMuted
 import com.himeeve.app.ui.theme.HimeEveRating
 import com.himeeve.app.ui.theme.HimeEveSurface
+import com.himeeve.app.utils.StreamingContentFilter
 import com.himeeve.app.viewModel.MovieViewModel
-import com.himeeve.app.ui.components.AppText as Text
 
 private enum class CatalogSortOption(val label: String) {
     DEFAULT("Rekomendasi"),
@@ -84,6 +93,7 @@ private enum class CatalogSortOption(val label: String) {
     TITLE_AZ("A – Z")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogScreen(
     categoryKey: String,
@@ -95,6 +105,7 @@ fun CatalogScreen(
     val context = LocalContext.current
     val gridState = rememberLazyGridState()
     val brokenPosterKeys = remember { mutableStateMapOf<String, Boolean>() }
+    var isPullRefreshing by remember { mutableStateOf(false) }
 
     var sortOption by remember(categoryKey) {
         mutableStateOf(
@@ -108,6 +119,10 @@ fun CatalogScreen(
 
     LaunchedEffect(categoryKey) {
         movieViewModel.loadDedicatedCatalog(categoryKey)
+    }
+
+    LaunchedEffect(state.isCatalogLoading) {
+        if (!state.isCatalogLoading) isPullRefreshing = false
     }
 
     val filteredItems = remember(
@@ -139,23 +154,33 @@ fun CatalogScreen(
 
         val catFiltered = when (categoryKey.lowercase()) {
             "anime" -> base.filter { m ->
-                m.genres.any { it.id == 101 || it.title.equals("Anime", true) || it.title.equals("Animasi", true) }
+                val isDonghua = m.genres.any { it.id == 104 || it.title.equals("Donghua", true) } ||
+                    StreamingContentFilter.isDonghuaTitle(m.title)
+                val isToku = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) } ||
+                    StreamingContentFilter.isTokusatsuTitle(m.title)
+                !isDonghua && !isToku && m.genres.any {
+                    it.id == 101 || it.title.equals("Anime", true) || it.title.equals("Animasi", true)
+                }
+            }
+            "donghua" -> base.filter { m ->
+                m.genres.any { it.id == 104 || it.title.equals("Donghua", true) } ||
+                    StreamingContentFilter.isDonghuaTitle(m.title)
             }
             "tokusatsu" -> base.filter { m ->
                 val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
                 !isAnime && (
                     m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) } ||
-                        m.title.contains("kamen rider", true) ||
-                        m.title.contains("ultraman", true) ||
-                        m.title.contains("sentai", true) ||
-                        m.title.contains("garo", true) ||
-                        m.title.contains("godzilla", true)
+                        StreamingContentFilter.isTokusatsuTitle(m.title)
                     )
             }
             "film" -> base.filter { m ->
                 val isAnime = m.genres.any { it.id == 101 || it.title.equals("Anime", true) }
-                val isToku = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) }
-                !isAnime && !isToku && (m.genres.any { it.id == 103 || it.title.equals("Film", true) } || m.type == "movie")
+                val isDonghua = m.genres.any { it.id == 104 || it.title.equals("Donghua", true) } ||
+                    StreamingContentFilter.isDonghuaTitle(m.title)
+                val isToku = m.genres.any { it.id == 102 || it.title.equals("Tokusatsu", true) } ||
+                    StreamingContentFilter.isTokusatsuTitle(m.title)
+                !isAnime && !isDonghua && !isToku &&
+                    (m.genres.any { it.id == 103 || it.title.equals("Film", true) } || m.type == "movie")
             }
             "new" -> base.filter { it.isEligibleForRilisBaru(nowMs) }
             else -> base
@@ -191,8 +216,14 @@ fun CatalogScreen(
 
     Scaffold(
         containerColor = HimeEveBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth().background(HimeEveSurface)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(HimeEveSurface.copy(alpha = 0.96f))
+                    .statusBarsPadding()
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -215,11 +246,31 @@ fun CatalogScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = "${filteredItems.size} judul siap tonton",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = HimeEveMuted
-                        )
+                        if (state.isCatalogLoading && filteredItems.isEmpty()) {
+                            Text(
+                                text = "Memuat katalog terbaik…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = HimeEveMuted
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AnimatedCounterText(
+                                    count = filteredItems.size,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = HimeEveAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    suffix = " judul"
+                                )
+                                Text(
+                                    text = "siap tonton",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = HimeEveMuted
+                                )
+                            }
+                        }
                     }
                 }
                 LazyRow(
@@ -227,104 +278,115 @@ fun CatalogScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(CatalogSortOption.entries, key = { it.name }) { opt ->
-                        val selected = sortOption == opt
-                        Surface(
-                            onClick = { sortOption = opt },
-                            shape = RoundedCornerShape(20.dp),
-                            color = if (selected) HimeEveAccentSoft else HimeEveBackground,
-                            border = BorderStroke(1.dp, if (selected) HimeEveAccent else HimeEveLine)
-                        ) {
-                            Text(
-                                text = opt.label,
-                                color = if (selected) HimeEveAccent else HimeEveInk,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
+                        ExpressiveFilterPill(
+                            label = opt.label,
+                            selected = sortOption == opt,
+                            onClick = { sortOption = opt }
+                        )
                     }
                 }
+                HorizontalDivider(thickness = 0.5.dp, color = HimeEveLine.copy(alpha = 0.7f))
             }
         }
     ) { innerPadding ->
-        if (state.isCatalogLoading && filteredItems.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                com.himeeve.app.ui.components.ShimmerPosterGrid(columns = 3, rows = 3)
+        val pullRefreshState = rememberPullToRefreshState()
+        PullToRefreshBox(
+            isRefreshing = isPullRefreshing,
+            onRefresh = {
+                isPullRefreshing = true
+                movieViewModel.loadDedicatedCatalog(categoryKey, forceRefresh = true)
+            },
+            state = pullRefreshState,
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullRefreshState,
+                    isRefreshing = isPullRefreshing,
+                    containerColor = Color.White,
+                    color = HimeEveAccent,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
             }
-        } else if (filteredItems.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (state.isCatalogLoading && filteredItems.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.mascot_hime_splash),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(110.dp)
-                    )
-                    Text(
-                        "Belum ada judul di kategori ini",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = HimeEveInk
-                    )
-                    Text(
-                        "Pastikan koneksi internet aktif lalu muat ulang katalog.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = HimeEveMuted,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                    Button(
-                        onClick = { movieViewModel.loadDedicatedCatalog(categoryKey, forceRefresh = true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White),
-                        shape = RoundedCornerShape(12.dp)
+                    ShimmerPosterGrid(columns = 3, rows = 3)
+                }
+            } else if (filteredItems.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Coba Lagi", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.mascot_hime_splash),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(110.dp)
+                        )
+                        Text(
+                            "Belum ada judul di kategori ini",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = HimeEveInk
+                        )
+                        Text(
+                            "Pastikan koneksi internet aktif lalu muat ulang katalog.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HimeEveMuted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Button(
+                            onClick = { movieViewModel.loadDedicatedCatalog(categoryKey, forceRefresh = true) },
+                            colors = ButtonDefaults.buttonColors(containerColor = HimeEveAccent, contentColor = Color.White),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Coba Lagi", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                state = gridState,
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                items(
-                    items = filteredItems,
-                    key = { "${it.type}_${it.id}" }
-                ) { movie ->
-                    CatalogGridPosterCard(
-                        movie = movie,
-                        isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
-                        onOpen = {
-                            val t = Uri.encode(movie.title)
-                            val p = Uri.encode(movie.image.ifBlank { movie.cover })
-                            navController.navigate("Details screen/${movie.type}/${movie.id}?title=$t&poster=$p")
-                        },
-                        onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
-                        onPosterFailed = {
-                            brokenPosterKeys["${movie.type}_${movie.id}"] = true
-                            movieViewModel.markPosterBroken(movie.type, movie.id)
-                        }
-                    )
-                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    state = gridState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 104.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(
+                        items = filteredItems,
+                        key = { "${it.type}_${it.id}" }
+                    ) { movie ->
+                        CatalogGridPosterCard(
+                            movie = movie,
+                            isInWatchlist = movieViewModel.isInWatchlist(movie.id, movie.type),
+                            onOpen = {
+                                val t = Uri.encode(movie.title)
+                                val p = Uri.encode(movie.image.ifBlank { movie.cover })
+                                navController.navigate("Details screen/${movie.type}/${movie.id}?title=$t&poster=$p")
+                            },
+                            onWatchlist = { movieViewModel.toggleWatchlist(context, movie) },
+                            onPosterFailed = {
+                                brokenPosterKeys["${movie.type}_${movie.id}"] = true
+                                movieViewModel.markPosterBroken(movie.type, movie.id)
+                            },
+                            modifier = Modifier.animateItem()
+                        )
+                    }
 
-                if (state.isCatalogLoading && filteredItems.isNotEmpty()) {
-                    item(span = { GridItemSpan(3) }) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = HimeEveAccent, modifier = Modifier.size(26.dp))
+                    if (state.isCatalogLoading && filteredItems.isNotEmpty()) {
+                        item(span = { GridItemSpan(3) }) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                            ) {
+                                ShimmerPosterRow(count = 3)
+                            }
                         }
                     }
                 }
@@ -339,22 +401,24 @@ private fun CatalogGridPosterCard(
     isInWatchlist: Boolean,
     onOpen: () -> Unit,
     onWatchlist: () -> Unit,
-    onPosterFailed: () -> Unit
+    onPosterFailed: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen),
+            .bounceClick(pressedScale = 0.94f, onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = HimeEveSurface,
-            shadowElevation = 2.dp,
-            border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.7f)),
+            shadowElevation = 0.dp,
+            border = BorderStroke(0.5.dp, HimeEveLine.copy(alpha = 0.85f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
+                .himeEveSharedPoster("poster_${movie.type}_${movie.id}")
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 HimeEvePoster(

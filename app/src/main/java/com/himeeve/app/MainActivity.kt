@@ -87,8 +87,6 @@ class MainActivity : ComponentActivity() {
             try {
                 com.himeeve.app.network.HimeEveHttpClient.prewarmConnections()
                 com.himeeve.app.utils.PosterArtworkResolver.warmFromDisk(applicationContext)
-                CuratedCatalogAdapter.warmFromLocal(applicationContext)
-                IptvOrgAdapter.warmFromLocal(applicationContext)
                 ProviderRegistry.warmCache(applicationContext)
 
                 val defaultHomeKey = com.himeeve.app.repository.HomeCatalogDiskCache.key("MOVIES", 0, "DEFAULT")
@@ -118,11 +116,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val curatedItems = CuratedCatalogAdapter.getBalancedHome()
                 val priorityUrls = com.himeeve.app.utils.PosterPreloader.extractPriorityUrls(
                     movies = homeItems,
                     latestReleases = latestItems,
-                    fallbackCurated = curatedItems,
+                    fallbackCurated = emptyList(),
                     maxCount = 16
                 )
                 com.himeeve.app.utils.PosterPreloader.preloadPriorityAndWait(
@@ -133,7 +130,7 @@ class MainActivity : ComponentActivity() {
                 )
                 com.himeeve.app.utils.PosterPreloader.preloadBackground(
                     context = applicationContext,
-                    items = latestItems + homeItems + curatedItems,
+                    items = latestItems + homeItems,
                     maxItems = 48
                 )
             } finally {
@@ -165,8 +162,6 @@ class MainActivity : ComponentActivity() {
                 }
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching {
-                        CuratedCatalogAdapter.syncRemoteIfStale(applicationContext)
-                        IptvOrgAdapter.syncRemoteIfStale(applicationContext)
                         val synced = ProviderRegistry.autoSyncIfStale(applicationContext)
                         ProviderRegistry.warmCache(applicationContext)
                         if ((synced.getOrNull() ?: 0) > 0) {

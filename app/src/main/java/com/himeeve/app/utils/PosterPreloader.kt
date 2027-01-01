@@ -92,8 +92,8 @@ object PosterPreloader {
             .memoryCacheKey(memoryCacheKey(clean, isBackdrop))
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
-            .allowRgb565(true)
-            .crossfade(if (allowCrossfade) 90 else 0)
+            .allowRgb565(!isBackdrop)
+            .crossfade(if (allowCrossfade) 350 else 0)
             .build()
     }
 

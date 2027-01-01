@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,15 +39,17 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import com.himeeve.app.ui.components.AppText as Text
+import com.himeeve.app.ui.components.ShimmerDownloadCard
+import com.himeeve.app.ui.components.bounceClick
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -129,7 +134,10 @@ fun DownloadsScreen(navController: NavController) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
@@ -150,22 +158,28 @@ fun DownloadsScreen(navController: NavController) {
         }
 
         when {
-            isRefreshing && downloads.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            isRefreshing && downloads.isEmpty() -> Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ShimmerDownloadCard(count = 4)
             }
             loadError != null && downloads.isEmpty() -> DownloadLoadError(
                 message = loadError.orEmpty(),
                 onRetry = { isRefreshing = true; refreshToken++ }
             )
-            downloads.isEmpty() -> EmptyDownloadsState()
+            downloads.isEmpty() -> EmptyDownloadsState(
+                onBrowse = { navController.navigate("Home screen") { launchSingleTop = true } }
+            )
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(downloads, key = { it.id }) { item ->
                     DownloadCard(
                         item = item,
+                        modifier = Modifier.animateItem(),
                         onPause = {
                             performDownloadAction(context, "Tidak bisa menjeda unduhan ini") {
                                 HimeEveDownloadManager.pause(context, item.id)
@@ -232,7 +246,7 @@ private fun DownloadLoadError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun EmptyDownloadsState() {
+private fun EmptyDownloadsState(onBrowse: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             androidx.compose.foundation.Image(
@@ -248,13 +262,22 @@ private fun EmptyDownloadsState() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
+            Button(
+                onClick = onBrowse,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = com.himeeve.app.ui.theme.HimeEveAccent)
+            ) {
+                Text("Jelajahi Katalog", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DownloadCard(
     item: DownloadItem,
+    modifier: Modifier = Modifier,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRetry: () -> Unit,
@@ -265,10 +288,19 @@ private fun DownloadCard(
 ) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (item.status == DownloadStatus.COMPLETED) {
+                    Modifier.bounceClick(pressedScale = 0.98f, onClick = onPlay)
+                } else {
+                    Modifier
+                }
+            ),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, com.himeeve.app.ui.theme.HimeEveLine)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -299,7 +331,7 @@ private fun DownloadCard(
                     DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED, DownloadStatus.RESTARTING -> {
                         if (item.percentDownloaded >= 0f) {
                             LinearProgressIndicator(
-                                progress = (item.percentDownloaded / 100f).coerceIn(0f, 1f),
+                                progress = { (item.percentDownloaded / 100f).coerceIn(0f, 1f) },
                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
                                 color = colors.primary,
                                 trackColor = colors.surfaceVariant
@@ -363,26 +395,29 @@ private fun DownloadCard(
                     else -> Unit
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     when (item.status) {
                         DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED, DownloadStatus.RESTARTING -> {
                             OutlinedButton(onClick = onPause, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp)) {
                                 Icon(Icons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Jeda", fontSize = 12.sp)
+                                Text("Jeda", fontSize = 12.sp, maxLines = 1, softWrap = false)
                             }
                         }
                         DownloadStatus.PAUSED -> {
                             Button(onClick = onResume, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp)) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Lanjut", fontSize = 12.sp)
+                                Text("Lanjut", fontSize = 12.sp, maxLines = 1, softWrap = false)
                             }
                         }
                         DownloadStatus.COMPLETED -> {
                             Button(
                                 onClick = onPlay,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -391,7 +426,7 @@ private fun DownloadCard(
                             when (item.publicExportState) {
                                 PublicExportState.SAVED -> OutlinedButton(
                                     onClick = onOpenPublicFile,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
@@ -399,7 +434,7 @@ private fun DownloadCard(
                                 }
                                 PublicExportState.FAILED -> OutlinedButton(
                                     onClick = onRetryPublicExport,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
@@ -412,7 +447,7 @@ private fun DownloadCard(
                             OutlinedButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp)) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Coba lagi", fontSize = 12.sp)
+                                Text("Coba lagi", fontSize = 12.sp, maxLines = 1, softWrap = false)
                             }
                         }
                         else -> Unit

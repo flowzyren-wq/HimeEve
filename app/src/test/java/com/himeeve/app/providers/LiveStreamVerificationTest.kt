@@ -77,7 +77,8 @@ class LiveStreamVerificationTest {
                     snippet.contains("cf-browser-verification", ignoreCase = true)
                 val isHtml = ct.contains("text/html", ignoreCase = true) && !snippet.contains("#EXTM3U")
                 val code = if (isCfChallenge || isHtml) 403 else res.code
-                Triple(code, ct, elapsed)
+                val info = if (code == 403) "orig=${res.code} ct=$ct body=${snippet.replace("\n", " ").take(120)}" else ct
+                Triple(code, info, elapsed)
             }
         }.getOrElse { err ->
             Triple(0, err.message ?: "error", System.currentTimeMillis() - t0)
@@ -230,18 +231,20 @@ class LiveStreamVerificationTest {
 
         data class ProviderSpec(
             val name: String,
+            val categoryLabel: String,
             val required: Boolean,
             val fetchFn: suspend () -> List<Movie>
         )
 
         val specs = listOf(
-            ProviderSpec("BackendCatalogAdapter", required = true) { BackendCatalogAdapter.fetchByCategory("all", 10) },
-            ProviderSpec("OploverzAdapter", required = true) { OploverzAdapter.fetchLatest(0) },
-            ProviderSpec("SamehadakuAdapter", required = true) { SamehadakuAdapter.fetchRecent(0) },
-            ProviderSpec("DonghubAnimekompiAdapter", required = true) { DonghubAnimekompiAdapter.fetchHome(0) },
-            ProviderSpec("PlutoVodAdapter", required = true) { PlutoVodAdapter.fetchMovies(0) },
-            ProviderSpec("DailymotionAdapter", required = true) { DailymotionAdapter.search("Kamen Rider") },
-            ProviderSpec("AnirakuAdapter", required = false) { AnirakuAdapter.fetchPopular(0) }
+            ProviderSpec("BackendCatalogAdapter", "Anime/Film/Toku/Donghua", required = true) { BackendCatalogAdapter.fetchByCategory("all", 10) },
+            ProviderSpec("OploverzAdapter", "Anime", required = true) { OploverzAdapter.fetchLatestAnime(0) },
+            ProviderSpec("SamehadakuAdapter", "Anime", required = true) { SamehadakuAdapter.fetchRecent(0) },
+            ProviderSpec("DonghubAnimekompiAdapter (Anime)", "Anime", required = false) { DonghubAnimekompiAdapter.fetchAnimeHome(0) },
+            ProviderSpec("DonghubAnimekompiAdapter (Donghua)", "Donghua", required = true) { DonghubAnimekompiAdapter.fetchDonghuaHome(0) },
+            ProviderSpec("PlutoVodAdapter", "Film", required = true) { PlutoVodAdapter.fetchMovies(0) },
+            ProviderSpec("DailymotionAdapter", "Tokusatsu", required = true) { DailymotionAdapter.search("Kamen Rider") },
+            ProviderSpec("AnirakuAdapter", "Anime", required = false) { AnirakuAdapter.fetchPopular(0) }
         )
 
         fun probePosterHttpCode(url: String): Int {
@@ -267,7 +270,7 @@ class LiveStreamVerificationTest {
             if (candidates.isEmpty()) {
                 val status = if (spec.required) "FAIL (Catalog Empty)" else "SKIPPED (Upstream Sanka 429/403)"
                 if (spec.required) requiredFailures++
-                rows += String.format(Locale.US, "%-24s | %-34s | %-11d | %-15d | %s", spec.name, "-", 0, 0, status)
+                rows += String.format(Locale.US, "%-34s | %-22s | %-30s | %-11d | %-11d | %-5d | %s", spec.name, spec.categoryLabel, "-", 0, 0, 0, status)
                 continue
             }
 
@@ -290,28 +293,42 @@ class LiveStreamVerificationTest {
                 }.orEmpty()
                 var sHttp = 0
                 for (src in srcs.take(2)) {
-                    val (code, _, _) = probeStreamExoPlayerParity(src)
+                    val (code, ct, _) = probeStreamExoPlayerParity(src)
                     if (code in listOf(200, 206)) {
                         sHttp = code
                         break
+                    } else {
+                        println("AUDIT_PROBE_FAIL [${spec.name}] ${item.title}: code=$code info=$ct url=${src.url.take(80)}")
                     }
                 }
-                val ok = (pHttp in 200..299) && (sHttp in listOf(200, 206))
+                if (srcs.isEmpty()) {
+                    println("AUDIT_PROBE_EMPTY [${spec.name}] ${item.title}: srcs is empty")
+                }
+                val misclassified = when (spec.categoryLabel) {
+                    "Anime" -> if (com.himeeve.app.viewModel.MovieViewModel.matchesCategory(item, 101)) 0 else 1
+                    "Donghua" -> if (com.himeeve.app.viewModel.MovieViewModel.matchesCategory(item, 104) && !com.himeeve.app.viewModel.MovieViewModel.matchesCategory(item, 101)) 0 else 1
+                    "Film" -> if (com.himeeve.app.viewModel.MovieViewModel.matchesCategory(item, 103)) 0 else 1
+                    "Tokusatsu" -> if (com.himeeve.app.viewModel.MovieViewModel.matchesCategory(item, 102) && !com.himeeve.app.viewModel.MovieViewModel.matchesCategory(item, 101)) 0 else 1
+                    else -> 0
+                }
+                val ok = (pHttp in 200..299) && (sHttp in listOf(200, 206)) && misclassified == 0
                 if (!ok && spec.required) requiredFailures++
                 rows += String.format(
                     Locale.US,
-                    "%-24s | %-34s | %-11d | %-15d | %s",
+                    "%-34s | %-22s | %-30s | %-11d | %-11d | %-5d | %s",
                     spec.name,
-                    item.title.take(34),
+                    spec.categoryLabel,
+                    item.title.take(30),
                     pHttp,
                     sHttp,
+                    misclassified,
                     if (ok) "PASS" else if (spec.required) "FAIL" else "WARN"
                 )
             }
         }
 
         println("=== FULL PROVIDER AUDIT TABLE (2 REAL TITLES PER PROVIDER) ===")
-        println("Provider                 | Judul Uji                          | Poster HTTP | Stream HTTP     | Status")
+        println("Provider                           | Kategori Valid         | Judul Uji                      | Poster HTTP | Stream HTTP | Misc  | Status")
         rows.forEach(::println)
         assertTrue("Required active providers failed 2-title audit ($requiredFailures failures):\n${rows.joinToString("\n")}", requiredFailures == 0)
     }
@@ -710,5 +727,47 @@ class LiveStreamVerificationTest {
         ProviderManager.recordProviderSuccess(key)
         assertTrue(!ProviderManager.isCircuitOpen(key))
         ProviderManager.resetCircuitBreakers()
+    }
+
+    @Test
+    fun strictFourCategoriesZeroMisclassificationAudit() {
+        val allowedPrimary = setOf(101, 102, 103, 104)
+        val curatedIds = com.himeeve.app.repository.GenreRepository.CURATED_GENRES.map { it.id }.toSet()
+        assertTrue("Curated genres must contain strict 4 primary categories (Anime, Tokusatsu, Film, Donghua)", curatedIds.containsAll(allowedPrimary))
+        assertTrue("Live TV genre 110 must be completely removed", 110 !in curatedIds)
+
+        listOf("BRTV Live", "Ahsan TV Stream", "3ABN Kids", "Adult Swim Channel", "Sintel", "Cosmos Laundromat", "Tokuvn.Com VIETSUB").forEach { blocked ->
+            assertTrue(
+                "Blocked non-category / TV / junk title '$blocked' must be rejected",
+                !com.himeeve.app.utils.StreamingContentFilter.isValidStreamingEntry(blocked)
+            )
+        }
+
+        val animeSample = Movie(
+            id = 5_000_001, type = "serie", title = "Frieren Beyond Journey",
+            genres = listOf(com.himeeve.app.models.Genre(101, "Anime")), episodeCount = 28
+        )
+        val donghuaSample = Movie(
+            id = 12_000_001, type = "serie", title = "Soul Land 2 Peerless Tang Clan",
+            genres = listOf(com.himeeve.app.models.Genre(104, "Donghua")), episodeCount = 60
+        )
+        val filmSample = Movie(
+            id = 20_000_001, type = "movie", title = "Dune Part Two",
+            genres = listOf(com.himeeve.app.models.Genre(103, "Film"))
+        )
+        val tokuSample = Movie(
+            id = 18_000_001, type = "serie", title = "Kamen Rider Gavv",
+            genres = listOf(com.himeeve.app.models.Genre(102, "Tokusatsu")), episodeCount = 20
+        )
+
+        assertTrue(com.himeeve.app.viewModel.MovieViewModel.matchesCategory(animeSample, 101))
+        assertTrue(!com.himeeve.app.viewModel.MovieViewModel.matchesCategory(donghuaSample, 101))
+        assertTrue(com.himeeve.app.viewModel.MovieViewModel.matchesCategory(donghuaSample, 104))
+        assertTrue(!com.himeeve.app.viewModel.MovieViewModel.matchesCategory(donghuaSample, 103))
+        assertTrue(com.himeeve.app.viewModel.MovieViewModel.matchesCategory(filmSample, 103))
+        assertTrue(!com.himeeve.app.viewModel.MovieViewModel.matchesCategory(animeSample, 103))
+        assertTrue(com.himeeve.app.viewModel.MovieViewModel.matchesCategory(tokuSample, 102))
+        assertTrue(!com.himeeve.app.viewModel.MovieViewModel.matchesCategory(tokuSample, 101))
+        assertTrue(!com.himeeve.app.viewModel.MovieViewModel.matchesCategory(tokuSample, 103))
     }
 }

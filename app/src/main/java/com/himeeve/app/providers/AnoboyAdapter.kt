@@ -261,8 +261,11 @@ object AnoboyAdapter : BaseRepository(), ProviderAdapter {
             val numericId = ID_MIN + (abs(seriesSlug.hashCode()) % 490_000)
             slugCache[numericId] = seriesSlug
             val genres = buildList {
-                add(Genre(101, "Anime"))
-                if (isTokusatsuTitle(cleanTitle)) add(Genre(102, "Tokusatsu"))
+                when {
+                    isTokusatsuTitle(cleanTitle) -> add(Genre(102, "Tokusatsu"))
+                    com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(cleanTitle) -> add(Genre(104, "Donghua"))
+                    else -> add(Genre(101, "Anime"))
+                }
                 add(Genre(501, "Sub Indo"))
             }
 

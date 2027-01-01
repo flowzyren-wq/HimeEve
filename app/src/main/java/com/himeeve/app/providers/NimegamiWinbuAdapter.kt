@@ -193,7 +193,11 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
                     description = "Nimegami Sub Indo (Direct Berkasdrive MP4).",
                     image = poster,
                     cover = poster,
-                    genres = if (isToku) listOf(Genre(102, "Tokusatsu"), Genre(101, "Anime")) else listOf(Genre(101, "Anime")),
+                    genres = when {
+                        isToku -> listOf(Genre(102, "Tokusatsu"))
+                        com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title) -> listOf(Genre(104, "Donghua"))
+                        else -> listOf(Genre(101, "Anime"))
+                    },
                     status = "Nimegami Sub Indo",
                     hasPlayableStream = true,
                     streamHealth = "active"
@@ -216,7 +220,8 @@ object NimegamiWinbuAdapter : BaseRepository(), ProviderAdapter {
             itemKeyCache[numId] = "$kind:$wid"
             val poster = obj.optString("image", "").trim()
             val genres = when {
-                isTokusatsuTitle(title) -> listOf(Genre(102, "Tokusatsu"), Genre(if (filmEntry) 103 else 101, if (filmEntry) "Film" else "Anime"))
+                isTokusatsuTitle(title) -> listOf(Genre(102, "Tokusatsu"))
+                com.himeeve.app.utils.StreamingContentFilter.isDonghuaTitle(title) -> listOf(Genre(104, "Donghua"))
                 filmEntry -> listOf(Genre(103, "Film"))
                 else -> listOf(Genre(101, "Anime"))
             }

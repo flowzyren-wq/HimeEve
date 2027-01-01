@@ -161,6 +161,7 @@ object VidPrimeAdapter : BaseRepository(), ProviderAdapter {
      * metadata-only hits too, so the vet step is what keeps search honest.
      */
     suspend fun search(query: String): List<Movie> = withContext(Dispatchers.IO) {
+        if (!ENABLED) return@withContext emptyList()
         val clean = query.trim()
         if (clean.length < 2) return@withContext emptyList()
         val cacheKey = clean.lowercase()

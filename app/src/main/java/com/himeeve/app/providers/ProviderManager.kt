@@ -100,14 +100,11 @@ object ProviderManager {
         numericId > 0 && (unavailableIdsCache.get(numericId) == true)
 
     private val registeredAdapters: List<ProviderAdapter> = listOf(
-        CuratedCatalogAdapter,
-        IptvOrgAdapter,
         CustomJsonProviderAdapter,
         OploverzAdapter,
         SamehadakuAdapter,
         AnoboyAdapter,
         BackendCatalogAdapter,
-        VidPrimeAdapter,
         AnirakuAdapter,
         DonghuaAdapter,
         NimegamiWinbuAdapter,
@@ -117,8 +114,7 @@ object ProviderManager {
     )
 
     fun ownsId(numericId: Int): Boolean =
-        registeredAdapters.any { it.ownsId(numericId) } ||
-            OpenVideoRepository.isOpenVideoId(numericId)
+        registeredAdapters.any { it.ownsId(numericId) }
 
     fun providerNameForId(numericId: Int): String? =
         registeredAdapters.firstOrNull { it.ownsId(numericId) }?.sourceType
@@ -293,19 +289,6 @@ object ProviderManager {
         }
 
         val tasks: List<SearchTask> = buildList {
-            // Instant / Local in-memory providers
-            add(SearchTask("curated_catalog", 900L) {
-                CuratedCatalogAdapter.search(
-                    ProviderConfig(displayName = "Curated", value = "curated", type = "all", sourceType = "curated_catalog"),
-                    clean
-                )
-            })
-            add(SearchTask("iptv_org", 900L) {
-                IptvOrgAdapter.search(
-                    ProviderConfig(displayName = "IPTV", value = "iptv", type = "film", sourceType = "iptv_org"),
-                    clean
-                )
-            })
             // Fast centralized Cloudflare Worker catalog
             add(SearchTask("backend_catalog", 2_500L) { BackendCatalogAdapter.search(clean) })
             // Oploverz (1,000+ series index + direct filedon/blogger MP4)
@@ -316,6 +299,7 @@ object ProviderManager {
             // Anime / Donghua / Sub-Indo adapters
             add(SearchTask("aniraku", 4_600L) { AnirakuAdapter.search(clean) })
             add(SearchTask("samehadaku_api", 4_600L) { SamehadakuAdapter.search(clean) })
+            add(SearchTask("donghua", 3_200L) { DonghuaAdapter.search(clean) })
             add(SearchTask("donghub_kompi", 3_200L) { DonghubAnimekompiAdapter.search(clean) })
             ProviderRegistry.getCachedBySourceType("custom_json").forEach { cfg ->
                 add(SearchTask("custom_json_${cfg.value}", 2_800L) { CustomJsonProviderAdapter.search(cfg, clean) })
