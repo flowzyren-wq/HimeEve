@@ -1,6 +1,7 @@
 package com.himeeve.app
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -49,10 +50,11 @@ class HimeEveE2EInstrumentationTest {
             bmp.recycle()
         }
 
-        // 1. 1x Android 12+ SplashScreen -> langsung masuk Home tanpa multi-splash/banner hop
+        // 1. 1x Android 12+ SplashScreen -> langsung masuk Home tanpa multi-splash/banner hop (360dp safe)
         composeRule.waitUntil(timeoutMillis = 15_000L) {
             runCatching {
-                composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("HimeEve logo").fetchSemanticsNodes().isNotEmpty() &&
+                    composeRule.onAllNodesWithTag("home_cat_0").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
         org.junit.Assert.assertTrue(
@@ -68,6 +70,16 @@ class HimeEveE2EInstrumentationTest {
         android.os.SystemClock.sleep(1_500L)
         captureScreen("01_home_360dp.png")
 
+        // 1b. Verify top navbar category chips switch cleanly and return to Semua
+        composeRule.onNodeWithTag("home_cat_101").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("Katalog Anime").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("home_cat_0").performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000L) {
+            composeRule.onAllNodesWithTag("quick_access_Rilis Baru").fetchSemanticsNodes().isNotEmpty()
+        }
+
         // 2. Verify Quick Access "Rilis Baru" opens CatalogScreen and Back preserves Home state
         composeRule.onNodeWithTag("quick_access_Rilis Baru").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 10_000L) {
@@ -77,7 +89,7 @@ class HimeEveE2EInstrumentationTest {
         captureScreen("02_catalog_360dp.png")
         androidx.test.espresso.Espresso.pressBack()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty() &&
+            composeRule.onAllNodesWithTag("home_cat_0").fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithTag("quick_access_Anime").fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -88,7 +100,7 @@ class HimeEveE2EInstrumentationTest {
         }
         androidx.test.espresso.Espresso.pressBack()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("home_cat_0").fetchSemanticsNodes().isNotEmpty()
         }
 
         // 4. Navigate to Cari, run real search via chip, capture screenshot, and open DetailsScreen
@@ -126,37 +138,42 @@ class HimeEveE2EInstrumentationTest {
             composeRule.onAllNodesWithText("Daftar Tonton").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // 6. Navigate to Saya -> Masuk / Daftar (Login) -> Back -> Unduh -> Back -> Pengingat -> Back -> Pengaturan
+        // 6. Navigate to Saya -> Verify no duplicate "Koleksi Saya" -> Masuk / Daftar -> Unduhan Saya -> Pengingat Episode -> Pengaturan Aplikasi
         composeRule.onNodeWithText("Saya").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Masuk / Daftar").fetchSemanticsNodes().isNotEmpty()
         }
+        org.junit.Assert.assertTrue(
+            "ProfileScreen must NOT contain duplicate 'Koleksi Saya' menu",
+            composeRule.onAllNodesWithText("Koleksi Saya").fetchSemanticsNodes().isEmpty()
+        )
         captureScreen("05_profile_360dp.png")
         composeRule.onNodeWithText("Masuk / Daftar").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("0 Telah Mengikuti · 0 Fans").fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodesWithText("Pengaturan Aplikasi").fetchSemanticsNodes().isEmpty()
         }
         androidx.test.espresso.Espresso.pressBack()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("Unduh").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Unduhan Saya").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Unduh").performScrollTo().performClick()
+        composeRule.onNodeWithText("Unduhan Saya").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("Video tersimpan untuk offline").fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodesWithText("Pengaturan Aplikasi").fetchSemanticsNodes().isEmpty()
         }
         androidx.test.espresso.Espresso.pressBack()
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("Pengingat").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("Pengingat").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Pengingat Episode").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithText("Pengingat Episode").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("Pengaturan Aplikasi").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("Pengingat Episode").fetchSemanticsNodes().isNotEmpty()
+        }
         androidx.test.espresso.Espresso.pressBack()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("Pengaturan").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Pengaturan Aplikasi").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Pengaturan").performScrollTo().performClick()
+        composeRule.onNodeWithText("Pengaturan Aplikasi").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithText("Notifikasi Rilisan Baru").fetchSemanticsNodes().isNotEmpty()
         }
@@ -173,7 +190,7 @@ class HimeEveE2EInstrumentationTest {
         }
         composeRule.onNodeWithText("Beranda").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("HIMEEVE").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("home_cat_0").fetchSemanticsNodes().isNotEmpty()
         }
     }
 }
