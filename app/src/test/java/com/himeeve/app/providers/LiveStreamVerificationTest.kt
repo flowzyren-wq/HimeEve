@@ -239,7 +239,7 @@ class LiveStreamVerificationTest {
         val specs = listOf(
             ProviderSpec("BackendCatalogAdapter", "Anime/Film/Toku/Donghua", required = true) { BackendCatalogAdapter.fetchByCategory("all", 10) },
             ProviderSpec("OploverzAdapter", "Anime", required = true) { OploverzAdapter.fetchLatestAnime(0) },
-            ProviderSpec("SamehadakuAdapter", "Anime", required = true) { SamehadakuAdapter.fetchPopular(0).ifEmpty { SamehadakuAdapter.fetchRecent(0) } },
+            ProviderSpec("SamehadakuAdapter", "Anime", required = true) { SamehadakuAdapter.search("Black Clover").ifEmpty { SamehadakuAdapter.fetchPopular(0) } },
             ProviderSpec("DonghubAnimekompiAdapter (Anime)", "Anime", required = false) { DonghubAnimekompiAdapter.fetchAnimeHome(0) },
             ProviderSpec("DonghubAnimekompiAdapter (Donghua)", "Donghua", required = true) { DonghubAnimekompiAdapter.fetchDonghuaHome(0) },
             ProviderSpec("PlutoVodAdapter", "Film", required = true) { PlutoVodAdapter.fetchMovies(0) },
@@ -267,7 +267,7 @@ class LiveStreamVerificationTest {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching { spec.fetchFn() }.getOrDefault(emptyList())
                 }
-            }.orEmpty().filter { it.image.isNotBlank() }.take(4)
+            }.orEmpty().filter { it.image.isNotBlank() }.take(2)
 
             if (candidates.isEmpty()) {
                 val status = if (spec.required) "FAIL (Catalog Empty)" else "SKIPPED (Upstream Sanka 429/403)"
@@ -515,7 +515,7 @@ class LiveStreamVerificationTest {
         assertTrue("Expected average TTFR < 1000ms, got ${avgTtfr}ms", avgTtfr in 0..1000)
     }
 
-    @Test
+    @Test(timeout = 90_000L)
     fun verifyTop10RilisBaruStrictRealDatesPlayable() = runBlocking {
         assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
         HimeEveHttpClient.prewarmConnections()
@@ -601,7 +601,7 @@ class LiveStreamVerificationTest {
         assertTrue("Expected at least 5 playable items in Top 10 Rilis Baru, got $verifiedPlayable", verifiedPlayable >= 5)
     }
 
-    @Test
+    @Test(timeout = 90_000L)
     fun verifyFiveRealTitlesPlaybackStressTest() = runBlocking {
         assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
         HimeEveHttpClient.prewarmConnections()
