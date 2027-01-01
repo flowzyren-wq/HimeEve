@@ -1144,8 +1144,12 @@ fun ProfileScreen(
                                                 profileSummary = SocialRepository.loadProfileSummary(context.applicationContext, updated)
                                             }
                                     }
-                                    showEditProfileSheet = false
-                                    Toast.makeText(context, "Profil diperbarui", Toast.LENGTH_SHORT).show()
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                                        showEditProfileSheet = false
+                                        runCatching {
+                                            Toast.makeText(context, "Profil diperbarui", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
                                 } finally {
                                     isSavingProfile = false
                                 }
