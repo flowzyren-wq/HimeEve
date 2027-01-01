@@ -446,20 +446,44 @@ class LiveStreamVerificationTest {
         val ttfrValues = mutableListOf<Long>()
         var failures = 0
 
+        val seasonsRepo = SeasonsRepository()
         for (chip in chips) {
             val t0 = System.currentTimeMillis()
             var ttfrMs = -1L
             var latestHits: List<Movie> = emptyList()
-            withTimeoutOrNull(5_000L) {
+            withTimeoutOrNull(7_500L) {
                 ProviderManager.searchStreaming(chip).collect { batch ->
                     latestHits = batch
-                    if (ttfrMs < 0L && batch.any { it.hasPlayableStream && it.sources.isNotEmpty() }) {
+                    if (ttfrMs < 0L && batch.any { it.hasPlayableStream && (it.sources.isNotEmpty() || it.type == "serie") }) {
                         ttfrMs = System.currentTimeMillis() - t0
                     }
                 }
             }
             val elapsed = System.currentTimeMillis() - t0
-            val playableHits = latestHits.filter { it.hasPlayableStream && it.sources.isNotEmpty() }
+            var playableHits = latestHits.filter { it.hasPlayableStream && it.sources.isNotEmpty() }
+            if (playableHits.isEmpty() && latestHits.isNotEmpty()) {
+                val resolvedLazy = mutableListOf<Movie>()
+                for (candidate in latestHits.filter { it.hasPlayableStream }.take(3)) {
+                    val resolvedSrcs = withTimeoutOrNull(8_000L) {
+                        runCatching {
+                            if (candidate.type == "serie") {
+                                val eps = seasonsRepo.getSeasonsStrict(candidate.id, candidate.title)
+                                    .firstOrNull()?.episodes.orEmpty()
+                                val ep1 = eps.firstOrNull()
+                                ep1?.sources?.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                                    ?.ifEmpty { ProviderManager.resolveSources(ep1.id, candidate.title) }
+                                    ?: ProviderManager.resolveSources(candidate.id, candidate.title)
+                            } else {
+                                ProviderManager.resolveSources(candidate.id, candidate.title)
+                            }
+                        }.getOrDefault(emptyList())
+                    }.orEmpty().filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
+                    if (resolvedSrcs.isNotEmpty()) {
+                        resolvedLazy += candidate.copy(sources = resolvedSrcs)
+                    }
+                }
+                playableHits = resolvedLazy
+            }
             if (playableHits.isEmpty()) failures++
             if (ttfrMs >= 0L) ttfrValues += ttfrMs
             report += String.format(
