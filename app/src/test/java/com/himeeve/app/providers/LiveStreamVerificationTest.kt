@@ -879,8 +879,10 @@ class LiveStreamVerificationTest {
         var requiredFailures = 0
 
         for (spec in specs) {
-            val candidates = withTimeoutOrNull(14_000L) {
-                runCatching { spec.fetchFn() }.getOrDefault(emptyList())
+            val candidates = withTimeoutOrNull(10_000L) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { spec.fetchFn() }.getOrDefault(emptyList())
+                }
             }.orEmpty().filter { it.image.isNotBlank() }
 
             if (candidates.isEmpty()) {
@@ -895,14 +897,18 @@ class LiveStreamVerificationTest {
             var bestStreamHttp = 0
             var bestPassed = false
 
-            for (item in candidates.take(3)) {
-                val posterHttp = probePosterHttp(item.image.ifBlank { item.cover })
+            for (item in candidates.take(2)) {
+                val posterHttp = withTimeoutOrNull(6_000L) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        probePosterHttp(item.image.ifBlank { item.cover })
+                    }
+                } ?: 0
                 var epCount = 1
                 val orderAndTitleValid: Boolean
                 var streamHttp = 0
 
                 val sources = if (item.type == "serie") {
-                    val seasons = withTimeoutOrNull(15_000L) {
+                    val seasons = withTimeoutOrNull(12_000L) {
                         runCatching { seasonsRepo.getSeasonsStrict(item.id, item.title) }.getOrDefault(emptyList())
                     }.orEmpty()
                     val eps = seasons.flatMap { it.episodes }
@@ -910,17 +916,21 @@ class LiveStreamVerificationTest {
                     orderAndTitleValid = epCount >= spec.minExpectedEps && isAscendingAndUnique(eps)
                     val firstEp = eps.firstOrNull()
                     firstEp?.sources?.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-                        ?.ifEmpty { withTimeoutOrNull(12_000L) { runCatching { ProviderManager.resolveSources(firstEp.id, item.title) }.getOrDefault(emptyList()) }.orEmpty() }
-                        ?: withTimeoutOrNull(12_000L) { runCatching { ProviderManager.resolveSources(item.id, item.title) }.getOrDefault(emptyList()) }.orEmpty()
+                        ?.ifEmpty { withTimeoutOrNull(10_000L) { runCatching { ProviderManager.resolveSources(firstEp.id, item.title) }.getOrDefault(emptyList()) }.orEmpty() }
+                        ?: withTimeoutOrNull(10_000L) { runCatching { ProviderManager.resolveSources(item.id, item.title) }.getOrDefault(emptyList()) }.orEmpty()
                 } else {
                     val lowerTitle = item.title.lowercase()
                     orderAndTitleValid = !lowerTitle.contains("trailer") && !lowerTitle.contains("teaser") && !lowerTitle.contains("promo")
                     item.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-                        .ifEmpty { withTimeoutOrNull(12_000L) { runCatching { ProviderManager.resolveSources(item.id, item.title) }.getOrDefault(emptyList()) }.orEmpty() }
+                        .ifEmpty { withTimeoutOrNull(10_000L) { runCatching { ProviderManager.resolveSources(item.id, item.title) }.getOrDefault(emptyList()) }.orEmpty() }
                 }
 
-                for (src in sources.take(3)) {
-                    val (code, _, _) = probeStreamExoPlayerParity(src)
+                for (src in sources.take(2)) {
+                    val (code, _, _) = withTimeoutOrNull(8_000L) {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            probeStreamExoPlayerParity(src)
+                        }
+                    } ?: Triple(0, "", 0L)
                     if (code in listOf(200, 206)) {
                         streamHttp = code
                         break
