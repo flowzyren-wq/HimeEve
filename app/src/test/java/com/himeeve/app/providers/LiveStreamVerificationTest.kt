@@ -910,13 +910,13 @@ class LiveStreamVerificationTest {
                     orderAndTitleValid = epCount >= spec.minExpectedEps && isAscendingAndUnique(eps)
                     val firstEp = eps.firstOrNull()
                     firstEp?.sources?.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-                        ?.ifEmpty { ProviderManager.resolveSources(firstEp.id, item.title) }
-                        ?: ProviderManager.resolveSources(item.id, item.title)
+                        ?.ifEmpty { withTimeoutOrNull(12_000L) { runCatching { ProviderManager.resolveSources(firstEp.id, item.title) }.getOrDefault(emptyList()) }.orEmpty() }
+                        ?: withTimeoutOrNull(12_000L) { runCatching { ProviderManager.resolveSources(item.id, item.title) }.getOrDefault(emptyList()) }.orEmpty()
                 } else {
                     val lowerTitle = item.title.lowercase()
                     orderAndTitleValid = !lowerTitle.contains("trailer") && !lowerTitle.contains("teaser") && !lowerTitle.contains("promo")
                     item.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-                        .ifEmpty { ProviderManager.resolveSources(item.id, item.title) }
+                        .ifEmpty { withTimeoutOrNull(12_000L) { runCatching { ProviderManager.resolveSources(item.id, item.title) }.getOrDefault(emptyList()) }.orEmpty() }
                 }
 
                 for (src in sources.take(3)) {
