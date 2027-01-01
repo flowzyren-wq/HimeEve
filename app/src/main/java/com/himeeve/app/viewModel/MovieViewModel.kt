@@ -802,7 +802,7 @@ class MovieViewModel : ViewModel() {
     }
 
     internal fun setMoviesForTest(items: List<Movie>) {
-        state = state.copy(movies = items)
+        seedCatalogForTesting(movies = items, latestReleases = items)
     }
 
     /** Remember a VidPrime catalog item so its details screen can resolve streams later. */

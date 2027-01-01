@@ -703,6 +703,17 @@ class HimeEveHeadlessUiTest {
             genres = listOf(com.himeeve.app.models.Genre(103, "Film")),
             hasPlayableStream = true
         )
+        val appContext = org.robolectric.RuntimeEnvironment.getApplication()
+        val testBmp = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
+        val memCache = coil.Coil.imageLoader(appContext).memoryCache
+        listOf(mainMovie.image, validRec.image).forEach { u ->
+            listOf(false, true).forEach { backdrop ->
+                memCache?.set(
+                    coil.memory.MemoryCache.Key(com.himeeve.app.utils.PosterPreloader.memoryCacheKey(u, backdrop)),
+                    coil.memory.MemoryCache.Value(testBmp)
+                )
+            }
+        }
         vm.setDetailsMovie(mainMovie)
         vm.setMoviesForTest(listOf(mainMovie, emptyPosterRec, vietsubSpamRec, dupKamenRec, validRec))
         composeRule.setContent {
