@@ -129,7 +129,7 @@ class LiveStreamVerificationTest {
         return ProbeResult(name, category, items.first().title, System.currentTimeMillis() - t0, 0, 0, "-", false, "No reachable 200/206 stream in top 3 items")
     }
 
-    @Test
+    @Test(timeout = 90_000L)
     fun verifyActiveProvidersEndToEnd() = runBlocking {
         assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
 
@@ -346,7 +346,7 @@ class LiveStreamVerificationTest {
         assertTrue("Required active providers failed 2-title audit ($requiredFailures failures):\n${rows.joinToString("\n")}", requiredFailures == 0)
     }
 
-    @Test
+    @Test(timeout = 90_000L)
     fun verifyDanDaDanAndClassNoDaikiraiPlayable() = runBlocking {
         assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
 
@@ -448,7 +448,7 @@ class LiveStreamVerificationTest {
         }
     }
 
-    @Test
+    @Test(timeout = 90_000L)
     fun verifyPopularSearchChipsReturnPlayableResults() = runBlocking {
         assumeTrue("Run via ./gradlew verifyLiveStreams", isLiveMode())
         HimeEveHttpClient.prewarmConnections()
