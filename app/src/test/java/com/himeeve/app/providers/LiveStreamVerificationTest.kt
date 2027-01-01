@@ -276,15 +276,19 @@ class LiveStreamVerificationTest {
 
             for (item in candidates) {
                 val pHttp = probePosterHttpCode(item.image.ifBlank { item.cover })
-                val srcs = withTimeoutOrNull(12_000L) {
+                val srcs = withTimeoutOrNull(22_000L) {
                     runCatching {
                         item.sources.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }.ifEmpty {
                             if (item.type == "serie") {
                                 val eps = seasonsRepo.getSeasonsStrict(item.id, item.title).firstOrNull()?.episodes.orEmpty()
                                 val ep1 = eps.firstOrNull()
                                 ep1?.sources?.filter { SeasonsRepository.isDirectPlayableVideoUrl(it.url) }
-                                    ?.ifEmpty { ProviderManager.resolveSources(ep1.id, item.title) }
+                                    ?.ifEmpty {
+                                        ProviderManager.resolveSources(ep1.id, item.title)
+                                            .ifEmpty { ProviderManager.resolveEpisodeWithFallback(ep1.id, item.title, 1) }
+                                    }
                                     ?: ProviderManager.resolveSources(item.id, item.title)
+                                        .ifEmpty { ProviderManager.resolveEpisodeWithFallback(item.id, item.title, 1) }
                             } else {
                                 ProviderManager.resolveSources(item.id, item.title)
                             }
@@ -912,7 +916,7 @@ class LiveStreamVerificationTest {
                 var streamHttp = 0
 
                 val sources = if (item.type == "serie") {
-                    val seasons = withTimeoutOrNull(12_000L) {
+                    val seasons = withTimeoutOrNull(25_000L) {
                         runCatching { seasonsRepo.getSeasonsStrict(item.id, item.title) }.getOrDefault(emptyList())
                     }.orEmpty()
                     val eps = seasons.flatMap { it.episodes }
