@@ -56,6 +56,7 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                it.maxHeapSize = "2048m"
                 val isLiveVerify = gradle.startParameter.taskNames.any { name ->
                     name.contains("verifyLiveStreams", ignoreCase = true)
                 }
