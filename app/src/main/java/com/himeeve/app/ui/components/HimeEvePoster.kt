@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -352,15 +353,26 @@ fun HimeEveRichPosterOverlay(
                     shape = RoundedCornerShape(6.dp),
                     border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f))
                 ) {
-                    Text(
-                        text = "★ ${String.format(java.util.Locale.US, "%.1f", rating)}",
-                        color = Color(0xFFFEB800),
-                        fontSize = fontSize,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = Color(0xFFFEB800),
+                            modifier = Modifier.size(10.dp)
+                        )
+                        Text(
+                            text = String.format(java.util.Locale.US, "%.1f", rating),
+                            color = Color(0xFFFEB800),
+                            fontSize = fontSize,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
             if (onWatchlistToggle != null) {

@@ -13,6 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.graphicsLayer
@@ -90,6 +91,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.himeeve.app.ui.components.AppText as Text
 import com.himeeve.app.ui.components.HimeEvePoster
+import com.himeeve.app.ui.components.HimeEveReactionBar
 import com.himeeve.app.ui.components.ShimmerEpisodeRow
 import com.himeeve.app.ui.components.ShimmerListCard
 import com.himeeve.app.ui.components.bounceClick
@@ -684,21 +686,14 @@ fun DetailsScreen(
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (primarySources.isNotEmpty()) {
-                                IconButton(onClick = {
-                                    pendingTitle = primaryPlayTitle
-                                    pendingSources = primarySources
-                                    pendingEpisodeTracking = primaryEpisodeTracking
-                                    showQualityDialog = true
-                                }) {
-                                    Icon(Icons.Rounded.Tune, contentDescription = "Pilih Kualitas", tint = Color.White)
-                                }
-                            }
+                        if (primarySources.isNotEmpty()) {
                             IconButton(onClick = {
-                                showShareCardDialog = true
+                                pendingTitle = primaryPlayTitle
+                                pendingSources = primarySources
+                                pendingEpisodeTracking = primaryEpisodeTracking
+                                showQualityDialog = true
                             }) {
-                                Icon(Icons.Rounded.Share, contentDescription = "Bagikan", tint = Color.White)
+                                Icon(Icons.Rounded.Tune, contentDescription = "Pilih Kualitas", tint = Color.White)
                             }
                         }
                     }
@@ -847,8 +842,9 @@ fun DetailsScreen(
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = HimeEveInk,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth().basicMarquee()
                         )
 
                         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
@@ -1019,6 +1015,13 @@ fun DetailsScreen(
                                 )
                             }
                         }
+
+                        var selectedReaction by remember(id, type) { mutableStateOf<String?>(null) }
+                        HimeEveReactionBar(
+                            selectedReactionId = selectedReaction,
+                            onSelectReaction = { selectedReaction = it },
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
 
                         // Creator / Source + Laporkan
                         Row(
@@ -1351,6 +1354,13 @@ fun DetailsScreen(
                                     commentDraft = ""
                                     replyTarget = null
                                     comments = listOf(created) + comments
+                                    val awarded = com.himeeve.app.utils.HimeEvePreferences.awardCommentCrystalNd(
+                                        context = context,
+                                        episodeKey = "${type}_${id}"
+                                    )
+                                    if (awarded) {
+                                        Toast.makeText(context, "+5 Crystal ND dari komentar baru", Toast.LENGTH_SHORT).show()
+                                    }
                                 }.onFailure { err ->
                                     Toast.makeText(context, err.message ?: "Gagal mengirim komentar", Toast.LENGTH_SHORT).show()
                                 }
@@ -1380,6 +1390,7 @@ fun DetailsScreen(
                                 ownAvatarType = profilePrefs.profileAvatarType,
                                 ownAvatarValue = profilePrefs.profileAvatarValue,
                                 ownDisplayName = profilePrefs.profileDisplayName,
+                                ownBorderId = profilePrefs.equippedAvatarBorderId,
                                 onLike = {
                                     scope.launch {
                                         SocialRepository.toggleCommentLike(context, comment).onSuccess { updated ->
@@ -2130,6 +2141,7 @@ private fun CommentRowCard(
     ownAvatarType: String = "none",
     ownAvatarValue: String = "",
     ownDisplayName: String = "",
+    ownBorderId: String = "",
     onLike: () -> Unit,
     onReply: () -> Unit,
     onFollowAuthor: () -> Unit,
@@ -2137,6 +2149,9 @@ private fun CommentRowCard(
     onReport: () -> Unit
 ) {
     val shownName = if (isOwn && ownDisplayName.isNotBlank()) ownDisplayName else comment.authorName
+    val ownBorderSpec = remember(isOwn, ownBorderId) {
+        if (isOwn) com.himeeve.app.ui.components.AvatarBorderCatalog.findById(ownBorderId) else null
+    }
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
         shape = RoundedCornerShape(14.dp),
@@ -2149,9 +2164,10 @@ private fun CommentRowCard(
                     displayName = shownName,
                     avatarType = if (isOwn) ownAvatarType else "none",
                     avatarValue = if (isOwn) ownAvatarValue else "",
-                    size = 32.dp,
-                    showRing = isOwn,
-                    ringWidth = 1.5.dp
+                    size = if (ownBorderSpec != null) 42.dp else 32.dp,
+                    showRing = isOwn && ownBorderSpec == null,
+                    ringWidth = 1.5.dp,
+                    borderSpec = ownBorderSpec
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(shownName, color = HimeEveInk, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)

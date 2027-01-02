@@ -20,6 +20,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlin.math.abs
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -1202,7 +1203,23 @@ private fun WeeklyScheduleSheet(
                                     Text(item.title, color = HimeEveInk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         if (item.imdb > 0.0) {
-                                            Text("★ ${String.format(java.util.Locale.US, "%.1f", item.imdb)}", color = HimeEveAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.Star,
+                                                contentDescription = null,
+                                                tint = HimeEveRating,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                String.format(java.util.Locale.US, "%.1f", item.imdb),
+                                                color = HimeEveAccent,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                         }
                                         if (item.episodeCount > 0) {
                                             Text("${item.episodeCount} ep", color = HimeEveMuted, style = MaterialTheme.typography.labelSmall)
@@ -1520,7 +1537,14 @@ internal fun FeaturedMovieCard(
                             Text("· ${movie.year}", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                         }
                     }
-                    Text(movie.title, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        movie.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().basicMarquee()
+                    )
                     Text(movie.description.ifBlank { "Tontonan pilihan terverifikasi di HimeEve." }, color = Color.White.copy(alpha = 0.84f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Row(

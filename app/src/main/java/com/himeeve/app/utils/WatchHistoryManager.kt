@@ -78,7 +78,9 @@ object WatchHistoryManager {
                 val id = obj.optInt("id", 0)
                 val type = obj.optString("type", "")
                 val title = obj.optString("title", "").trim()
-                if (id <= 0 || title.isBlank() || type !in setOf("movie", "serie")) continue
+                if (id <= 0 || title.isBlank() || type !in setOf("movie", "serie") ||
+                    !StreamingContentFilter.isValidStreamingEntry(title)
+                ) continue
                 add(
                     WatchHistoryEntry(
                         key = obj.optString("key", historyKey(id, type)),
@@ -133,7 +135,9 @@ object WatchHistoryManager {
         durationMs: Long,
         capturedAtMs: Long = System.currentTimeMillis()
     ): WatchHistoryEntry? = synchronized(lock) {
-        if (id <= 0 || title.isBlank() || title == "Title unavailable" || type !in setOf("movie", "serie")) {
+        if (id <= 0 || title.isBlank() || title == "Title unavailable" || type !in setOf("movie", "serie") ||
+            !StreamingContentFilter.isValidStreamingEntry(title)
+        ) {
             return@synchronized null
         }
         val key = historyKey(id, type)
@@ -179,7 +183,10 @@ object WatchHistoryManager {
 
     fun replaceAll(context: Context, entries: List<WatchHistoryEntry>) = synchronized(lock) {
         val cleaned = entries
-            .filter { it.id > 0 && it.title.isNotBlank() && it.type in setOf("movie", "serie") }
+            .filter {
+                it.id > 0 && it.title.isNotBlank() && it.type in setOf("movie", "serie") &&
+                    StreamingContentFilter.isValidStreamingEntry(it.title)
+            }
             .distinctBy { it.key }
             .sortedByDescending { it.updatedAtMs }
             .take(MAX_ENTRIES)

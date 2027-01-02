@@ -146,4 +146,40 @@ class ReleaseReadinessFixesTest {
             com.himeeve.app.utils.StreamingContentFilter.isValidStreamingMovie(validHlsMovie)
         )
     }
+
+    @Test
+    fun `streaming content filter blocks all Blender open movie demos`() {
+        val blenderDemos = listOf(
+            "Sprite Fright",
+            "Sintel",
+            "Cosmos Laundromat",
+            "Big Buck Bunny",
+            "Tears of Steel",
+            "Spring",
+            "Spring - Blender Open Movie",
+            "Caminandes: Llamigos",
+            "Elephants Dream",
+            "Agent 327: Operation Barbershop",
+            "Coffee Run",
+            "Charge",
+            "Wing It!",
+            "Glass Half",
+            "HERO - Blender Open Movie"
+        )
+        blenderDemos.forEach { title ->
+            assertFalse(
+                "Expected Blender demo to be blocked: $title",
+                StreamingContentFilter.isValidStreamingEntry(title)
+            )
+        }
+        assertFalse(
+            "Expected description referencing Blender Foundation to be blocked",
+            StreamingContentFilter.isValidStreamingEntry("Hero", "Short film made with Blender Foundation")
+        )
+        assertTrue(
+            "Expected regular anime title with 'Spring' to remain allowed",
+            StreamingContentFilter.isValidStreamingEntry("Spring and Chaos")
+        )
+    }
 }
+

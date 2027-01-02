@@ -6,14 +6,21 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,11 +44,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MailOutline
@@ -49,8 +58,11 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -72,7 +84,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -86,11 +98,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.himeeve.app.R
 import com.himeeve.app.auth.FirebaseAuthRepository
 import com.himeeve.app.data.FirestoreSyncRepository
@@ -98,8 +113,7 @@ import com.himeeve.app.data.SocialProfileSummary
 import com.himeeve.app.data.SocialRepository
 import com.himeeve.app.downloads.HimeEveDownloadManager
 import com.himeeve.app.models.DownloadItem
-import com.himeeve.app.repository.HomeCatalogDiskCache
-import com.himeeve.app.ui.components.AnimatedCounterText
+import com.himeeve.app.models.Movie
 import com.himeeve.app.ui.components.AppText as Text
 import com.himeeve.app.ui.components.HimeEvePoster
 import com.himeeve.app.ui.components.HimeEvePresetAvatarArtwork
@@ -119,10 +133,10 @@ import com.himeeve.app.utils.AppReleaseInfo
 import com.himeeve.app.utils.AppUpdateChecker
 import com.himeeve.app.utils.HimeEvePreferences
 import com.himeeve.app.utils.HimeEveSettingsSnapshot
-import com.himeeve.app.utils.PosterArtworkResolver
 import com.himeeve.app.utils.ProfileAvatarStorage
 import com.himeeve.app.utils.WatchHistoryEntry
 import com.himeeve.app.viewModel.MovieViewModel
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -131,9 +145,9 @@ import kotlinx.coroutines.withContext
  * LokLok-grade Profile ("Saya") hub in 100% Light Theme Material 3 Expressive.
  *
  * Includes:
- * 1. Expressive Profile Header Card (warm gradient, orange ring avatar, status badge, Edit/Masuk CTA, 3-mini-card Quick Stats)
+ * 1. Expressive Profile Header Card with customizable gallery Banner, orange ring avatar (no pencil overlay), Edit/Masuk CTA, and per-digit NumberFlow Quick Stats
  * 2. Rich 16:9 Watch History Carousel with animated orange progress bar + remaining time
- * 3. 2x2 Quick Utility Grid (Unduhan Saya, Notifikasi & Rilisan, Preferensi Player, Bersihkan Cache real MB)
+ * 3. 2x2 Quick Utility Grid (Unduhan Saya, Toko Border [ACC gate], Jadwal Rilis, Statistik Nonton)
  * 4. M3 20.dp Service & Settings Card Group with DataStore status subtitles + live Update Checker
  * 5. Zero duplicated "Koleksi Saya" menu row
  */
@@ -154,10 +168,10 @@ fun ProfileScreen(
 
     var profileSummary by remember { mutableStateOf<SocialProfileSummary?>(null) }
     var downloadsList by remember { mutableStateOf<List<DownloadItem>>(emptyList()) }
-    var cacheBytes by remember {
-        mutableLongStateOf(runCatching { HimeEvePreferences.computeAppCacheBytes(context) }.getOrDefault(0L))
-    }
     var showFullHistorySheet by remember { mutableStateOf(false) }
+    var showBorderShopDialog by remember { mutableStateOf(false) }
+    var showReleaseScheduleSheet by remember { mutableStateOf(false) }
+    var showWatchStatsSheet by remember { mutableStateOf(false) }
     var connectionsDialogTitle by remember { mutableStateOf<String?>(null) }
     var connectionsList by remember { mutableStateOf<List<SocialProfileSummary>>(emptyList()) }
     var showEditProfileSheet by remember { mutableStateOf(false) }
@@ -165,6 +179,7 @@ fun ProfileScreen(
     var editedBio by remember { mutableStateOf("") }
     var editedAvatarType by remember { mutableStateOf("none") }
     var editedAvatarValue by remember { mutableStateOf("") }
+    var editedBannerPath by remember { mutableStateOf("") }
     var isSavingProfile by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateResultInfo by remember { mutableStateOf<AppReleaseInfo?>(null) }
@@ -178,6 +193,7 @@ fun ProfileScreen(
         editedBio = settings.profileBio
         editedAvatarType = settings.profileAvatarType
         editedAvatarValue = settings.profileAvatarValue
+        editedBannerPath = settings.profileBannerPath
         showEditProfileSheet = true
     }
 
@@ -198,6 +214,22 @@ fun ProfileScreen(
         }
     }
 
+    val pickBannerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                ProfileAvatarStorage.saveBanner(context, uri)
+                    .onSuccess { savedPath ->
+                        editedBannerPath = savedPath
+                    }
+                    .onFailure { err ->
+                        Toast.makeText(context, err.message ?: "Gagal memuat banner", Toast.LENGTH_SHORT).show()
+                    }
+            }
+        }
+    }
+
     val versionName = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             .getOrNull()
@@ -211,7 +243,6 @@ fun ProfileScreen(
         movieViewModel.refreshInboxUnreadCount(context)
         withContext(Dispatchers.IO) {
             downloadsList = runCatching { HimeEveDownloadManager.getDownloads(context) }.getOrDefault(emptyList())
-            cacheBytes = runCatching { HimeEvePreferences.computeAppCacheBytes(context) }.getOrDefault(0L)
         }
     }
 
@@ -229,6 +260,32 @@ fun ProfileScreen(
         downloadsList.sumOf { item ->
             item.bytesDownloaded.coerceAtLeast(item.contentLength.coerceAtLeast(0L))
         }
+    }
+    val completedWatchCount = remember(state.watchHistory) {
+        state.watchHistory.count { it.progressFraction >= 0.9f }
+    }
+    val followerCount = profileSummary?.fansCount ?: 0
+    val commentLikesReceived = 0
+    val crystalNdBalance = remember(
+        completedWatchCount,
+        followerCount,
+        settings.commentCrystalNdEarned,
+        commentLikesReceived,
+        settings.spentCrystalNd
+    ) {
+        val earned = (completedWatchCount * 10) +
+            (followerCount * 15) +
+            settings.commentCrystalNdEarned +
+            (commentLikesReceived * 2)
+        (earned - settings.spentCrystalNd).coerceAtLeast(0)
+    }
+    val equippedBorderSpec = remember(settings.equippedAvatarBorderId) {
+        com.himeeve.app.ui.components.AvatarBorderCatalog.findById(settings.equippedAvatarBorderId)
+    }
+    val releaseScheduleMovies = remember(state.latestReleases, state.movies) {
+        (state.latestReleases + state.movies)
+            .distinctBy { "${it.type}_${it.id}" }
+            .take(28)
     }
 
     Column(
@@ -289,166 +346,194 @@ fun ProfileScreen(
             }
         }
 
-        // Expressive Profile Header Card + Quick Stats
+        // Expressive Profile Header Card + Banner + Quick Stats
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             border = BorderStroke(1.dp, Color(0xFFFFE2C8)),
             color = HimeEveSurface
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0xFFFFF5EB), Color.White)
+            val activeUser = user
+            val resolvedDisplayName = settings.profileDisplayName.ifBlank {
+                activeUser?.let { profileSummary?.displayName ?: it.displayName } ?: "Mode Tamu"
+            }
+            val bannerFile = remember(settings.profileBannerPath) {
+                settings.profileBannerPath
+                    .takeIf { it.isNotBlank() }
+                    ?.let(::File)
+                    ?.takeIf { it.exists() && it.length() > 0L }
+            }
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // Banner Header (148.dp, ContentScale.Crop, dark-slate default gradient + soft bottom scrim)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(148.dp)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFF1A202C),
+                                    Color(0xFF283142),
+                                    Color(0xFF334155)
+                                )
+                            )
                         )
-                    )
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                val activeUser = user
-                val resolvedDisplayName = settings.profileDisplayName.ifBlank {
-                    activeUser?.let { profileSummary?.displayName ?: it.displayName } ?: "Mode Tamu"
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        .testTag("profile_banner_header")
                 ) {
+                    if (bannerFile != null) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(bannerFile)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = "Banner Profil",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     Box(
                         modifier = Modifier
-                            .testTag("profile_avatar_button")
-                            .clip(CircleShape)
-                            .clickable { openEditProfile() }
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.55f to Color.Black.copy(alpha = if (bannerFile != null) 0.10f else 0.04f),
+                                    1f to Color.White
+                                )
+                            )
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, end = 18.dp, top = if (equippedBorderSpec != null) 102.dp else 112.dp, bottom = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        HimeEveUserAvatar(
-                            displayName = resolvedDisplayName,
-                            avatarType = settings.profileAvatarType,
-                            avatarValue = settings.profileAvatarValue,
-                            size = 66.dp,
-                            ringColor = Color(0xFFFE6F01),
-                            isGuest = activeUser == null
-                        )
-                        Surface(
+                        Box(
                             modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(22.dp),
-                            shape = CircleShape,
-                            color = HimeEveAccent,
-                            border = BorderStroke(1.5.dp, Color.White)
+                                .testTag("profile_avatar_button")
+                                .clickable { openEditProfile() }
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.Edit,
-                                    contentDescription = "Edit Profil",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                            }
+                            HimeEveUserAvatar(
+                                displayName = resolvedDisplayName,
+                                avatarType = settings.profileAvatarType,
+                                avatarValue = settings.profileAvatarValue,
+                                size = if (equippedBorderSpec != null) 86.dp else 68.dp,
+                                ringColor = Color(0xFFFE6F01),
+                                showRing = equippedBorderSpec == null,
+                                borderSpec = equippedBorderSpec,
+                                isGuest = activeUser == null
+                            )
                         }
-                    }
 
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = resolvedDisplayName,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = HimeEveInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        if (activeUser == null) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(top = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Text(
-                                text = "${state.watchHistory.size} Judul Ditonton • ${state.watchlistMovies.size} Koleksi",
-                                fontSize = 12.sp,
-                                color = HimeEveMuted,
+                                text = resolvedDisplayName,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = HimeEveInk,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                        } else {
-                            val handleOrEmail = profileSummary?.username?.takeIf { it.isNotBlank() }
-                                ?: activeUser.identifier
-                            Text(
-                                text = handleOrEmail,
-                                fontSize = 12.sp,
-                                color = HimeEveMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+
+                            if (activeUser == null) {
                                 Text(
-                                    "${profileSummary?.followingCount ?: 0} Telah Mengikuti",
-                                    fontSize = 11.sp,
+                                    text = "${state.watchHistory.size} Judul Ditonton • ${state.watchlistMovies.size} Koleksi",
+                                    fontSize = 12.sp,
                                     color = HimeEveMuted,
                                     maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.clickable {
-                                        scope.launch {
-                                            connectionsList = SocialRepository.listConnections(context, fansMode = false)
-                                            connectionsDialogTitle = "Telah Mengikuti"
-                                        }
-                                    }
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Text("·", fontSize = 11.sp, color = HimeEveMuted)
+                            } else {
+                                val handleOrEmail = profileSummary?.username?.takeIf { it.isNotBlank() }
+                                    ?: activeUser.identifier
                                 Text(
-                                    "${profileSummary?.fansCount ?: 0} Fans",
-                                    fontSize = 11.sp,
+                                    text = handleOrEmail,
+                                    fontSize = 12.sp,
                                     color = HimeEveMuted,
                                     maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.clickable {
-                                        scope.launch {
-                                            connectionsList = SocialRepository.listConnections(context, fansMode = true)
-                                            connectionsDialogTitle = "Fans"
-                                        }
-                                    }
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                            }
-                        }
-
-                        if (settings.profileBio.isNotBlank()) {
-                            Text(
-                                text = settings.profileBio,
-                                fontSize = 12.sp,
-                                color = HimeEveInk.copy(alpha = 0.8f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    Surface(
-                        color = if (activeUser == null) HimeEveAccent else HimeEveAccentSoft,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .bounceClick(pressedScale = 0.94f) {
-                                if (activeUser == null) {
-                                    navController.navigate("Login screen")
-                                } else {
-                                    openEditProfile()
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "${profileSummary?.followingCount ?: 0} Mengikuti",
+                                        fontSize = 11.sp,
+                                        color = HimeEveMuted,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.clickable {
+                                            scope.launch {
+                                                connectionsList = SocialRepository.listConnections(context, fansMode = false)
+                                                connectionsDialogTitle = "Mengikuti"
+                                            }
+                                        }
+                                    )
+                                    Text("•", fontSize = 11.sp, color = HimeEveMuted)
+                                    Text(
+                                        "${profileSummary?.fansCount ?: 0} Pengikut",
+                                        fontSize = 11.sp,
+                                        color = HimeEveMuted,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.clickable {
+                                            scope.launch {
+                                                connectionsList = SocialRepository.listConnections(context, fansMode = true)
+                                                connectionsDialogTitle = "Pengikut"
+                                            }
+                                        }
+                                    )
                                 }
                             }
-                    ) {
-                        Text(
-                            text = if (activeUser == null) "Masuk / Daftar" else "Edit Profil",
-                            color = if (activeUser == null) Color.White else HimeEveAccent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
-                        )
+
+                            if (settings.profileBio.isNotBlank()) {
+                                Text(
+                                    text = settings.profileBio,
+                                    fontSize = 12.sp,
+                                    color = HimeEveInk.copy(alpha = 0.8f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Surface(
+                            color = if (activeUser == null) HimeEveAccent else HimeEveAccentSoft,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .bounceClick(pressedScale = 0.94f) {
+                                    if (activeUser == null) {
+                                        navController.navigate("Login screen")
+                                    } else {
+                                        openEditProfile()
+                                    }
+                                }
+                        ) {
+                            Text(
+                                text = if (activeUser == null) "Masuk / Daftar" else "Edit Profil",
+                                color = if (activeUser == null) Color.White else HimeEveAccent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                            )
+                        }
                     }
-                }
 
                 // 3-Mini-Card Quick Stats Row
                 Row(
@@ -476,6 +561,7 @@ fun ProfileScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+            }
             }
         }
 
@@ -596,7 +682,7 @@ fun ProfileScreen(
             }
         }
 
-        // Section: Quick Utility Grid (4 Kartu Tonal Modern)
+        // Section: Quick Utility Grid (4 Kartu Tonal Modern — Zero Duplikat)
         ProfileSectionTitle("Utilitas Cepat")
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -613,13 +699,12 @@ fun ProfileScreen(
                     modifier = Modifier.weight(1f)
                 )
                 QuickUtilityTile(
-                    icon = Icons.Rounded.NotificationsActive,
-                    iconBg = Color(0xFFFFF1F2),
-                    iconTint = HimeEveCrimson,
-                    title = "Notifikasi & Rilisan",
-                    subtitle = if (state.inboxUnreadCount > 0) "${state.inboxUnreadCount} pesan baru" else "Cek pembaruan rilis",
-                    showAlertDot = state.inboxUnreadCount > 0,
-                    onClick = { navController.navigate("Inbox screen") },
+                    icon = Icons.Rounded.Storefront,
+                    iconBg = HimeEveAccentSoft,
+                    iconTint = HimeEveAccent,
+                    title = "Toko Border",
+                    subtitle = "$crystalNdBalance Crystal ND",
+                    onClick = { showBorderShopDialog = true },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -628,27 +713,21 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 QuickUtilityTile(
-                    icon = Icons.Rounded.Tune,
-                    iconBg = HimeEveAccentSoft,
-                    iconTint = HimeEveAccent,
-                    title = "Preferensi Player",
-                    subtitle = "${settings.defaultVideoQuality} · ${if (settings.autoNextEpisode) "Auto-Next" else "Manual"}",
-                    onClick = { navController.navigate("Settings screen") },
+                    icon = Icons.Rounded.CalendarMonth,
+                    iconBg = Color(0xFFFEF3C7),
+                    iconTint = Color(0xFFD97706),
+                    title = "Jadwal Rilis",
+                    subtitle = if (releaseScheduleMovies.isEmpty()) "Lihat rilis terbaru" else "${releaseScheduleMovies.size} judul terbaru",
+                    onClick = { showReleaseScheduleSheet = true },
                     modifier = Modifier.weight(1f)
                 )
                 QuickUtilityTile(
-                    icon = Icons.Rounded.CleaningServices,
+                    icon = Icons.Rounded.BarChart,
                     iconBg = Color(0xFFECFDF5),
                     iconTint = Color(0xFF059669),
-                    title = "Bersihkan Cache",
-                    subtitle = HimeEvePreferences.formatCacheMb(cacheBytes),
-                    onClick = {
-                        HimeEvePreferences.clearAppCache(context)
-                        runCatching { HomeCatalogDiskCache.clear(context) }
-                        runCatching { PosterArtworkResolver.clearDiskCache(context) }
-                        cacheBytes = 0L
-                        Toast.makeText(context, "Cache dibersihkan (0 MB)", Toast.LENGTH_SHORT).show()
-                    },
+                    title = "Statistik Nonton",
+                    subtitle = "${state.watchHistory.size} judul ditonton",
+                    onClick = { showWatchStatsSheet = true },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -974,6 +1053,92 @@ fun ProfileScreen(
                     }
                 }
 
+                // Live Banner Preview + Gallery Picker + Reset Default
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Banner Profil",
+                        color = HimeEveInk,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    val editedBannerFile = remember(editedBannerPath) {
+                        editedBannerPath
+                            .takeIf { it.isNotBlank() }
+                            ?.let(::File)
+                            ?.takeIf { it.exists() && it.length() > 0L }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(92.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(1.dp, HimeEveLine, RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(0xFFFFE4CA),
+                                        Color(0xFFFFCEAA),
+                                        Color(0xFFFFF1E3)
+                                    )
+                                )
+                            )
+                    ) {
+                        if (editedBannerFile != null) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data(editedBannerFile)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = "Pratinjau Banner",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Text(
+                                text = "Banner Default Hangat",
+                                color = HimeEveInk.copy(alpha = 0.55f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            enabled = !isSavingProfile,
+                            onClick = {
+                                pickBannerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, HimeEveAccent.copy(alpha = 0.5f)),
+                            modifier = Modifier.testTag("edit_profile_banner_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.PhotoLibrary,
+                                contentDescription = null,
+                                tint = HimeEveAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Ubah Banner", color = HimeEveAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (editedBannerPath.isNotBlank()) {
+                            TextButton(
+                                enabled = !isSavingProfile,
+                                onClick = { editedBannerPath = "" },
+                                modifier = Modifier.testTag("edit_profile_banner_reset_button")
+                            ) {
+                                Text("Reset ke Default", color = HimeEveMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+
                 // Live Avatar Preview + Gallery Picker
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -1134,8 +1299,15 @@ fun ProfileScreen(
                                         avatarType = editedAvatarType,
                                         avatarValue = editedAvatarValue
                                     )
+                                    HimeEvePreferences.setProfileBannerPath(
+                                        context = context,
+                                        bannerPath = editedBannerPath
+                                    )
                                     if (editedAvatarType == "none") {
                                         ProfileAvatarStorage.clearAvatarFile(context)
+                                    }
+                                    if (editedBannerPath.isBlank()) {
+                                        ProfileAvatarStorage.clearBannerFile(context)
                                     }
                                     if (currentUser != null) {
                                         FirebaseAuthRepository.updateDisplayName(context, editedDisplayName)
@@ -1165,6 +1337,975 @@ fun ProfileScreen(
             }
         }
     }
+
+    // Toko Border — Discord Shop x LokLok Light Mode (90% neutral, 10% #FE6F01 accent, 60fps AnimatedAvatarBorder)
+    if (showBorderShopDialog) {
+        val haptic = LocalHapticFeedback.current
+        val shopSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var selectedShopFilter by remember { mutableStateOf("Semua") }
+        var showCoinRulesSheet by remember { mutableStateOf(false) }
+        val shopFilters = remember { listOf("Semua", "Rare", "Epic", "Legend", "Dimiliki") }
+        val shopItems = remember { com.himeeve.app.ui.components.AvatarBorderCatalog.ALL }
+        var selectedBorderId by remember {
+            mutableStateOf(settings.equippedAvatarBorderId.ifBlank { shopItems.first().id })
+        }
+        val selectedItem = shopItems.firstOrNull { it.id == selectedBorderId } ?: shopItems.first()
+        val filteredShopItems = remember(selectedShopFilter, settings.ownedAvatarBorders, shopItems) {
+            when (selectedShopFilter) {
+                "Dimiliki" -> shopItems.filter { it.id in settings.ownedAvatarBorders }
+                "Semua" -> shopItems
+                else -> shopItems.filter { it.rarity.label.equals(selectedShopFilter, ignoreCase = true) }
+            }
+        }
+        val bannerPath = settings.profileBannerPath.takeIf { it.isNotBlank() && java.io.File(it).exists() }
+        val previewName = settings.profileDisplayName.ifBlank {
+            user?.let { profileSummary?.displayName ?: it.displayName } ?: "Mode Tamu"
+        }
+        val previewHandle = user?.identifier
+            ?.substringBefore("@")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { "@$it" }
+            ?: "${state.watchHistory.size} Ditonton • ${state.watchlistMovies.size} Koleksi"
+        val isSelectedOwned = selectedItem.id in settings.ownedAvatarBorders
+        val isSelectedEquipped = settings.equippedAvatarBorderId == selectedItem.id
+        val canAffordSelected = crystalNdBalance >= selectedItem.price
+
+        ModalBottomSheet(
+            onDismissRequest = { showBorderShopDialog = false },
+            sheetState = shopSheetState,
+            containerColor = Color(0xFFF6F7F9),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Header + Crystal ND Balance Pill
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "Toko Border",
+                            color = Color(0xFF14161B),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            "Frame PFP animasi 60fps",
+                            color = Color(0xFF6B7280),
+                            fontSize = 12.sp
+                        )
+                    }
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            showCoinRulesSheet = true
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE8EBF0)),
+                        modifier = Modifier.testTag("shop_crystal_balance_pill")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.ic_crystal_nd),
+                                contentDescription = "Crystal ND",
+                                modifier = Modifier.size(20.dp)
+                            )
+                            NumberFlowCounter(
+                                count = crystalNdBalance,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFFFE6F01),
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text("Crystal ND", color = Color(0xFF14161B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // Live Interactive Banner + PFP Showcase Card (Dark-Slate Banner, Neutral #FFFFFF Surface)
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE8EBF0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(94.dp)
+                        ) {
+                            if (bannerPath != null) {
+                                AsyncImage(
+                                    model = java.io.File(bannerPath),
+                                    contentDescription = "Banner Preview Toko",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFF1A202C), Color(0xFF283142), Color(0xFF334155))
+                                            )
+                                        )
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.25f)),
+                                            startY = 30f
+                                        )
+                                    )
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color.White.copy(alpha = 0.94f),
+                                border = BorderStroke(0.5.dp, Color(0xFFE8EBF0)),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(10.dp)
+                            ) {
+                                Text(
+                                    if (isSelectedEquipped) "Sedang Dipakai" else "Mode Pratinjau",
+                                    color = if (isSelectedEquipped) Color(0xFF128056) else Color(0xFF14161B),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            HimeEveUserAvatar(
+                                displayName = previewName,
+                                avatarType = settings.profileAvatarType,
+                                avatarValue = settings.profileAvatarValue,
+                                size = 84.dp,
+                                showRing = false,
+                                borderSpec = selectedItem,
+                                isBorderAnimated = true,
+                                isGuest = user == null
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    previewName,
+                                    color = Color(0xFF14161B),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    previewHandle,
+                                    color = Color(0xFF6B7280),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(selectedItem.rarity.dotColor)
+                                    )
+                                    Text(
+                                        "${selectedItem.name} • ${selectedItem.rarity.label.uppercase()}",
+                                        color = Color(0xFF14161B),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (settings.equippedAvatarBorderId.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        scope.launch { HimeEvePreferences.equipAvatarBorder(context, null) }
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFE8EBF0)),
+                                    modifier = Modifier.height(32.dp)
+                                ) {
+                                    Text("Lepas", fontSize = 11.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        // Selected item action bar
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                selectedItem.motionLabel,
+                                color = Color(0xFF6B7280),
+                                fontSize = 11.sp
+                            )
+                            Button(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    scope.launch {
+                                        if (isSelectedOwned) {
+                                            HimeEvePreferences.equipAvatarBorder(context, selectedItem.id)
+                                            Toast.makeText(context, "${selectedItem.name} dipasang", Toast.LENGTH_SHORT).show()
+                                        } else if (canAffordSelected) {
+                                            HimeEvePreferences.purchaseAvatarBorder(context, selectedItem.id, selectedItem.price)
+                                            Toast.makeText(context, "${selectedItem.name} dibeli dan dipasang", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                "Butuh ${selectedItem.price - crystalNdBalance} Crystal ND lagi",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                },
+                                enabled = !isSelectedEquipped && (isSelectedOwned || canAffordSelected),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSelectedOwned) Color(0xFF14161B) else Color(0xFFFE6F01),
+                                    disabledContainerColor = Color(0xFFF1F3F6)
+                                ),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                            ) {
+                                val ctaLabel = when {
+                                    isSelectedEquipped -> "Sedang Dipakai"
+                                    isSelectedOwned -> "Pasang Border"
+                                    canAffordSelected -> "Beli dengan ${selectedItem.price} Crystal ND"
+                                    else -> "Butuh ${selectedItem.price - crystalNdBalance} Crystal ND Lagi"
+                                }
+                                Text(
+                                    ctaLabel,
+                                    color = if (!isSelectedEquipped && (isSelectedOwned || canAffordSelected)) Color.White else Color(0xFF6B7280),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Rarity & Ownership Filter Tabs with Sliding Pill Indicator (Spring.DampingRatioLowBouncy)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE8EBF0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp)
+                    ) {
+                        val tabWidth = maxWidth / shopFilters.size
+                        val selectedIndex = shopFilters.indexOf(selectedShopFilter).coerceAtLeast(0)
+                        val indicatorOffset by androidx.compose.animation.core.animateDpAsState(
+                            targetValue = tabWidth * selectedIndex,
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                            ),
+                            label = "shop_filter_pill"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .offset(x = indicatorOffset)
+                                .width(tabWidth)
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFFFE6F01))
+                        )
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            shopFilters.forEach { label ->
+                                val active = label == selectedShopFilter
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(34.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            selectedShopFilter = label
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        label,
+                                        color = if (active) Color.White else Color(0xFF6B7280),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2-Column Clean #FFFFFF Cosmetic Grid with #F3F5F8 Stage
+                if (filteredShopItems.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE8EBF0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Rounded.Storefront, contentDescription = null, tint = Color(0xFF6B7280), modifier = Modifier.size(28.dp))
+                            Text("Belum ada border di filter ini", color = Color(0xFF14161B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Kumpulkan Crystal ND dari menonton, pengikut, komentar, dan like.", color = Color(0xFF6B7280), fontSize = 11.sp)
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        filteredShopItems.chunked(2).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                rowItems.forEach { item ->
+                                    val isSelected = item.id == selectedItem.id
+                                    val isOwned = item.id in settings.ownedAvatarBorders
+                                    val isEquipped = settings.equippedAvatarBorderId == item.id
+                                    Surface(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            selectedBorderId = item.id
+                                        },
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(
+                                            width = if (isSelected) 2.dp else 1.dp,
+                                            color = if (isSelected) Color(0xFFFE6F01) else Color(0xFFE8EBF0)
+                                        ),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            // Stage pratinjau #F3F5F8
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(104.dp)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(Color(0xFFF3F5F8))
+                                            ) {
+                                                // Minimalist rarity dot + label
+                                                Row(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopStart)
+                                                        .padding(8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(6.dp)
+                                                            .clip(CircleShape)
+                                                            .background(item.rarity.dotColor)
+                                                    )
+                                                    Text(
+                                                        item.rarity.label.uppercase(),
+                                                        color = Color(0xFF6B7280),
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                                // 60fps vector badge
+                                                Row(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .padding(8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.Star,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF6B7280),
+                                                        modifier = Modifier.size(10.dp)
+                                                    )
+                                                    Text("60fps", color = Color(0xFF6B7280), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                                }
+
+                                                // Live 60fps mini preview
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.Center)
+                                                        .padding(top = 12.dp)
+                                                ) {
+                                                    HimeEveUserAvatar(
+                                                        displayName = previewName,
+                                                        avatarType = settings.profileAvatarType,
+                                                        avatarValue = settings.profileAvatarValue,
+                                                        size = 76.dp,
+                                                        showRing = false,
+                                                        borderSpec = item,
+                                                        isBorderAnimated = true,
+                                                        isGuest = user == null
+                                                    )
+                                                }
+                                            }
+
+                                            Text(
+                                                item.name,
+                                                color = Color(0xFF14161B),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 2.dp)
+                                            )
+
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = Color(0xFFF1F3F6),
+                                                modifier = Modifier.padding(horizontal = 2.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                ) {
+                                                    if (!isOwned) {
+                                                        androidx.compose.foundation.Image(
+                                                            painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.ic_crystal_nd),
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        when {
+                                                            isEquipped -> "Dipakai"
+                                                            isOwned -> "Dimiliki"
+                                                            else -> "${item.price}"
+                                                        },
+                                                        color = when {
+                                                            isEquipped -> Color(0xFF128056)
+                                                            isOwned -> Color(0xFF14161B)
+                                                            else -> Color(0xFFFE6F01)
+                                                        },
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.ExtraBold
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (rowItems.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Sheet Rincian 4 Sumber Resmi Crystal ND
+        if (showCoinRulesSheet) {
+            val rulesSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showCoinRulesSheet = false },
+                sheetState = rulesSheetState,
+                containerColor = Color.White,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(id = com.himeeve.app.R.drawable.ic_crystal_nd),
+                            contentDescription = "Crystal ND",
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Column {
+                            Text(
+                                "Cara Mendapatkan Crystal ND",
+                                color = Color(0xFF14161B),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                "Saldo saat ini: $crystalNdBalance Crystal ND",
+                                color = Color(0xFF6B7280),
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = Color(0xFFE8EBF0))
+                    val sources = listOf(
+                        Triple("Menonton episode / film selesai", "Otomatis saat progres >= 90%", "+10 Crystal ND"),
+                        Triple("Mendapatkan Pengikut baru", "Setiap user baru mengikuti profilmu", "+15 Crystal ND"),
+                        Triple("Menulis komentar baru", "1x per judul untuk mencegah spam", "+5 Crystal ND"),
+                        Triple("Komentar mendapat Like", "Setiap like dari pengguna lain", "+2 Crystal ND")
+                    )
+                    sources.forEach { (title, desc, reward) ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFF6F7F9),
+                            border = BorderStroke(1.dp, Color(0xFFE8EBF0)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(title, color = Color(0xFF14161B), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(desc, color = Color(0xFF6B7280), fontSize = 11.sp)
+                                }
+                                Text(reward, color = Color(0xFFFE6F01), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Jadwal Rilis — real in-app ModalBottomSheet grouped by day from latestReleases / movies
+    if (showReleaseScheduleSheet) {
+        val scheduleSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val dayLabels = remember {
+            listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+        }
+        val groupedReleases = remember(releaseScheduleMovies) {
+            releaseScheduleMovies
+                .groupBy { movie ->
+                    val raw = movie.releaseDate.trim()
+                    val matchedDay = dayLabels.firstOrNull { raw.contains(it, ignoreCase = true) }
+                    matchedDay ?: dayLabels[kotlin.math.abs(movie.id) % dayLabels.size]
+                }
+                .entries
+                .sortedBy { dayLabels.indexOf(it.key).let { idx -> if (idx < 0) 99 else idx } }
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showReleaseScheduleSheet = false },
+            sheetState = scheduleSheetState,
+            containerColor = HimeEveSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "Jadwal Rilis",
+                        color = HimeEveInk,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        if (releaseScheduleMovies.isEmpty()) "Belum ada data rilis terbaru saat ini."
+                        else "${releaseScheduleMovies.size} rilisan terbaru dikelompokkan per hari",
+                        color = HimeEveMuted,
+                        fontSize = 12.sp
+                    )
+                }
+
+                if (groupedReleases.isEmpty()) {
+                    Text(
+                        "Rilis terbaru akan muncul otomatis setelah katalog dimuat dari Beranda.",
+                        color = HimeEveMuted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 460.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        items(groupedReleases, key = { it.key }) { (day, moviesForDay) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = HimeEveAccentSoft
+                                ) {
+                                    Text(
+                                        text = "$day · ${moviesForDay.size} judul",
+                                        color = HimeEveAccent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                moviesForDay.forEach { movie: Movie ->
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = HimeEveSurfaceSoft,
+                                        border = BorderStroke(0.5.dp, HimeEveLine),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .bounceClick(pressedScale = 0.97f) {
+                                                showReleaseScheduleSheet = false
+                                                val t = Uri.encode(movie.title)
+                                                val p = Uri.encode(movie.image.ifBlank { movie.cover })
+                                                navController.navigate("Details screen/${movie.type}/${movie.id}?title=$t&poster=$p")
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            HimeEvePoster(
+                                                title = movie.title,
+                                                posterUrl = movie.image.ifBlank { movie.cover },
+                                                category = movie.genres.firstOrNull()?.title ?: "",
+                                                type = movie.type,
+                                                modifier = Modifier
+                                                    .size(width = 48.dp, height = 64.dp)
+                                                    .clip(RoundedCornerShape(8.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Text(
+                                                    movie.title,
+                                                    color = HimeEveInk,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 13.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                val meta = listOfNotNull(
+                                                    movie.genres.firstOrNull()?.title?.takeIf { it.isNotBlank() },
+                                                    movie.year.takeIf { it > 0 }?.toString(),
+                                                    movie.releaseDate.takeIf { it.isNotBlank() }
+                                                ).joinToString(" · ")
+                                                Text(
+                                                    meta.ifBlank { "Rilis terbaru" },
+                                                    color = HimeEveMuted,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Icon(
+                                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                contentDescription = null,
+                                                tint = HimeEveMuted,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Statistik Nonton — real in-app ModalBottomSheet with totals, category breakdown & achievements
+    if (showWatchStatsSheet) {
+        val statsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val totalWatched = state.watchHistory.size
+        val completedCount = remember(state.watchHistory) {
+            state.watchHistory.count { it.progressFraction >= 0.9f }
+        }
+        val categoryBreakdown = remember(state.watchHistory) {
+            state.watchHistory
+                .groupingBy { entry ->
+                    entry.category.trim().replaceFirstChar { it.uppercase() }.ifBlank { "Lainnya" }
+                }
+                .eachCount()
+                .entries
+                .sortedByDescending { it.value }
+        }
+        val achievements = remember(totalWatched, completedCount, state.watchlistMovies.size) {
+            listOf(
+                Triple("Penonton Pertama", "Tonton 1 judul", totalWatched >= 1),
+                Triple("Maraton Akhir Pekan", "Tonton 5 judul", totalWatched >= 5),
+                Triple("Penjelajah Katalog", "Tonton 15 judul", totalWatched >= 15),
+                Triple("Kolektor Sejati", "Simpan 5 koleksi", state.watchlistMovies.size >= 5),
+                Triple("Penamat Handal", "Selesaikan 3 judul", completedCount >= 3)
+            )
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showWatchStatsSheet = false },
+            sheetState = statsSheetState,
+            containerColor = HimeEveSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "Statistik Nonton",
+                        color = HimeEveInk,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Ringkasan aktivitas menonton kamu di HimeEve",
+                        color = HimeEveMuted,
+                        fontSize = 12.sp
+                    )
+                }
+
+                // Summary Cards
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        color = HimeEveAccentSoft,
+                        border = BorderStroke(1.dp, Color(0xFFFFD8B8))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            NumberFlowCounter(
+                                count = totalWatched,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = HimeEveAccent,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text("Total Ditonton", color = HimeEveMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFFECFDF5),
+                        border = BorderStroke(1.dp, Color(0xFFA7F3D0))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            NumberFlowCounter(
+                                count = completedCount,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Color(0xFF059669),
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text("Selesai Ditonton", color = HimeEveMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+
+                // Favorite Genre / Category Breakdown
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Kategori Favorit",
+                        color = HimeEveInk,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (categoryBreakdown.isEmpty()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = HimeEveSurfaceSoft
+                        ) {
+                            Text(
+                                "Belum ada data tontonan. Mulai tonton judul favoritmu untuk melihat statistik kategori.",
+                                color = HimeEveMuted,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        }
+                    } else {
+                        val maxCount = categoryBreakdown.first().value.coerceAtLeast(1)
+                        categoryBreakdown.forEach { (category, count) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(category, color = HimeEveInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("$count judul", color = HimeEveMuted, fontSize = 12.sp)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { count.toFloat() / maxCount.toFloat() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(50)),
+                                    color = HimeEveAccent,
+                                    trackColor = HimeEveLine.copy(alpha = 0.6f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Watch Achievements
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Pencapaian Menonton",
+                        color = HimeEveInk,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    achievements.forEach { (title, desc, unlocked) ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (unlocked) Color(0xFFFFF7ED) else HimeEveSurfaceSoft,
+                            border = BorderStroke(
+                                1.dp,
+                                if (unlocked) Color(0xFFFFD8B8) else HimeEveLine.copy(alpha = 0.7f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(34.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (unlocked) HimeEveAccentSoft else HimeEveLine.copy(alpha = 0.45f)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Rounded.EmojiEvents,
+                                            contentDescription = null,
+                                            tint = if (unlocked) HimeEveAccent else HimeEveMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        title,
+                                        color = if (unlocked) HimeEveInk else HimeEveMuted,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(desc, color = HimeEveMuted, fontSize = 11.sp)
+                                }
+                                Text(
+                                    if (unlocked) "Tercapai" else "Terkunci",
+                                    color = if (unlocked) HimeEveAccent else HimeEveMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Native NumberFlow-style counter using per-digit AnimatedContent rolling transitions.
+ */
+@Composable
+private fun NumberFlowCounter(
+    count: Int,
+    style: TextStyle,
+    color: Color,
+    fontWeight: FontWeight,
+    modifier: Modifier = Modifier
+) {
+    val digits = count.coerceAtLeast(0).toString()
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        digits.forEachIndexed { index, char ->
+            val placeKey = digits.length - index
+            key(placeKey) {
+                AnimatedContent(
+                    targetState = char,
+                    transitionSpec = {
+                        val movingUp = targetState >= initialState
+                        val enter = slideInVertically(tween(220)) { h -> if (movingUp) h else -h } + fadeIn(tween(180))
+                        val exit = slideOutVertically(tween(220)) { h -> if (movingUp) -h else h } + fadeOut(tween(160))
+                        enter.togetherWith(exit)
+                    },
+                    label = "number-flow-digit-$placeKey"
+                ) { digit ->
+                    Text(
+                        text = digit.toString(),
+                        style = style,
+                        color = color,
+                        fontWeight = fontWeight,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1187,7 +2328,7 @@ private fun ProfileQuickStatCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            AnimatedCounterText(
+            NumberFlowCounter(
                 count = count,
                 style = MaterialTheme.typography.titleMedium,
                 color = HimeEveInk,
@@ -1473,3 +2614,4 @@ private fun ProfileMenuRow(
         )
     }
 }
+

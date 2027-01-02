@@ -771,6 +771,8 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithText("Koleksi Saya").assertDoesNotExist()
         composeRule.onNodeWithText("Member HimeEve").assertDoesNotExist()
         composeRule.onNodeWithText("Admin").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Edit Profil").assertDoesNotExist()
+        composeRule.onNodeWithTag("profile_banner_header").assertIsDisplayed()
         composeRule.onNodeWithText("0 Judul Ditonton • 0 Koleksi").assertIsDisplayed()
         composeRule.onNodeWithText("Masuk / Daftar").assertIsDisplayed()
         composeRule.onNodeWithText("Ditonton").assertIsDisplayed()
@@ -778,10 +780,24 @@ class HimeEveHeadlessUiTest {
         composeRule.onNodeWithText("Unduhan").assertIsDisplayed()
         composeRule.onNodeWithText("Riwayat Tontonan").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Unduhan Saya").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Preferensi Player").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Bersihkan Cache").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Notifikasi & Rilisan").assertDoesNotExist()
+        composeRule.onNodeWithText("Preferensi Player").assertDoesNotExist()
+        composeRule.onNodeWithText("Bersihkan Cache").assertDoesNotExist()
+        composeRule.onNodeWithText("Toko Border").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Jadwal Rilis").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Statistik Nonton").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Pengaturan Aplikasi").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Pengingat Episode").performScrollTo().assertIsDisplayed()
+
+        // Verify Toko Border full Shop UI (LokLok x Discord Shop + Crystal ND)
+        composeRule.onNodeWithText("Toko Border").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("shop_crystal_balance_pill").assertIsDisplayed()
+        composeRule.onNodeWithText("Sakura Spirit").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Crimson Phoenix").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Legend").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Crimson Phoenix").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -806,6 +822,7 @@ class HimeEveHeadlessUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Edit Profil").assertIsDisplayed()
+        composeRule.onNodeWithText("Ubah Banner").assertIsDisplayed()
         composeRule.onNodeWithText("Pilih dari Galeri").assertIsDisplayed()
         composeRule.onNodeWithText("Avatar Karakter").assertIsDisplayed()
 
@@ -846,6 +863,13 @@ class HimeEveHeadlessUiTest {
         assertTrue("Permanent avatar file must exist", savedFile.exists())
         assertTrue("Permanent avatar path must end with avatars/profile_avatar.jpg", savedFile.absolutePath.endsWith("avatars/profile_avatar.jpg"))
         assertEquals(8L, savedFile.length())
+
+        val bannerResult = com.himeeve.app.utils.ProfileAvatarStorage.saveBanner(appContext, uri)
+        assertTrue("Expected saveBanner to succeed", bannerResult.isSuccess)
+        val savedBanner = com.himeeve.app.utils.ProfileAvatarStorage.getBannerFile(appContext)
+        assertTrue("Permanent banner file must exist", savedBanner.exists())
+        assertTrue("Permanent banner path must end with avatars/profile_banner.jpg", savedBanner.absolutePath.endsWith("avatars/profile_banner.jpg"))
+        assertEquals(8L, savedBanner.length())
     }
 
     @Test

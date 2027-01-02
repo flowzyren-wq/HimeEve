@@ -223,11 +223,71 @@ fun HimeEveUserAvatar(
     ringWidth: Dp = 2.dp,
     showRing: Boolean = true,
     isGuest: Boolean = false,
+    borderSpec: AvatarBorderSpec? = null,
+    isBorderAnimated: Boolean = true,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
     val preset = if (avatarType == "preset") findPresetAvatar(avatarValue) else null
     val hasValidFile = avatarType == "file" && avatarValue.isNotBlank() && File(avatarValue).exists()
+
+    if (borderSpec != null) {
+        val clickableModifier = if (onClick != null) modifier.clickable(onClick = onClick) else modifier
+        AnimatedAvatarBorder(
+            borderSpec = borderSpec,
+            size = size,
+            modifier = clickableModifier,
+            isAnimated = isBorderAnimated
+        ) { innerSize ->
+            Box(
+                modifier = Modifier
+                    .size(innerSize)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            hasValidFile || preset != null || isGuest -> HimeEveSurface
+                            else -> HimeEveAccent
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    hasValidFile -> {
+                        AsyncImage(
+                            model = File(avatarValue),
+                            contentDescription = "Avatar $displayName",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        )
+                    }
+                    preset != null -> {
+                        HimeEvePresetAvatarArtwork(
+                            preset = preset,
+                            fontSizeSp = (innerSize.value * 0.34f).coerceIn(11f, 24f)
+                        )
+                    }
+                    isGuest -> {
+                        AsyncImage(
+                            model = R.drawable.mascot_hime_splash,
+                            contentDescription = "Avatar Tamu",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        )
+                    }
+                    else -> {
+                        val initial = (displayName.trim().takeIf { it.isNotEmpty() } ?: "H").take(1).uppercase()
+                        Text(
+                            text = initial,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = (innerSize.value * 0.36f).coerceIn(11f, 24f).sp
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
 
     val outerModifier = modifier
         .size(size)

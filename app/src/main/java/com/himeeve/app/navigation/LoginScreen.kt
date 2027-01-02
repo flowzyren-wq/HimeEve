@@ -256,8 +256,8 @@ fun LoginScreen(navController: NavHostController) {
                     modifier = Modifier.size(78.dp),
                     shape = RoundedCornerShape(22.dp),
                     color = Color.White,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.45f))
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(1.dp, Color(0xFFE8EBF0))
                 ) {
                     AsyncImage(
                         model = R.drawable.himeeve_logo,
@@ -304,9 +304,9 @@ fun LoginScreen(navController: NavHostController) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(26.dp),
                 color = HimeEveSurface,
-                tonalElevation = 2.dp,
-                shadowElevation = 6.dp,
-                border = BorderStroke(1.dp, HimeEveLine.copy(alpha = 0.65f))
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                border = BorderStroke(1.dp, Color(0xFFE8EBF0))
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),

@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -18,25 +19,39 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.SentimentDissatisfied
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -363,4 +378,217 @@ fun LokLokSectionHeader(
         }
     }
 }
+
+private val RollingEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+/**
+ * NumberFlow-style per-digit rolling counter using native Compose AnimatedContent.
+ * Each digit slides vertically and fades independently so unchanged digits stay calm.
+ */
+@Composable
+fun RollingNumberText(
+    value: Int,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    color: Color = HimeEveInk,
+    fontWeight: FontWeight = FontWeight.Bold,
+    prefix: String = "",
+    suffix: String = ""
+) {
+    val digits = remember(value) { value.toString() }
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (prefix.isNotEmpty()) {
+            AppText(
+                text = prefix,
+                style = style,
+                color = color,
+                fontWeight = fontWeight,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        digits.forEachIndexed { index, char ->
+            androidx.compose.runtime.key(digits.length - index) {
+                AnimatedContent(
+                    targetState = char,
+                    transitionSpec = {
+                        val direction = if (targetState >= initialState) 1 else -1
+                        (slideInVertically(
+                            animationSpec = tween(durationMillis = 280, easing = RollingEase)
+                        ) { fullHeight -> direction * fullHeight } + fadeIn(tween(180)))
+                            .togetherWith(
+                                slideOutVertically(
+                                    animationSpec = tween(durationMillis = 240, easing = RollingEase)
+                                ) { fullHeight -> -direction * fullHeight } + fadeOut(tween(140))
+                            )
+                    },
+                    label = "rolling-digit-$index"
+                ) { digit ->
+                    AppText(
+                        text = digit.toString(),
+                        style = style,
+                        color = color,
+                        fontWeight = fontWeight,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+        if (suffix.isNotEmpty()) {
+            AppText(
+                text = suffix,
+                style = style,
+                color = color,
+                fontWeight = fontWeight,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+data class HimeEveReactionOption(
+    val id: String,
+    val icon: ImageVector,
+    val label: String,
+    val accent: Color = Color(0xFFFE6F01)
+)
+
+val DefaultHimeEveReactions = listOf(
+    HimeEveReactionOption("fire", Icons.Rounded.LocalFireDepartment, "Seru", Color(0xFFFE6F01)),
+    HimeEveReactionOption("love", Icons.Rounded.Favorite, "Favorit", Color(0xFFEF4444)),
+    HimeEveReactionOption("peak", Icons.Rounded.AutoAwesome, "Masterpiece", Color(0xFFF59E0B)),
+    HimeEveReactionOption("cry", Icons.Rounded.SentimentDissatisfied, "Baper", Color(0xFF3B82F6))
+)
+
+/**
+ * Affect UI-style animated emoji reaction pill bar:
+ * spring bounce press physics, floating pulse on selection, animated pill tint, and haptic tick.
+ */
+@Composable
+fun HimeEveReactionBar(
+    selectedReactionId: String?,
+    onSelectReaction: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    reactions: List<HimeEveReactionOption> = DefaultHimeEveReactions,
+    counts: Map<String, Int> = emptyMap()
+) {
+    val haptic = LocalHapticFeedback.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        reactions.forEach { option ->
+            val selected = selectedReactionId == option.id
+            var pulseActive by remember(option.id) { mutableStateOf(false) }
+            LaunchedEffect(selected) {
+                if (selected) {
+                    pulseActive = true
+                    delay(180)
+                    pulseActive = false
+                }
+            }
+            val interactionSource = remember(option.id) { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            val pillScale by animateFloatAsState(
+                targetValue = when {
+                    pressed -> 0.92f
+                    pulseActive -> 1.07f
+                    selected -> 1.02f
+                    else -> 1f
+                },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "reaction-pill-scale"
+            )
+            val emojiScale by animateFloatAsState(
+                targetValue = if (pulseActive) 1.38f else if (selected) 1.12f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "reaction-emoji-scale"
+            )
+            val bgColor by animateColorAsState(
+                targetValue = if (selected) option.accent.copy(alpha = 0.14f) else HimeEveSurface,
+                animationSpec = himeEveBouncySpring(),
+                label = "reaction-pill-bg"
+            )
+            val borderColor by animateColorAsState(
+                targetValue = if (selected) option.accent.copy(alpha = 0.55f) else HimeEveLine,
+                animationSpec = himeEveBouncySpring(),
+                label = "reaction-pill-border"
+            )
+            val textColor by animateColorAsState(
+                targetValue = if (selected) option.accent else HimeEveInk,
+                animationSpec = himeEveBouncySpring(),
+                label = "reaction-pill-text"
+            )
+            val displayCount = (counts[option.id] ?: 0) + if (selected) 1 else 0
+
+            Surface(
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = pillScale
+                        scaleY = pillScale
+                    }
+                    .clip(RoundedCornerShape(50))
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null
+                    ) {
+                        haptic.performExpressiveTick()
+                        onSelectReaction(if (selected) null else option.id)
+                    },
+                shape = RoundedCornerShape(50),
+                color = bgColor,
+                border = BorderStroke(1.dp, borderColor)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = option.icon,
+                        contentDescription = option.label,
+                        tint = textColor,
+                        modifier = Modifier
+                            .size(15.dp)
+                            .graphicsLayer {
+                                scaleX = emojiScale
+                                scaleY = emojiScale
+                            }
+                    )
+                    AppText(
+                        text = option.label,
+                        color = textColor,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    if (displayCount > 0) {
+                        RollingNumberText(
+                            value = displayCount,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = textColor.copy(alpha = 0.85f),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 

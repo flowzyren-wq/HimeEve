@@ -5,7 +5,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import coil.Coil
 import kotlinx.coroutines.flow.Flow
@@ -26,12 +28,18 @@ data class HimeEveSettingsSnapshot(
     val profileDisplayName: String = "",
     val profileBio: String = "",
     val profileAvatarType: String = "none",
-    val profileAvatarValue: String = ""
+    val profileAvatarValue: String = "",
+    val profileBannerPath: String = "",
+    val ownedAvatarBorders: Set<String> = emptySet(),
+    val equippedAvatarBorderId: String = "",
+    val spentCrystalNd: Int = 0,
+    val commentCrystalNdEarned: Int = 0,
+    val rewardedCommentEpisodes: Set<String> = emptySet()
 )
 
 /**
- * Real Jetpack DataStore-backed preferences for HimeEve v2.0.
- * Shared by SettingsScreen, PlayerScreen, Downloads, and NewReleaseNotificationWorker.
+ * Real Jetpack DataStore-backed preferences for HimeEve v2.0+.
+ * Shared by SettingsScreen, PlayerScreen, Downloads, ProfileScreen, and DetailsScreen.
  */
 object HimeEvePreferences {
     val KEY_DEFAULT_QUALITY = stringPreferencesKey("default_video_quality")
@@ -44,6 +52,12 @@ object HimeEvePreferences {
     val KEY_PROFILE_BIO = stringPreferencesKey("profile_bio")
     val KEY_PROFILE_AVATAR_TYPE = stringPreferencesKey("profile_avatar_type")
     val KEY_PROFILE_AVATAR_VALUE = stringPreferencesKey("profile_avatar_value")
+    val KEY_PROFILE_BANNER_PATH = stringPreferencesKey("profile_banner_path")
+    val KEY_OWNED_AVATAR_BORDERS = stringSetPreferencesKey("owned_avatar_borders")
+    val KEY_EQUIPPED_AVATAR_BORDER = stringPreferencesKey("equipped_avatar_border")
+    val KEY_SPENT_CRYSTAL_ND = intPreferencesKey("spent_crystal_nd")
+    val KEY_COMMENT_CRYSTAL_ND_EARNED = intPreferencesKey("comment_crystal_nd_earned")
+    val KEY_REWARDED_COMMENT_EPISODES = stringSetPreferencesKey("rewarded_comment_episodes")
 
     val QUALITY_OPTIONS = listOf("Otomatis", "1080p", "720p", "480p")
     val SUBTITLE_SIZE_OPTIONS = listOf("Kecil", "Sedang", "Besar")
@@ -60,7 +74,13 @@ object HimeEvePreferences {
                 profileDisplayName = prefs[KEY_PROFILE_DISPLAY_NAME] ?: "",
                 profileBio = prefs[KEY_PROFILE_BIO] ?: "",
                 profileAvatarType = prefs[KEY_PROFILE_AVATAR_TYPE] ?: "none",
-                profileAvatarValue = prefs[KEY_PROFILE_AVATAR_VALUE] ?: ""
+                profileAvatarValue = prefs[KEY_PROFILE_AVATAR_VALUE] ?: "",
+                profileBannerPath = prefs[KEY_PROFILE_BANNER_PATH] ?: "",
+                ownedAvatarBorders = prefs[KEY_OWNED_AVATAR_BORDERS] ?: emptySet(),
+                equippedAvatarBorderId = prefs[KEY_EQUIPPED_AVATAR_BORDER] ?: "",
+                spentCrystalNd = (prefs[KEY_SPENT_CRYSTAL_ND] ?: 0).coerceAtLeast(0),
+                commentCrystalNdEarned = (prefs[KEY_COMMENT_CRYSTAL_ND_EARNED] ?: 0).coerceAtLeast(0),
+                rewardedCommentEpisodes = prefs[KEY_REWARDED_COMMENT_EPISODES] ?: emptySet()
             )
         }
     }
@@ -113,6 +133,47 @@ object HimeEvePreferences {
             prefs[KEY_PROFILE_AVATAR_TYPE] = normalizedType
             prefs[KEY_PROFILE_AVATAR_VALUE] = avatarValue
         }
+    }
+
+    suspend fun setProfileBannerPath(context: Context, bannerPath: String) {
+        context.applicationContext.himeEveDataStore.edit { prefs ->
+            prefs[KEY_PROFILE_BANNER_PATH] = bannerPath.trim()
+        }
+    }
+
+    suspend fun purchaseAvatarBorder(context: Context, borderId: String, price: Int) {
+        val safePrice = price.coerceAtLeast(0)
+        context.applicationContext.himeEveDataStore.edit { prefs ->
+            val currentOwned = prefs[KEY_OWNED_AVATAR_BORDERS] ?: emptySet()
+            if (borderId !in currentOwned) {
+                prefs[KEY_OWNED_AVATAR_BORDERS] = currentOwned + borderId
+                val spent = (prefs[KEY_SPENT_CRYSTAL_ND] ?: 0).coerceAtLeast(0)
+                prefs[KEY_SPENT_CRYSTAL_ND] = spent + safePrice
+            }
+            prefs[KEY_EQUIPPED_AVATAR_BORDER] = borderId
+        }
+    }
+
+    suspend fun equipAvatarBorder(context: Context, borderId: String?) {
+        context.applicationContext.himeEveDataStore.edit { prefs ->
+            prefs[KEY_EQUIPPED_AVATAR_BORDER] = borderId?.trim().orEmpty()
+        }
+    }
+
+    suspend fun awardCommentCrystalNd(context: Context, episodeKey: String, amount: Int = 5): Boolean {
+        val normalizedKey = episodeKey.trim().lowercase()
+        if (normalizedKey.isBlank() || amount <= 0) return false
+        var awarded = false
+        context.applicationContext.himeEveDataStore.edit { prefs ->
+            val rewarded = prefs[KEY_REWARDED_COMMENT_EPISODES] ?: emptySet()
+            if (normalizedKey !in rewarded) {
+                prefs[KEY_REWARDED_COMMENT_EPISODES] = rewarded + normalizedKey
+                val current = (prefs[KEY_COMMENT_CRYSTAL_ND_EARNED] ?: 0).coerceAtLeast(0)
+                prefs[KEY_COMMENT_CRYSTAL_ND_EARNED] = current + amount
+                awarded = true
+            }
+        }
+        return awarded
     }
 
     fun subtitleSizeSp(sizeLabel: String): Float = when (sizeLabel) {

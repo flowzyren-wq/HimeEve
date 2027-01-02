@@ -17,7 +17,8 @@ object LastWatchedManager {
 
     fun save(context: Context, movie: Movie): Boolean = synchronized(lock) {
         if (movie.id <= 0 || movie.title.isBlank() || movie.title == "Title unavailable" ||
-            movie.type !in setOf("movie", "serie")
+            movie.type !in setOf("movie", "serie") ||
+            !StreamingContentFilter.isValidStreamingEntry(movie.title, movie.description)
         ) return@synchronized false
 
         val json = movie.toCompactJson().toString()
@@ -29,7 +30,11 @@ object LastWatchedManager {
     fun load(context: Context): Movie? = synchronized(lock) {
         val raw = runCatching { preferences(context).getString(KEY_LAST_WATCHED, null) }.getOrNull()
             ?: return@synchronized null
-        runCatching { JSONObject(raw).toMovie() }.getOrNull()
+        val movie = runCatching { JSONObject(raw).toMovie() }.getOrNull() ?: return@synchronized null
+        if (!StreamingContentFilter.isValidStreamingEntry(movie.title, movie.description)) {
+            return@synchronized null
+        }
+        movie
     }
 
     fun clear(context: Context) = synchronized(lock) {

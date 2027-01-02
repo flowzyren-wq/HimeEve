@@ -1598,30 +1598,6 @@ fun PlayerScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (availableSources.isNotEmpty()) {
-                        Surface(
-                            onClick = { showSettings = true },
-                            shape = RoundedCornerShape(50),
-                            color = Color.Black.copy(alpha = 0.56f),
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, HimeEveAccent.copy(alpha = 0.65f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Rounded.Tune, contentDescription = "Pilih Kualitas", tint = HimeEveAccent, modifier = Modifier.size(14.dp))
-                                Text(
-                                    text = activeSource?.quality?.ifBlank { "HD" } ?: "HD",
-                                    color = HimeEveAccent,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
                     if (seriesEpisodes.isNotEmpty()) {
                         Surface(
                             onClick = { showEpisodeDrawer = true },
@@ -1856,7 +1832,7 @@ fun PlayerScreen(
                                     }
                                     if (isWatched && !isCurrent) {
                                         Text(
-                                            "Selesai ✓",
+                                            "Selesai",
                                             color = Color(0xFF059669),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,

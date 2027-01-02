@@ -152,7 +152,7 @@ object NewReleaseNotificationManager {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_download_notification)
-            .setContentTitle("Rilis Baru di HimeEve! 🔥")
+            .setContentTitle("Rilis Baru di HimeEve!")
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(contentIntent)
